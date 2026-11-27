@@ -9,7 +9,7 @@ import type { QueryClient } from '@tanstack/react-query'
 import { ThemeProvider } from 'next-themes'
 
 import appCss from '@/styles.css?url'
-import { Snowfall } from '@/components/shared/snowfall'
+import { WinterDecorations } from '@/components/shared/winter'
 import { HalloweenDecorations } from '@/components/shared/halloween'
 
 export const Route = createRootRouteWithContext<{
@@ -73,7 +73,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
         className="halloween halloween-eyes halloween-witches halloween-spider-drop halloween-tombstones halloween-screen-left-top halloween-intensity-subtle"
         data-halloween-start="01-10"
         data-halloween-end="11-11"
-        // Same DD-MM convention for snowfall.tsx. Wraps the year boundary.
+        // Same DD-MM convention for winter.tsx (snowfall + snowman). Wraps the year boundary.
         data-snow-start="12-11"
         data-snow-end="28-02"
       >
@@ -82,7 +82,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
             the initial HTML — no flash of the wrong theme. */}
         <ThemeProvider attribute="class">{children}</ThemeProvider>
         <HalloweenDecorations />
-        <Snowfall />
+        <WinterDecorations />
         {enableDevtools && (
           <TanStackDevtools
             config={{

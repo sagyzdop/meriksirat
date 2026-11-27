@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { isInSnowSeason } from '../components/shared/snowfall'
+import { isInSnowSeason } from '../components/shared/winter'
 
 // Local midday, so the assertions hold in any timezone.
 const at = (year: number, month: number, day: number) =>

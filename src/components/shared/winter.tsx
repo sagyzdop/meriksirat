@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState, type ComponentType } from 'react'
 import type { LetItGo as LetItGoInstance } from 'let-it-go'
 
 /** DD-MM, the same format halloween.js uses for its season window. */
@@ -47,8 +47,10 @@ export function isInSnowSeason(
     : today >= from || today <= to
 }
 
-export function Snowfall() {
+/** Snowfall and the peeking snowman, behind one season gate. */
+export function WinterDecorations() {
   const rootRef = useRef<HTMLDivElement>(null)
+  const [Snowman, setSnowman] = useState<ComponentType | null>(null)
 
   useEffect(() => {
     const root = rootRef.current
@@ -79,6 +81,10 @@ export function Snowfall() {
       })
     })
 
+    void import('./snowman').then((mod) => {
+      if (!cancelled) setSnowman(() => mod.Snowman)
+    })
+
     return () => {
       cancelled = true
       snow?.clear()
@@ -86,10 +92,13 @@ export function Snowfall() {
   }, [])
 
   return (
-    <div
-      ref={rootRef}
-      aria-hidden="true"
-      className="pointer-events-none fixed inset-0 z-40"
-    />
+    <>
+      <div
+        ref={rootRef}
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 z-40"
+      />
+      {Snowman && <Snowman />}
+    </>
   )
 }
