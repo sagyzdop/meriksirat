@@ -14,6 +14,7 @@
     "db:generate": "drizzle-kit generate --name setup",
     "db:migrate-local": "wrangler d1 migrations apply meriksirat_d1 --local",
     "db:migrate-remote": "wrangler d1 migrations apply meriksirat_d1 --remote",
+    "db:migrate-preview": "wrangler d1 migrations apply meriksirat_d1 --remote --config wrangler.preview-migrations.jsonc",
     "lint": "eslint . --ext .ts,.tsx",
     "lint:fix": "eslint . --ext .ts,.tsx --fix",
     "format": "prettier --write ."

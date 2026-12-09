@@ -108,17 +108,33 @@
     "GOOGLE_MASTER_EMAIL": "nu_image@nu.edu.kz",
   },
   /**
+   * Custom domain
+   * Production serves nuimg.sagyzdop.com; each Preview is served at
+   * <preview-name>.nuimg.sagyzdop.com (the dev branch is dev.nuimg.sagyzdop.com).
+   * https://developers.cloudflare.com/workers/previews/custom-domains/
+   */
+  "routes": [
+    {
+      "pattern": "nuimg.sagyzdop.com",
+      "custom_domain": true,
+      "previews_enabled": true,
+    },
+  ],
+  /**
    * Workers Previews
    * Previews never inherit production settings and get no Cron Triggers. These
    * resources are separate from production so a Preview can't touch real data.
-   * Telegram secrets are left unset on purpose so a Preview can't message anyone.
+   * Previews talk to Telegram only through the test bot @MerikSiratTestBot,
+   * whose token and webhook secret are Preview secrets. Previews never run
+   * migrations; apply them with `npm run db:migrate-preview`.
    * https://developers.cloudflare.com/workers/previews/
    */
   "previews": {
     "vars": {
-      "BETTER_AUTH_URL": "https://dev-meriksirat.sagyzdop-cloudflare.workers.dev",
+      "BETTER_AUTH_URL": "https://dev.nuimg.sagyzdop.com",
       "DEV": "true",
       "GOOGLE_MASTER_EMAIL": "nu_image@nu.edu.kz",
+      "TELEGRAM_BOT_USERNAME": "MerikSiratTestBot",
     },
     "d1_databases": [
       {
@@ -134,51 +150,51 @@
       },
     ],
     "ratelimits": [
-        {
-          "name": "rl_telegram_webhook",
-          "namespace_id": "2001",
-          "simple": { "limit": 30, "period": 60 },
-        },
-        {
-          "name": "rl_images",
-          "namespace_id": "2002",
-          "simple": { "limit": 300, "period": 60 },
-        },
-        {
-          "name": "rl_public_albums",
-          "namespace_id": "2003",
-          "simple": { "limit": 120, "period": 60 },
-        },
-        {
-          "name": "rl_album_detail",
-          "namespace_id": "2004",
-          "simple": { "limit": 60, "period": 60 },
-        },
-        {
-          "name": "rl_refresh_album",
-          "namespace_id": "2005",
-          "simple": { "limit": 10, "period": 60 },
-        },
-        {
-          "name": "rl_create_upload_session",
-          "namespace_id": "2006",
-          "simple": { "limit": 20, "period": 60 },
-        },
-        {
-          "name": "rl_create_booking",
-          "namespace_id": "2007",
-          "simple": { "limit": 10, "period": 60 },
-        },
-        {
-          "name": "rl_add_booking_items",
-          "namespace_id": "2008",
-          "simple": { "limit": 10, "period": 60 },
-        },
-        {
-          "name": "rl_favorites",
-          "namespace_id": "2009",
-          "simple": { "limit": 60, "period": 60 },
-        },
+      {
+        "name": "rl_telegram_webhook",
+        "namespace_id": "2001",
+        "simple": { "limit": 30, "period": 60 },
+      },
+      {
+        "name": "rl_images",
+        "namespace_id": "2002",
+        "simple": { "limit": 300, "period": 60 },
+      },
+      {
+        "name": "rl_public_albums",
+        "namespace_id": "2003",
+        "simple": { "limit": 120, "period": 60 },
+      },
+      {
+        "name": "rl_album_detail",
+        "namespace_id": "2004",
+        "simple": { "limit": 60, "period": 60 },
+      },
+      {
+        "name": "rl_refresh_album",
+        "namespace_id": "2005",
+        "simple": { "limit": 10, "period": 60 },
+      },
+      {
+        "name": "rl_create_upload_session",
+        "namespace_id": "2006",
+        "simple": { "limit": 20, "period": 60 },
+      },
+      {
+        "name": "rl_create_booking",
+        "namespace_id": "2007",
+        "simple": { "limit": 10, "period": 60 },
+      },
+      {
+        "name": "rl_add_booking_items",
+        "namespace_id": "2008",
+        "simple": { "limit": 10, "period": 60 },
+      },
+      {
+        "name": "rl_favorites",
+        "namespace_id": "2009",
+        "simple": { "limit": 60, "period": 60 },
+      },
     ],
   },
   /**
