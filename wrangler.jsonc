@@ -124,8 +124,9 @@
    * Workers Previews
    * Previews never inherit production settings and get no Cron Triggers. These
    * resources are separate from production so a Preview can't touch real data.
-   * Previews talk to Telegram only through the test bot @MerikSiratTestBot,
-   * whose token and webhook secret are Preview secrets. Previews never run
+   * Previews talk to Telegram only through test bots: @MerikSiratTestBot
+   * stands in for the club bot and @NUimageTestBot for the customer bot. Their
+   * tokens and webhook secrets are Preview base config secrets. Previews never run
    * migrations; apply them with `npm run db:migrate-preview`.
    * https://developers.cloudflare.com/workers/previews/
    */
@@ -135,6 +136,7 @@
       "DEV": "true",
       "GOOGLE_MASTER_EMAIL": "nu_image@nu.edu.kz",
       "TELEGRAM_BOT_USERNAME": "MerikSiratTestBot",
+      "TELEGRAM_CUSTOMER_BOT_USERNAME": "NUimageTestBot",
     },
     "d1_databases": [
       {
