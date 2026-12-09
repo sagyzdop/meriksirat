@@ -127,8 +127,9 @@
    * resources are separate from production so a Preview can't touch real data.
    * Previews talk to Telegram only through test bots: @MerikSiratTestBot
    * stands in for the club bot and @NUimageTestBot for the customer bot. Their
-   * tokens and webhook secrets are Preview base config secrets. Previews never run
-   * migrations; apply them with `npm run db:migrate-preview`.
+   * tokens and webhook secrets are Preview base config secrets. Preview builds
+   * run `npm run db:migrate-preview` before `wrangler preview` (Workers Builds
+   * deploy command), so the Preview D1 is migrated on every push.
    * https://developers.cloudflare.com/workers/previews/
    */
   "previews": {
