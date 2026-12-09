@@ -6,7 +6,7 @@ When does the hourly run call Telegram to set the bot commands?
 
 ```mermaid
 flowchart TD
-    A[Hourly run after the steps] --> B{TELEGRAM_BOT_TOKEN set?}
+    A[Hourly run after the steps] --> B{TELEGRAM_MEMBER_BOT_TOKEN set?}
     B -- no --> Z[Skip]
     B -- yes --> C{"Stored value equals CF_VERSION_METADATA.id?"}
     C -- yes --> Z

@@ -157,7 +157,7 @@ function alertText(overview: BufferOverview, alertPercent: number): string {
 export async function runBufferUsageCheck(
   env: {
     meriksirat_d1: D1Database
-    TELEGRAM_BOT_TOKEN?: string
+    TELEGRAM_MEMBER_BOT_TOKEN?: string
   },
   budget: Budget
 ): Promise<void> {
@@ -192,7 +192,7 @@ export async function runBufferUsageCheck(
   if (plan.notify) {
     const result = await sendAdminsTelegramResult(
       database,
-      env.TELEGRAM_BOT_TOKEN,
+      env.TELEGRAM_MEMBER_BOT_TOKEN,
       alertText(overview, limits.bufferAlertPercent),
       budget
     )
@@ -206,7 +206,7 @@ export async function runBufferUsageCheck(
 async function checkBufferState(
   env: {
     meriksirat_d1: D1Database
-    TELEGRAM_BOT_TOKEN?: string
+    TELEGRAM_MEMBER_BOT_TOKEN?: string
   },
   database: ReturnType<typeof db>,
   budget: Budget
@@ -231,7 +231,7 @@ async function checkBufferState(
     if (!budget.take(2)) return
     const result = await sendAdminsTelegramResult(
       database,
-      env.TELEGRAM_BOT_TOKEN,
+      env.TELEGRAM_MEMBER_BOT_TOKEN,
       bufferStateAlertText(grant.state, grant.email),
       budget
     )

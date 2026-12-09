@@ -63,7 +63,7 @@ async function alertBlockedAlbum(
     const { albumBlockedAlertText } = await import('@/lib/pool/volumes')
     const result = await sendAdminsTelegramResult(
       database,
-      (env as { TELEGRAM_BOT_TOKEN?: string }).TELEGRAM_BOT_TOKEN,
+      (env as { TELEGRAM_MEMBER_BOT_TOKEN?: string }).TELEGRAM_MEMBER_BOT_TOKEN,
       albumBlockedAlertText(albumId, 0),
       budget
     )

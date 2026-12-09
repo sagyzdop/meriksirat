@@ -13,7 +13,7 @@ import {
 } from '@/lib/albums/tombstone'
 
 export interface NoticeEnv {
-  TELEGRAM_BOT_TOKEN?: string
+  TELEGRAM_MEMBER_BOT_TOKEN?: string
   BETTER_AUTH_URL?: string
 }
 
@@ -36,14 +36,14 @@ export async function notifyAlbumTombstoned(
   reason: FlamekeeperTombstoneReason
 ): Promise<boolean> {
   try {
-    if (!env.TELEGRAM_BOT_TOKEN) return false
+    if (!env.TELEGRAM_MEMBER_BOT_TOKEN) return false
     const chatId = await ownerTelegramChat(database, album.ownerUserId)
     if (!chatId) return false
     const origin = siteOrigin(
       env.BETTER_AUTH_URL ?? process.env.BETTER_AUTH_URL
     )
     const { TelegramAPI } = await import('@/lib/telegram/api')
-    await new TelegramAPI(env.TELEGRAM_BOT_TOKEN).sendMessage(
+    await new TelegramAPI(env.TELEGRAM_MEMBER_BOT_TOKEN).sendMessage(
       chatId,
       tombstoneNoticeText(
         reason,
@@ -65,7 +65,7 @@ export async function notifyAlbumScheduledDeletion(
   deletionAt: Date
 ): Promise<number> {
   try {
-    if (!env.TELEGRAM_BOT_TOKEN) return 0
+    if (!env.TELEGRAM_MEMBER_BOT_TOKEN) return 0
     const favoriters = await database
       .selectDistinct({ userId: favorite.userId })
       .from(favorite)
@@ -89,7 +89,7 @@ export async function notifyAlbumScheduledDeletion(
       origin ? `${origin}/albums/${album.id}` : undefined
     )
     const { TelegramAPI } = await import('@/lib/telegram/api')
-    const telegram = new TelegramAPI(env.TELEGRAM_BOT_TOKEN)
+    const telegram = new TelegramAPI(env.TELEGRAM_MEMBER_BOT_TOKEN)
     let sent = 0
     for (const { chatId } of chats) {
       if (!chatId?.trim()) continue

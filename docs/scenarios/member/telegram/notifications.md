@@ -8,7 +8,7 @@ Starting, cancelling and returning through the bot each post to the admin channe
 
 ```mermaid
 flowchart TD
-    A["Start, cancel or photo return succeeds"] --> B{"TELEGRAM_BOT_TOKEN and TELEGRAM_CLUB_CHANNEL_ID set?"}
+    A["Start, cancel or photo return succeeds"] --> B{"TELEGRAM_MEMBER_BOT_TOKEN and TELEGRAM_CLUB_CHANNEL_ID set?"}
     B -- no --> X["Skipped"]
     B -- yes --> C["Read the booking, owner and item names from D1"]
     C --> D{"Booking found?"}

@@ -80,7 +80,9 @@ export async function sendAdminsTelegramResult(
   options: { force?: boolean } = {}
 ): Promise<AdminSendResult> {
   if (!botToken) {
-    console.warn('TELEGRAM_BOT_TOKEN not configured, skipping admin alert')
+    console.warn(
+      'TELEGRAM_MEMBER_BOT_TOKEN not configured, skipping admin alert'
+    )
     return 'sent'
   }
   const admins = await database
@@ -112,7 +114,7 @@ export async function sendAdminsTelegramResult(
 export async function runPoolMaintenance(
   env: {
     meriksirat_d1: D1Database
-    TELEGRAM_BOT_TOKEN?: string
+    TELEGRAM_MEMBER_BOT_TOKEN?: string
   },
   budget?: Budget
 ): Promise<void> {
@@ -145,7 +147,7 @@ export async function runPoolMaintenance(
     const { formatGb } = await import('@/lib/flamekeeper/rules')
     const result = await sendAdminsTelegramResult(
       database,
-      env.TELEGRAM_BOT_TOKEN,
+      env.TELEGRAM_MEMBER_BOT_TOKEN,
       `#savenuimg pool is low: ${formatGb(stats.usedBytes)} used and ${formatGb(stats.freeBytes)} free of ${formatGb(stats.pledgedBytes)} pledged across ${stats.flamekeepers} flamekeepers. Recruit flamekeepers or schedule albums for deletion.`,
       budget
     )

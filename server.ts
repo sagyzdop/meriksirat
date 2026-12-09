@@ -18,7 +18,7 @@ import {
 interface Env {
   meriksirat_d1: D1Database
   meriksirat_r2: R2Bucket
-  TELEGRAM_BOT_TOKEN?: string
+  TELEGRAM_MEMBER_BOT_TOKEN?: string
   TELEGRAM_CLUB_CHANNEL_ID?: string
   BETTER_AUTH_URL?: string
   CF_VERSION_METADATA?: { id: string }

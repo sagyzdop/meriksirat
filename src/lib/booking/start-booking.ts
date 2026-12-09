@@ -205,11 +205,15 @@ async function sendGlobalBookingNote(
       : null
 
     const text = note?.globalBookingNote?.trim()
-    if (!text || !bookingData.user?.telegramChatId || !env.TELEGRAM_BOT_TOKEN) {
+    if (
+      !text ||
+      !bookingData.user?.telegramChatId ||
+      !env.TELEGRAM_MEMBER_BOT_TOKEN
+    ) {
       return
     }
 
-    const telegram = new TelegramAPI(env.TELEGRAM_BOT_TOKEN)
+    const telegram = new TelegramAPI(env.TELEGRAM_MEMBER_BOT_TOKEN)
     await telegram.sendMessage(bookingData.user.telegramChatId, text)
   } catch (error) {
     console.error('Failed to send global booking note on activation:', error)

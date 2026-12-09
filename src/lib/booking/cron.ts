@@ -18,7 +18,7 @@ import { formatUserDisplayName } from '@/lib/utils'
 
 interface CronEnv {
   meriksirat_d1: D1Database
-  TELEGRAM_BOT_TOKEN?: string
+  TELEGRAM_MEMBER_BOT_TOKEN?: string
 }
 
 /**
@@ -55,7 +55,7 @@ export async function cancelUnstartedBookings(
 
   if (staleBookings.length === 0) return
 
-  const botToken = env.TELEGRAM_BOT_TOKEN
+  const botToken = env.TELEGRAM_MEMBER_BOT_TOKEN
   const telegram = botToken ? new TelegramAPI(botToken) : null
 
   for (const stale of staleBookings) {
@@ -173,7 +173,7 @@ export async function updateOverdueBookings(
         (it) => it.googleCalendarEventId && it.equipment.googleCalendarId
       ).length +
       1 +
-      (items[0].user?.telegramChatId && env.TELEGRAM_BOT_TOKEN ? 1 : 0)
+      (items[0].user?.telegramChatId && env.TELEGRAM_MEMBER_BOT_TOKEN ? 1 : 0)
     if (!budget.take(cost)) break
     affordable.push(...items)
   }
@@ -265,8 +265,8 @@ export async function updateOverdueBookings(
   }
 
   // Notify users their booking is now overdue.
-  if (env.TELEGRAM_BOT_TOKEN) {
-    const telegram = new TelegramAPI(env.TELEGRAM_BOT_TOKEN)
+  if (env.TELEGRAM_MEMBER_BOT_TOKEN) {
+    const telegram = new TelegramAPI(env.TELEGRAM_MEMBER_BOT_TOKEN)
     for (const [bookingId, info] of touchedBookings) {
       if (!info.telegramChatId) continue
       try {
@@ -301,9 +301,9 @@ export async function sendBookingReminders(
   const nowPlus15 = new Date(now.getTime() + 15 * 60 * 1000)
   const nowPlus20 = new Date(now.getTime() + 20 * 60 * 1000)
 
-  const botToken = env.TELEGRAM_BOT_TOKEN
+  const botToken = env.TELEGRAM_MEMBER_BOT_TOKEN
   if (!botToken) {
-    console.warn('TELEGRAM_BOT_TOKEN not configured, skipping reminders')
+    console.warn('TELEGRAM_MEMBER_BOT_TOKEN not configured, skipping reminders')
     return
   }
 

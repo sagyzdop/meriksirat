@@ -15,13 +15,13 @@ import { TelegramAPI } from './api'
 const DEPLOY_MARKER_KEY = 'telegram-bot:configured-version'
 
 export async function configureTelegramBot(
-  env: { TELEGRAM_BOT_TOKEN?: string },
+  env: { TELEGRAM_MEMBER_BOT_TOKEN?: string },
   budget?: Budget
 ): Promise<void> {
-  if (!env.TELEGRAM_BOT_TOKEN) return
+  if (!env.TELEGRAM_MEMBER_BOT_TOKEN) return
   if (!takeIfBudgeted(budget, 1)) return
 
-  const telegram = new TelegramAPI(env.TELEGRAM_BOT_TOKEN)
+  const telegram = new TelegramAPI(env.TELEGRAM_MEMBER_BOT_TOKEN)
 
   await telegram.setMyCommands([
     { command: 'start', description: 'Open the main menu' },
@@ -40,13 +40,13 @@ const stateMarkers: MarkerStore = {
 
 export async function configureTelegramBotOncePerDeploy(
   env: {
-    TELEGRAM_BOT_TOKEN?: string
+    TELEGRAM_MEMBER_BOT_TOKEN?: string
     CF_VERSION_METADATA?: { id: string }
   },
   budget?: Budget,
   markers: MarkerStore = stateMarkers
 ): Promise<void> {
-  if (!env.TELEGRAM_BOT_TOKEN) return
+  if (!env.TELEGRAM_MEMBER_BOT_TOKEN) return
   const version = env.CF_VERSION_METADATA?.id ?? 'unversioned'
   if ((await markers.get(DEPLOY_MARKER_KEY)) === version) return
   if (budget && !budget.canAfford(1)) return

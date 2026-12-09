@@ -134,7 +134,7 @@ export const broadcastTelegramMessageFn = createServerFn({ method: 'POST' })
     // Worker invocation can deliver (Telegram rate limits + the per-request
     // subrequest budget), so the caller drives `offset` chunk by chunk and
     // this function stays small and fast.
-    const telegram = new TelegramAPI(env.TELEGRAM_BOT_TOKEN)
+    const telegram = new TelegramAPI(env.TELEGRAM_MEMBER_BOT_TOKEN)
 
     const chunk = linked.slice(data.offset, data.offset + data.limit)
     const results = await Promise.allSettled(

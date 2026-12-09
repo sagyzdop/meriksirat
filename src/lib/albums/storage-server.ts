@@ -1172,7 +1172,7 @@ type LogActor = {
 export async function scheduleAlbumsDeletion(
   database: Database,
   albumIds: string[],
-  env: { TELEGRAM_BOT_TOKEN?: string; BETTER_AUTH_URL?: string },
+  env: { TELEGRAM_MEMBER_BOT_TOKEN?: string; BETTER_AUTH_URL?: string },
   actor: LogActor | null = null,
   now: Date = new Date()
 ): Promise<{ scheduled: number; skipped: number }> {

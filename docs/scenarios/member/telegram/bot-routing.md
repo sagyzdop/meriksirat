@@ -10,7 +10,7 @@ sequenceDiagram
     participant T as Telegram
     participant W as Worker
     T->>W: POST /api/telegram with x-telegram-bot-api-secret-token
-    alt TELEGRAM_WEBHOOK_SECRET not set
+    alt TELEGRAM_MEMBER_WEBHOOK_SECRET not set
         W-->>T: 500 Misconfigured
     else Header differs
         W-->>T: 401 Unauthorized

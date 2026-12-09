@@ -31,14 +31,14 @@ export const Route = createFileRoute('/api/telegram')({
             'x-telegram-bot-api-secret-token'
           )
 
-          if (!env.TELEGRAM_WEBHOOK_SECRET) {
+          if (!env.TELEGRAM_MEMBER_WEBHOOK_SECRET) {
             console.error(
-              'TELEGRAM_WEBHOOK_SECRET is not configured; rejecting webhook'
+              'TELEGRAM_MEMBER_WEBHOOK_SECRET is not configured; rejecting webhook'
             )
             return new Response('Misconfigured', { status: 500 })
           }
 
-          if (headerSecret !== env.TELEGRAM_WEBHOOK_SECRET) {
+          if (headerSecret !== env.TELEGRAM_MEMBER_WEBHOOK_SECRET) {
             console.warn('Unauthorized webhook attempt')
             return new Response('Unauthorized', { status: 401 })
           }
@@ -75,7 +75,7 @@ export const Route = createFileRoute('/api/telegram')({
           }
 
           // Create Telegram API client
-          const telegram = new TelegramAPI(env.TELEGRAM_BOT_TOKEN)
+          const telegram = new TelegramAPI(env.TELEGRAM_MEMBER_BOT_TOKEN)
 
           const message = update.message
           const ctx: BotContext = {

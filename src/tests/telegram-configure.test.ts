@@ -37,7 +37,7 @@ function fakeKv(initial: Record<string, string> = {}) {
 function env(kv: MarkerStore, version = 'v1', token: string | null = 't') {
   return {
     markers: kv,
-    TELEGRAM_BOT_TOKEN: token ?? undefined,
+    TELEGRAM_MEMBER_BOT_TOKEN: token ?? undefined,
     CF_VERSION_METADATA: { id: version, tag: '', timestamp: '' },
   }
 }

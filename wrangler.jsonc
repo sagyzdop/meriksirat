@@ -106,6 +106,7 @@
   "placement": { "mode": "smart" },
   "vars": {
     "GOOGLE_MASTER_EMAIL": "nu_image@nu.edu.kz",
+    "TELEGRAM_MEMBER_BOT_USERNAME": "MerikSiratBot",
   },
   /**
    * Custom domain

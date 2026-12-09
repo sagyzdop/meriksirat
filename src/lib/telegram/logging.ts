@@ -95,7 +95,7 @@ async function loadBookingLogData(
 async function sendChannelText(text: string): Promise<void> {
   if (!isTelegramLoggingEnabled()) return
   try {
-    const telegram = new TelegramAPI(env.TELEGRAM_BOT_TOKEN!)
+    const telegram = new TelegramAPI(env.TELEGRAM_MEMBER_BOT_TOKEN!)
     await telegram.sendMessage(env.TELEGRAM_CLUB_CHANNEL_ID!, text, {
       parse_mode: 'HTML',
       disable_web_page_preview: true,
@@ -227,7 +227,7 @@ export async function logReturnPhotoToChannel(input: {
       caption = formatBookingLog(data, { compactEquipment: true })
     }
 
-    const telegram = new TelegramAPI(env.TELEGRAM_BOT_TOKEN!)
+    const telegram = new TelegramAPI(env.TELEGRAM_MEMBER_BOT_TOKEN!)
     await telegram.sendPhoto(env.TELEGRAM_CLUB_CHANNEL_ID!, input.photoFileId, {
       caption,
       parse_mode: 'HTML',

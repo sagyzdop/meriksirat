@@ -76,7 +76,7 @@ export async function requireLinkedUser(
  * Checks if Telegram logging is configured
  */
 export function isTelegramLoggingEnabled(): boolean {
-  return !!(env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CLUB_CHANNEL_ID)
+  return !!(env.TELEGRAM_MEMBER_BOT_TOKEN && env.TELEGRAM_CLUB_CHANNEL_ID)
 }
 
 // ============================================================================

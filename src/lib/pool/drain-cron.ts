@@ -22,7 +22,7 @@ const RESCUE_COST = 12
 
 type DrainEnv = {
   meriksirat_d1: D1Database
-  TELEGRAM_BOT_TOKEN?: string
+  TELEGRAM_MEMBER_BOT_TOKEN?: string
 }
 
 async function alertOncePerDay(
@@ -40,7 +40,7 @@ async function alertOncePerDay(
   }
   const result = await sendAdminsTelegramResult(
     database,
-    env.TELEGRAM_BOT_TOKEN,
+    env.TELEGRAM_MEMBER_BOT_TOKEN,
     text,
     budget
   )
