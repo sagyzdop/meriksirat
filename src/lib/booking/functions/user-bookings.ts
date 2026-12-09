@@ -70,7 +70,7 @@ export const getTelegramBotUsernameFn = createServerFn({
   method: 'GET',
 }).handler(async () => {
   const { env } = await import('cloudflare:workers')
-  return env.TELEGRAM_BOT_USERNAME
+  return env.TELEGRAM_MEMBER_BOT_USERNAME
 })
 
 /**

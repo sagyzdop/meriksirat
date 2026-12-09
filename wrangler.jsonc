@@ -135,7 +135,7 @@
       "BETTER_AUTH_URL": "https://dev.nuimg.sagyzdop.com",
       "DEV": "true",
       "GOOGLE_MASTER_EMAIL": "nu_image@nu.edu.kz",
-      "TELEGRAM_BOT_USERNAME": "MerikSiratTestBot",
+      "TELEGRAM_MEMBER_BOT_USERNAME": "MerikSiratTestBot",
       "TELEGRAM_CUSTOMER_BOT_USERNAME": "NUimageTestBot",
     },
     "d1_databases": [

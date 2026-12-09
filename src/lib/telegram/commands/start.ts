@@ -139,7 +139,7 @@ export async function createTelegramLinkToken(userId: string): Promise<string> {
     .limit(1)
     .then((rows) => rows[0])
 
-  const botUsername = env.TELEGRAM_BOT_USERNAME || 'your_equipment_bot'
+  const botUsername = env.TELEGRAM_MEMBER_BOT_USERNAME || 'your_equipment_bot'
 
   if (existing) {
     return `https://t.me/${botUsername}?start=${existing.token}`
