@@ -22,3 +22,5 @@ service-account.json
 
 .agents
 migration-handoff/
+
+.new-bot
