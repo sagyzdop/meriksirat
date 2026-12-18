@@ -57,37 +57,37 @@ async function promptStep(
   switch (step) {
     case 'form_event_name':
       await ctx.reply(
-        '<b>Step 1/7 — Event name</b>\n\nWhat is the name of your event?',
+        '<b>Step 1 of 7 — Event name</b>\n\nPlease enter the name of the event.',
         { parse_mode: 'HTML', ...customerFormStepMarkup() }
       )
       return
     case 'form_organization':
       await ctx.reply(
-        '<b>Step 2/7 — Organization</b>\n\nWhich club, department, or organization is hosting it?',
+        '<b>Step 2 of 7 — Organization</b>\n\nPlease enter the hosting club, department, or organization.',
         { parse_mode: 'HTML', ...customerFormStepMarkup() }
       )
       return
     case 'form_event_date':
       await ctx.reply(
-        '<b>Step 3/7 — Event date</b>\n\nEnter the date in <code>DD.MM.YYYY</code> or <code>YYYY-MM-DD</code> format (e.g. <code>25.12.2026</code>).',
+        '<b>Step 3 of 7 — Event date</b>\n\nPlease enter the date in <code>DD.MM.YYYY</code> or <code>YYYY-MM-DD</code> format (for example, <code>25.12.2026</code>).',
         { parse_mode: 'HTML', ...customerFormStepMarkup() }
       )
       return
     case 'form_event_time':
       await ctx.reply(
-        '<b>Step 4/7 — Event time</b>\n\nWhat time does the event start (or time range, e.g. <code>18:00</code> or <code>14:00–17:00</code>)?',
+        '<b>Step 4 of 7 — Event time</b>\n\nPlease enter the start time or time range (for example, <code>18:00</code> or <code>14:00–17:00</code>).',
         { parse_mode: 'HTML', ...customerFormStepMarkup() }
       )
       return
     case 'form_location':
       await ctx.reply(
-        '<b>Step 5/7 — Location</b>\n\nWhere will the event take place?',
+        '<b>Step 5 of 7 — Location</b>\n\nPlease enter the event location.',
         { parse_mode: 'HTML', ...customerFormStepMarkup() }
       )
       return
     case 'form_photographers':
       await ctx.reply(
-        '<b>Step 6/7 — Photographers needed</b>\n\nHow many photographers do you need? (1–10)',
+        '<b>Step 6 of 7 — Photographers needed</b>\n\nPlease select or enter the number of photographers required (1–10).',
         {
           parse_mode: 'HTML',
           ...customerFormStepMarkup([['1', '2', '3', '4']]),
@@ -96,7 +96,7 @@ async function promptStep(
       return
     case 'form_reward':
       await ctx.reply(
-        '<b>Step 7/7 — Reward / compensation</b>\n\nWill photographers receive any reward (e.g. food, certificates, or None)?',
+        '<b>Step 7 of 7 — Reward</b>\n\nPlease specify any reward or compensation for photographers (for example, None, Food / refreshments, or Certificates).',
         {
           parse_mode: 'HTML',
           ...customerFormStepMarkup([
@@ -240,9 +240,9 @@ async function submitRequest(
   await clearCustomerSession(chatId)
   await ctx.reply(
     [
-      `✅ <b>Request #${inserted.id} submitted!</b>`,
+      `<b>Request #${inserted.id} submitted</b>`,
       '',
-      'Our team has received your request. You can check its status or cancel it anytime under <b>📋 My Requests</b>.',
+      'Your photography request has been sent to NU Image. You can view its status or cancel it at any time under <b>My Requests</b>.',
     ].join('\n'),
     { parse_mode: 'HTML', ...customerMainMenuMarkup() }
   )
@@ -261,15 +261,15 @@ export async function handleFormStep(
     return
   }
 
-  if (text === CUSTOMER_STEP_CANCEL) {
+  if (text === CUSTOMER_STEP_CANCEL || text === '❌ Cancel') {
     await clearCustomerSession(chatId)
-    await ctx.reply('Request cancelled.', customerMainMenuMarkup())
+    await ctx.reply('Request creation cancelled.', customerMainMenuMarkup())
     return
   }
 
   const draft: CustomerFormDraft = { ...(session.draft ?? {}) }
 
-  if (text === CUSTOMER_STEP_BACK) {
+  if (text === CUSTOMER_STEP_BACK || text === '⬅️ Back') {
     const idx = FORM_ORDER.indexOf(session.step)
     if (idx <= 0) {
       await clearCustomerSession(chatId)
@@ -371,16 +371,16 @@ export async function handleFormStep(
     }
 
     case 'form_confirm': {
-      if (text === CUSTOMER_SUBMIT_REQUEST) {
+      if (text === CUSTOMER_SUBMIT_REQUEST || text === '✅ Submit Request') {
         await submitRequest(ctx, draft)
         return
       }
-      if (text === CUSTOMER_START_OVER) {
+      if (text === CUSTOMER_START_OVER || text === '✏️ Start Over') {
         await startRequestForm(ctx)
         return
       }
       await ctx.reply(
-        'Please tap ✅ Submit Request, ✏️ Start Over, or ❌ Cancel.',
+        'Please select Submit Request, Start Over, or Cancel.',
         customerFormConfirmMarkup()
       )
       return
