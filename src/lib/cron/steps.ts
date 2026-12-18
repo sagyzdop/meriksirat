@@ -14,7 +14,8 @@ export interface CronWorkerEnv {
 
 export type CronStepFn = (
   env: CronWorkerEnv,
-  budget: Budget
+  budget: Budget,
+  now?: Date
 ) => Promise<unknown>
 
 export const CRON_STEPS: Record<CronStepName, () => Promise<CronStepFn>> = {
@@ -63,8 +64,9 @@ export function isDevCronTriggerAllowed(env: { DEV?: string }): boolean {
 export async function runCronStep(
   name: CronStepName,
   env: CronWorkerEnv,
-  budget: Budget
+  budget: Budget,
+  now?: Date
 ): Promise<unknown> {
   const fn = await CRON_STEPS[name]()
-  return await fn(env, budget)
+  return await fn(env, budget, now)
 }
