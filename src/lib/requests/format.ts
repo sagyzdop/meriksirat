@@ -51,7 +51,7 @@ export function formatRequestPreview(draft: RequestDraftData): string {
   const eventDate = new Date(`${draft.eventDateIso}T00:00:00.000Z`)
   const deadline = computeDefaultDeadline(eventDate)
   return [
-    '<b>Review your photography request</b>',
+    '<b>📋 Review your photography request</b>',
     '',
     escapeHtml(draft.eventName),
     escapeHtml(draft.organization),
@@ -62,7 +62,7 @@ export function formatRequestPreview(draft: RequestDraftData): string {
     `<b>👥 Photographers needed: ${draft.photographersNeeded}</b>`,
     `⏳ Default deadline: ${escapeHtml(formatDate(deadline))}`,
     '',
-    'Select <b>Submit Request</b> to send this application to NU Image.',
+    'Select <b>✅ Submit Request</b> to send this application to NU Image.',
   ].join('\n')
 }
 
@@ -73,6 +73,7 @@ export function formatRequestCard(
 ): string {
   const lines = [
     `<b>📸 New Application #${req.id}</b>`,
+    '',
     `<i>Customer: ${formatTelegramHandle(req.customerName, req.customerTelegramUsername)}</i>`,
     '',
     escapeHtml(req.eventName),
@@ -103,7 +104,9 @@ export function requestCardReplyMarkup(
 ): InlineKeyboardMarkup {
   if (status === 'pending' || status === 'partially_taken') {
     return {
-      inline_keyboard: [[{ text: 'Take', callback_data: `take:${requestId}` }]],
+      inline_keyboard: [
+        [{ text: '📸 Take', callback_data: `take:${requestId}` }],
+      ],
     }
   }
   return { inline_keyboard: [] }
