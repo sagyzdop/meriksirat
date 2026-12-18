@@ -1,27 +1,39 @@
-# Request cron jobs reuse existing triggers with a preview trigger endpoint
-
-> **Draft** — proposed for review in [#43](https://github.com/sagyzdop/meriksirat/issues/43).
+# Request cron jobs reuse the hourly trigger with an admin-only preview route
 
 Rather than adding new Cron Triggers or running a polling loop, request
 background jobs plug into the existing hourly (`0 * * * *`) trigger in
 `src/lib/cron/schedule.ts` and `server.ts`, evaluated in Almaty time
-(`src/lib/club-time.ts`) with the old bot's hardcoded `2027` cutoff removed.
-The `*/5 * * * *` and daily (`0 3 * * *`) triggers remain unchanged: semester
-windows (`Spring`, `Summer`, `Fall`) and fixed minimums (`3` regular, `1`
-graduating year via `user.graduation_date`, `0` in Summer) are computed in pure
-TypeScript from `event_date`, so no `semester` table or `maintainSemesters`
-cron step is needed.
+(`src/lib/club-time.ts`) with the old bot's hardcoded `2027` cutoff removed. The
+`*/5 * * * *` and daily (`0 3 * * *`) triggers remain unchanged.
 
-The hourly trigger gains `sendRequestDeadlineReminders` (3 days before at 12:00,
-due day at 12:00, and overdue next day at 09:00 to the photographer and Internal)
-and `sendWeeklyReport` (Sundays at or after 21:00 to President, VP and Head of
-Internal). Both run before `reconcileAlbums` so they are not starved by its
-leftover-budget sweep, and reminders cap themselves to a `budget.sub(10)` slice
-so bursts never starve flamekeeper or buffer maintenance. Idempotency uses
-per-assignment `*_sent_at` columns (matching `booking.*_sent_at`, cleared on
-deadline extensions) and `app_state` key `weekly-report:{weekStart}:{userId}`
+There are no `semester` or `member_minimum` tables and no `maintainSemesters`
+cron step. Semesters come from one pure Almaty-time helper
+(`src/lib/requests/semesters.ts`): **Spring** is Jan 1 – May 31, **Summer** is
+Jun 1 – Jul 31 and **Fall** is Aug 1 – Dec 31. An album counts in the semester
+its `event_date` falls in, and every author of a published album counts equally
+(co-authors included, with no graduating-year exception). The minimum is one
+setting in Settings > Members ("Minimum albums per semester"; `0` disables it).
+One shared published-album count query drives the **Albums** tab on
+`/admin/members` (one row per member including zero-album members, semester
+picker and custom date range, Active/Inactive/Alumni filter, Fall/Spring-only
+**Below minimum** toggle, request vs. own-initiative split, last album date and
+CSV export), the matching **Albums** tab on `/admin/members/$userId` (semester
+picker, Review column and filter, Owner/Co-author column and semester summary),
+member stats, the leaderboard and the weekly report.
+
+The hourly trigger adds `sendRequestDeadlineReminders` (3 days before at 12:00,
+due day at 12:00 and overdue next day at 09:00 to the assigned photographer,
+plus overdue alerts to users with the relevant permission) and
+`sendWeeklyReport` (Sundays at or after 21:00 to users with
+`canReceiveWeeklyReport`, never to hardcoded position names). Both run before
+`reconcileAlbums` so its leftover-budget sweep does not starve them, and
+reminders cap themselves via `budget.sub(10)` so bursts never starve flamekeeper
+or buffer maintenance. Idempotency uses per-assignment `*_sent_at` columns
+(matching `booking.*_sent_at`, cleared on deadline extensions) and `app_state`
+key `weekly-report:{weekStart}:{userId}`
 ([ADR-0022](0022-caches-and-flow-state-in-d1.md)).
 
-Because Cloudflare Workers Previews get no Cron Triggers, an executive-only
-`POST /api/admin/cron` route invokes the same step functions with a fresh
-`createBudget()` so cron flows can be exercised on `dev.nuimg.sagyzdop.com`.
+Because Cloudflare Workers Previews get no Cron Triggers, `POST /api/admin/cron`
+allows an admin (`user.role = 'admin'`) to run any registered cron step on
+demand with a fresh `createBudget()` on `dev.nuimg.sagyzdop.com`. The route
+refuses every request in production.

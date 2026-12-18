@@ -1,21 +1,24 @@
 # Privacy Policy
 
 **Effective Date:** November 4, 2026
-**Last Updated:** November 9, 2026
+**Last Updated:** December 18, 2026
 
 This Privacy Policy explains what personal data the Meriksirat equipment
 booking and photo album platform ("Platform"), operated for NU Image
 ("Organization"), collects, why, who it is shared with, and what choices you
 have. It complements the [Terms of Service](terms-of-service.md).
 
-The policy has three parts:
+The policy has four parts:
 
 - **Part A** applies to everyone with an account.
 - **Part B** applies to club members, who book equipment and create albums.
 - **Part C** applies to flamekeepers, who pledge part of their Google Drive.
+- **Part D** applies to photography request clients who contact NU Image through
+  the customer Telegram bot, with or without a website account.
 
-You may be a club member, a flamekeeper, both, or neither. Part A always
-applies.
+You may be a club member, a flamekeeper, a photography request client, or any
+combination. Part A applies whenever you hold a Meriksirat account; Part D
+applies whenever you use the customer Telegram bot.
 
 ---
 
@@ -74,7 +77,8 @@ Platform:
 - **Google:** sign-in, Google Drive (album storage on club-run Google
   accounts), Google Calendar (equipment and birthday calendars), and Gmail for
   email notices.
-- **Telegram:** notifications and equipment returns.
+- **Telegram:** notifications, equipment returns, photography request intake and
+  two-way message relay between clients and the club.
 
 We may also disclose data where Kazakh law or Nazarbayev University
 regulations require it.
@@ -221,3 +225,51 @@ your graduation month needs confirming, and when your flamekeeping ends.
   [myaccount.google.com/permissions](https://myaccount.google.com/permissions).
   If you hold no photos, this affects no album.
 - Change your pledge or graduation month at any time from My Account.
+
+---
+
+# Part D: Photography Request Clients (Customer Bot)
+
+Part D applies when you submit a photography request or message NU Image through
+the customer Telegram bot (`@NUimageBot`). You do not need a Meriksirat website
+account or a Nazarbayev University email address to use the customer bot.
+
+## 1. Data We Collect
+
+- Your Telegram chat ID, display name and, if set, Telegram `@username`.
+- If your Telegram chat ID is already linked to a Meriksirat website account,
+  the link to that account.
+- The photography request details you submit (event name, organization, date,
+  time, location, number of photographers needed and reward).
+- Messages and files (such as photos or documents) you send through "Contact NU
+  Image" or by replying to messages from the bot.
+
+## 2. How We Use It and Who Sees It
+
+- Your request details and Telegram contact information are posted to NU Image's
+  internal Telegram applications group so club photographers can take
+  assignments and coordinate coverage.
+- Messages you send through the bot are relayed through our Cloudflare Worker to
+  the internal applications group, and replies from club members are relayed
+  back to you through the bot. We do not store a separate chat transcript in our
+  database; full message history lives in Telegram.
+- Data is processed by **Cloudflare** (hosting and database) and **Telegram**
+  (message delivery). We do not sell this data or use it for advertising.
+
+## 3. Retention
+
+- **Bot conversation sessions** (in-progress request forms and contact mode)
+  expire automatically after 1 hour.
+- **Reply routing pointers** (linking relayed message IDs between your chat and
+  the club group) expire automatically after 90 days.
+- **Photography request records** and their client contact fields are kept for
+  up to 2 years after the event date for club coordination and accountability,
+  after which client contact fields are cleared or anonymized. You may ask us to
+  anonymize or remove your contact details earlier.
+
+## 4. Your Choices
+
+- You may cancel any request before its album is published directly from the
+  bot's **My Requests** menu.
+- You may ask to see, correct or remove your contact details at any time by
+  contacting `nu_image@nu.edu.kz` or messaging NU Image through the bot.
