@@ -40,8 +40,8 @@ async function replyRelayResult(
   if (result.ok) {
     await ctx.reply(
       inContactMode
-        ? 'Your message has been sent to NU Image. You may send another message or select Main Menu when finished.'
-        : 'Your reply has been sent to NU Image.',
+        ? '✅ Your message has been sent to NU Image. You may send another message or select 🏠 Main Menu when finished.'
+        : '✅ Your reply has been sent to NU Image.',
       markup
     )
     return
@@ -87,31 +87,31 @@ export async function routeCustomerUpdate(
   if (
     text.startsWith('/cancel') ||
     text === CUSTOMER_BACK_TO_MENU ||
-    text === '🏠 Main Menu'
+    text === 'Main Menu'
   ) {
     await clearCustomerSession(chatId)
     await sendMainMenu(ctx)
     return
   }
 
-  if (text === CUSTOMER_MENU_NEW_REQUEST || text === '📸 New Request') {
+  if (text === CUSTOMER_MENU_NEW_REQUEST || text === 'New Request') {
     await startRequestForm(ctx)
     return
   }
 
-  if (text === CUSTOMER_MENU_MY_REQUESTS || text === '📋 My Requests') {
+  if (text === CUSTOMER_MENU_MY_REQUESTS || text === 'My Requests') {
     await clearCustomerSession(chatId)
     await showMyRequests(ctx, 0)
     return
   }
 
-  if (text === CUSTOMER_MENU_CONTACT || text === '💬 Contact NU Image') {
+  if (text === CUSTOMER_MENU_CONTACT || text === 'Contact NU Image') {
     await setCustomerSession(chatId, { step: 'contact_nu_image' })
     await ctx.reply(
       [
-        '<b>Contact NU Image</b>',
+        '<b>💬 Contact NU Image</b>',
         '',
-        'Send your message (text, photo, or file) and we will forward it to our team. Select <b>Main Menu</b> when finished.',
+        'Send your message (text, photo, or file) and we will forward it to our team. Select <b>🏠 Main Menu</b> when finished.',
       ].join('\n'),
       { parse_mode: 'HTML', ...customerBackToMenuMarkup() }
     )

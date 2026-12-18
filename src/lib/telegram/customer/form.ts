@@ -240,9 +240,9 @@ async function submitRequest(
   await clearCustomerSession(chatId)
   await ctx.reply(
     [
-      `<b>Request #${inserted.id} submitted</b>`,
+      `✅ <b>Request #${inserted.id} submitted</b>`,
       '',
-      'Your photography request has been sent to NU Image. You can view its status or cancel it at any time under <b>My Requests</b>.',
+      'Your photography request has been sent to NU Image. You can check its status or cancel it at any time under <b>📋 My Requests</b>.',
     ].join('\n'),
     { parse_mode: 'HTML', ...customerMainMenuMarkup() }
   )
@@ -261,7 +261,7 @@ export async function handleFormStep(
     return
   }
 
-  if (text === CUSTOMER_STEP_CANCEL || text === '❌ Cancel') {
+  if (text === CUSTOMER_STEP_CANCEL || text === 'Cancel') {
     await clearCustomerSession(chatId)
     await ctx.reply('Request creation cancelled.', customerMainMenuMarkup())
     return
@@ -269,7 +269,7 @@ export async function handleFormStep(
 
   const draft: CustomerFormDraft = { ...(session.draft ?? {}) }
 
-  if (text === CUSTOMER_STEP_BACK || text === '⬅️ Back') {
+  if (text === CUSTOMER_STEP_BACK || text === 'Back') {
     const idx = FORM_ORDER.indexOf(session.step)
     if (idx <= 0) {
       await clearCustomerSession(chatId)
@@ -371,16 +371,16 @@ export async function handleFormStep(
     }
 
     case 'form_confirm': {
-      if (text === CUSTOMER_SUBMIT_REQUEST || text === '✅ Submit Request') {
+      if (text === CUSTOMER_SUBMIT_REQUEST || text === 'Submit Request') {
         await submitRequest(ctx, draft)
         return
       }
-      if (text === CUSTOMER_START_OVER || text === '✏️ Start Over') {
+      if (text === CUSTOMER_START_OVER || text === 'Start Over') {
         await startRequestForm(ctx)
         return
       }
       await ctx.reply(
-        'Please select Submit Request, Start Over, or Cancel.',
+        'Please select ✅ Submit Request, ✏️ Start Over, or ❌ Cancel.',
         customerFormConfirmMarkup()
       )
       return

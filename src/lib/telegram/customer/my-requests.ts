@@ -38,7 +38,7 @@ function buildListView(
 } {
   if (rows.length === 0) {
     return {
-      text: 'You have not submitted any photography requests yet.\n\nSelect <b>New Request</b> to submit one.',
+      text: 'You have not submitted any photography requests yet.\n\nSelect <b>📸 New Request</b> to submit one.',
       replyMarkup: { inline_keyboard: [] },
     }
   }
@@ -48,7 +48,7 @@ function buildListView(
   const slice = rows.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE)
 
   const lines = [
-    `<b>My Requests</b> (${rows.length} total, page ${safePage + 1}/${totalPages})`,
+    `<b>📋 My Requests</b> (${rows.length} total, page ${safePage + 1}/${totalPages})`,
     '',
     ...slice.map((row) =>
       formatCustomerRequestListLine(row, statusForRow(row))
@@ -68,13 +68,13 @@ function buildListView(
     const navRow: InlineKeyboardButton[] = []
     if (safePage > 0) {
       navRow.push({
-        text: 'Previous',
+        text: '⬅️ Previous',
         callback_data: `creq:list:${safePage - 1}`,
       })
     }
     if (safePage < totalPages - 1) {
       navRow.push({
-        text: 'Next',
+        text: 'Next ➡️',
         callback_data: `creq:list:${safePage + 1}`,
       })
     }
@@ -97,16 +97,16 @@ function buildDetailMarkup(
 
   if (canCancelPhotoRequest(status)) {
     actions.push({
-      text: 'Cancel Request',
+      text: '❌ Cancel Request',
       callback_data: `creq:cancel_ask:${row.id}:${page}`,
     })
     actions.push({
-      text: 'Message NU Image',
+      text: '💬 Message NU Image',
       callback_data: `creq:contact:${row.id}`,
     })
   }
   if (actions.length > 0) rows.push(actions)
-  rows.push([{ text: 'Back to list', callback_data: `creq:list:${page}` }])
+  rows.push([{ text: '⬅️ Back to list', callback_data: `creq:list:${page}` }])
   return { inline_keyboard: rows }
 }
 
@@ -348,11 +348,11 @@ export async function handleMyRequestsCallback(
           inline_keyboard: [
             [
               {
-                text: 'Confirm cancellation',
+                text: '✅ Confirm cancellation',
                 callback_data: `creq:cancel_yes:${row.id}:${page}`,
               },
               {
-                text: 'Keep request',
+                text: '↩️ Keep request',
                 callback_data: `creq:view:${row.id}:${page}`,
               },
             ],
@@ -434,9 +434,9 @@ export async function handleMyRequestsCallback(
     await ctx.telegram.sendMessage(
       chatId,
       [
-        `<b>Message NU Image — Request #${row.id}</b>`,
+        `<b>💬 Message NU Image — Request #${row.id}</b>`,
         '',
-        'Send your message (text, photo, or file) and we will forward it to our team. Select <b>Main Menu</b> when finished.',
+        'Send your message (text, photo, or file) and we will forward it to our team. Select <b>🏠 Main Menu</b> when finished.',
       ].join('\n'),
       { parse_mode: 'HTML', ...customerBackToMenuMarkup() }
     )

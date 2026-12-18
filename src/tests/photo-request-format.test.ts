@@ -34,6 +34,7 @@ describe('request formatters', () => {
     expect(html).toBe(
       [
         '<b>📸 New Application #42</b>',
+        '',
         '<i>Customer: @aida_nu</i>',
         '',
         'Winter &lt;Gala&gt; &amp; Awards',
@@ -55,11 +56,11 @@ describe('request formatters', () => {
 
   it('includes Take button only while slots are open', () => {
     expect(requestCardReplyMarkup(42, 'pending').inline_keyboard).toEqual([
-      [{ text: 'Take', callback_data: 'take:42' }],
+      [{ text: '📸 Take', callback_data: 'take:42' }],
     ])
     expect(
       requestCardReplyMarkup(42, 'partially_taken').inline_keyboard
-    ).toEqual([[{ text: 'Take', callback_data: 'take:42' }]])
+    ).toEqual([[{ text: '📸 Take', callback_data: 'take:42' }]])
     expect(requestCardReplyMarkup(42, 'taken').inline_keyboard).toEqual([])
     expect(requestCardReplyMarkup(42, 'cancelled').inline_keyboard).toEqual([])
   })
