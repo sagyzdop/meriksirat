@@ -17,13 +17,21 @@ class (`src/lib/telegram/api.ts`), plus `app_state` conversation sessions
 ([ADR-0022](0022-caches-and-flow-state-in-d1.md)). On `/api/telegram`,
 `callback_query` and group replies in `TELEGRAM_APPLICATIONS_CHAT_ID` are
 accepted; unrelated group messages are still dropped before D1. Pressing `Take`
-uses a conditional D1 `INSERT` guarded by the active assignment count and
-`UNIQUE(request_id, photographer_user_id)` so concurrent taps across isolates
-cannot overbook.
+uses a conditional D1 `INSERT` guarded by the active assignment count and a
+partial unique index
+`UNIQUE(request_id, photographer_user_id) WHERE status = 'assigned'` so
+concurrent taps across isolates cannot overbook while still allowing a previously replaced photographer to be assigned back later. Peer
+swap offers stay inline on `request_assignment` (`replacement_to_user_id`,
+`replacement_requested_at`) rather than in a separate table, enforcing at most
+one pending swap per assignment.
 
 Because Telegram forbids forwarding or copying messages across two different
 bots, two-way customer ↔ club messaging relays through the Worker using
-`request_message` to map relayed message IDs back to `request_id`. Media relays
-download and re-upload through the Worker, trading a single `copyMessage` call
-for clean bot separation within Telegram's 20 MB bot limit. Exact routes,
-modules and secrets live in [requests-bot-overview.md](../requests-bot-overview.md).
+expiring `app_state` keys
+(`msg-route:{member|customer}:{chatId}:{messageId}` -> `{ requestId }`, 90-day
+TTL) to map relayed message IDs back to `request_id`; Telegram itself already
+holds the full chat history, so no `request_message` table is needed. Media
+relays download and re-upload through the Worker, trading a single
+`copyMessage` call for clean bot separation within Telegram's 20 MB bot limit.
+Exact routes, modules and secrets live in
+[requests-bot-overview.md](../requests-bot-overview.md).
