@@ -120,6 +120,7 @@ export interface SessionData {
     | 'awaiting_cancel_selection'
     | 'awaiting_cancel_items'
     | 'awaiting_cancel_confirm'
+    | 'awaiting_swap_username'
   userId?: string
   activeBookingIds?: number[]
   selectedBookingIds?: number[]
@@ -127,5 +128,6 @@ export interface SessionData {
   startBookingId?: number
   cancelBookingId?: number
   pendingCancelItemIds?: number[]
+  swapAssignmentId?: number
   createdAt?: number
 }

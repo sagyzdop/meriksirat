@@ -17,6 +17,7 @@ export const MAIN_MENU_BUTTONS = [
   '▶️ Start Booking',
   '↩️ Return Equipment',
   '❌ Cancel Booking',
+  '📸 My Assignments',
 ]
 
 export function mainMenuMarkup() {

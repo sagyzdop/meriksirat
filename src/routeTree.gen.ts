@@ -16,6 +16,7 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as OnboardingRouteImport } from './routes/onboarding'
 import { Route as AuthenticatedAccountRouteImport } from './routes/_authenticated/account'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
+import { Route as AuthenticatedAssignmentsRouteImport } from './routes/_authenticated/assignments'
 import { Route as AuthenticatedBecomeFlamekeeperRouteImport } from './routes/_authenticated/become-flamekeeper'
 import { Route as AuthenticatedFavoritesRouteImport } from './routes/_authenticated/favorites'
 import { Route as AlbumsIndexRouteImport } from './routes/albums/index'
@@ -34,6 +35,7 @@ import { Route as AuthenticatedFavoritesIndexRouteImport } from './routes/_authe
 import { Route as AuthenticatedFavoritesAlbumsRouteImport } from './routes/_authenticated/favorites/albums'
 import { Route as AuthenticatedFavoritesPhotosRouteImport } from './routes/_authenticated/favorites/photos'
 import { Route as AuthenticatedMyAlbumsIndexRouteImport } from './routes/_authenticated/my-albums/index'
+import { Route as ApiAdminCronRouteImport } from './routes/api/admin/cron'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiBufferCallbackRouteImport } from './routes/api/buffer.callback'
 import { Route as ApiFlamekeeperCallbackRouteImport } from './routes/api/flamekeeper.callback'
@@ -102,6 +104,12 @@ const AuthenticatedAdminRoute = AuthenticatedAdminRouteImport.update({
   path: '/admin',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
+const AuthenticatedAssignmentsRoute =
+  AuthenticatedAssignmentsRouteImport.update({
+    id: '/assignments',
+    path: '/assignments',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
 const AuthenticatedBecomeFlamekeeperRoute =
   AuthenticatedBecomeFlamekeeperRouteImport.update({
     id: '/become-flamekeeper',
@@ -205,6 +213,11 @@ const AuthenticatedMyAlbumsIndexRoute =
     path: '/my-albums/',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
+const ApiAdminCronRoute = ApiAdminCronRouteImport.update({
+  id: '/api/admin/cron',
+  path: '/api/admin/cron',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   id: '/api/auth/$',
   path: '/api/auth/$',
@@ -407,6 +420,7 @@ export interface FileRoutesByFullPath {
   '/onboarding': typeof OnboardingRoute
   '/account': typeof AuthenticatedAccountRoute
   '/admin': typeof AuthenticatedAdminRouteWithChildren
+  '/assignments': typeof AuthenticatedAssignmentsRoute
   '/become-flamekeeper': typeof AuthenticatedBecomeFlamekeeperRoute
   '/favorites': typeof AuthenticatedFavoritesRouteWithChildren
   '/albums/$albumId': typeof AlbumsAlbumIdRoute
@@ -421,6 +435,7 @@ export interface FileRoutesByFullPath {
   '/equipment/$': typeof AuthenticatedEquipmentSplatRoute
   '/favorites/albums': typeof AuthenticatedFavoritesAlbumsRoute
   '/favorites/photos': typeof AuthenticatedFavoritesPhotosRoute
+  '/api/admin/cron': typeof ApiAdminCronRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/buffer/callback': typeof ApiBufferCallbackRoute
   '/api/flamekeeper/callback': typeof ApiFlamekeeperCallbackRoute
@@ -466,6 +481,7 @@ export interface FileRoutesByTo {
   '/onboarding': typeof OnboardingRoute
   '/account': typeof AuthenticatedAccountRoute
   '/admin': typeof AuthenticatedAdminRouteWithChildren
+  '/assignments': typeof AuthenticatedAssignmentsRoute
   '/become-flamekeeper': typeof AuthenticatedBecomeFlamekeeperRoute
   '/albums/$albumId': typeof AlbumsAlbumIdRoute
   '/api/telegram': typeof ApiTelegramRoute
@@ -476,6 +492,7 @@ export interface FileRoutesByTo {
   '/equipment/$': typeof AuthenticatedEquipmentSplatRoute
   '/favorites/albums': typeof AuthenticatedFavoritesAlbumsRoute
   '/favorites/photos': typeof AuthenticatedFavoritesPhotosRoute
+  '/api/admin/cron': typeof ApiAdminCronRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/buffer/callback': typeof ApiBufferCallbackRoute
   '/api/flamekeeper/callback': typeof ApiFlamekeeperCallbackRoute
@@ -523,6 +540,7 @@ export interface FileRoutesById {
   '/onboarding': typeof OnboardingRoute
   '/_authenticated/account': typeof AuthenticatedAccountRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRouteWithChildren
+  '/_authenticated/assignments': typeof AuthenticatedAssignmentsRoute
   '/_authenticated/become-flamekeeper': typeof AuthenticatedBecomeFlamekeeperRoute
   '/_authenticated/favorites': typeof AuthenticatedFavoritesRouteWithChildren
   '/albums/$albumId': typeof AlbumsAlbumIdRoute
@@ -537,6 +555,7 @@ export interface FileRoutesById {
   '/_authenticated/equipment/$': typeof AuthenticatedEquipmentSplatRoute
   '/_authenticated/favorites/albums': typeof AuthenticatedFavoritesAlbumsRoute
   '/_authenticated/favorites/photos': typeof AuthenticatedFavoritesPhotosRoute
+  '/api/admin/cron': typeof ApiAdminCronRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/buffer/callback': typeof ApiBufferCallbackRoute
   '/api/flamekeeper/callback': typeof ApiFlamekeeperCallbackRoute
@@ -584,6 +603,7 @@ export interface FileRouteTypes {
     | '/onboarding'
     | '/account'
     | '/admin'
+    | '/assignments'
     | '/become-flamekeeper'
     | '/favorites'
     | '/albums/$albumId'
@@ -598,6 +618,7 @@ export interface FileRouteTypes {
     | '/equipment/$'
     | '/favorites/albums'
     | '/favorites/photos'
+    | '/api/admin/cron'
     | '/api/auth/$'
     | '/api/buffer/callback'
     | '/api/flamekeeper/callback'
@@ -643,6 +664,7 @@ export interface FileRouteTypes {
     | '/onboarding'
     | '/account'
     | '/admin'
+    | '/assignments'
     | '/become-flamekeeper'
     | '/albums/$albumId'
     | '/api/telegram'
@@ -653,6 +675,7 @@ export interface FileRouteTypes {
     | '/equipment/$'
     | '/favorites/albums'
     | '/favorites/photos'
+    | '/api/admin/cron'
     | '/api/auth/$'
     | '/api/buffer/callback'
     | '/api/flamekeeper/callback'
@@ -699,6 +722,7 @@ export interface FileRouteTypes {
     | '/onboarding'
     | '/_authenticated/account'
     | '/_authenticated/admin'
+    | '/_authenticated/assignments'
     | '/_authenticated/become-flamekeeper'
     | '/_authenticated/favorites'
     | '/albums/$albumId'
@@ -713,6 +737,7 @@ export interface FileRouteTypes {
     | '/_authenticated/equipment/$'
     | '/_authenticated/favorites/albums'
     | '/_authenticated/favorites/photos'
+    | '/api/admin/cron'
     | '/api/auth/$'
     | '/api/buffer/callback'
     | '/api/flamekeeper/callback'
@@ -762,6 +787,7 @@ export interface RootRouteChildren {
   ApiTelegramRoute: typeof ApiTelegramRoute
   ApiTelegramCustomerRoute: typeof ApiTelegramCustomerRoute
   AlbumsIndexRoute: typeof AlbumsIndexRoute
+  ApiAdminCronRoute: typeof ApiAdminCronRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiBufferCallbackRoute: typeof ApiBufferCallbackRoute
   ApiFlamekeeperCallbackRoute: typeof ApiFlamekeeperCallbackRoute
@@ -817,6 +843,13 @@ declare module '@tanstack/react-router' {
       path: '/admin'
       fullPath: '/admin'
       preLoaderRoute: typeof AuthenticatedAdminRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/assignments': {
+      id: '/_authenticated/assignments'
+      path: '/assignments'
+      fullPath: '/assignments'
+      preLoaderRoute: typeof AuthenticatedAssignmentsRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/become-flamekeeper': {
@@ -944,6 +977,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/my-albums/'
       preLoaderRoute: typeof AuthenticatedMyAlbumsIndexRouteImport
       parentRoute: typeof AuthenticatedRoute
+    }
+    '/api/admin/cron': {
+      id: '/api/admin/cron'
+      path: '/api/admin/cron'
+      fullPath: '/api/admin/cron'
+      preLoaderRoute: typeof ApiAdminCronRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/api/auth/$': {
       id: '/api/auth/$'
@@ -1327,6 +1367,7 @@ const AuthenticatedFavoritesRouteWithChildren =
 interface AuthenticatedRouteChildren {
   AuthenticatedAccountRoute: typeof AuthenticatedAccountRoute
   AuthenticatedAdminRoute: typeof AuthenticatedAdminRouteWithChildren
+  AuthenticatedAssignmentsRoute: typeof AuthenticatedAssignmentsRoute
   AuthenticatedBecomeFlamekeeperRoute: typeof AuthenticatedBecomeFlamekeeperRoute
   AuthenticatedFavoritesRoute: typeof AuthenticatedFavoritesRouteWithChildren
   AuthenticatedBookingsNewRoute: typeof AuthenticatedBookingsNewRoute
@@ -1341,6 +1382,7 @@ interface AuthenticatedRouteChildren {
 const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedAccountRoute: AuthenticatedAccountRoute,
   AuthenticatedAdminRoute: AuthenticatedAdminRouteWithChildren,
+  AuthenticatedAssignmentsRoute: AuthenticatedAssignmentsRoute,
   AuthenticatedBecomeFlamekeeperRoute: AuthenticatedBecomeFlamekeeperRoute,
   AuthenticatedFavoritesRoute: AuthenticatedFavoritesRouteWithChildren,
   AuthenticatedBookingsNewRoute: AuthenticatedBookingsNewRoute,
@@ -1368,6 +1410,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiTelegramRoute: ApiTelegramRoute,
   ApiTelegramCustomerRoute: ApiTelegramCustomerRoute,
   AlbumsIndexRoute: AlbumsIndexRoute,
+  ApiAdminCronRoute: ApiAdminCronRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiBufferCallbackRoute: ApiBufferCallbackRoute,
   ApiFlamekeeperCallbackRoute: ApiFlamekeeperCallbackRoute,

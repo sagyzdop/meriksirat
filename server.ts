@@ -7,23 +7,15 @@
  */
 
 import handler, { createServerEntry } from '@tanstack/react-start/server-entry'
-import { type Budget } from './src/lib/cron/budget'
-import { planScheduledRun, type CronStepName } from './src/lib/cron/schedule'
+import { planScheduledRun } from './src/lib/cron/schedule'
+import { runCronStep, type CronWorkerEnv } from './src/lib/cron/steps'
 import { guestHtmlTtlSeconds } from './src/lib/cache/guest-html'
 import {
   PUBLIC_IMAGE_CACHE_CONTROL,
   publicImageKey,
 } from './src/lib/cache/public-image'
 
-interface Env {
-  meriksirat_d1: D1Database
-  meriksirat_r2: R2Bucket
-  TELEGRAM_MEMBER_BOT_TOKEN?: string
-  TELEGRAM_CUSTOMER_BOT_TOKEN?: string
-  TELEGRAM_CLUB_CHANNEL_ID?: string
-  BETTER_AUTH_URL?: string
-  CF_VERSION_METADATA?: { id: string }
-}
+type Env = CronWorkerEnv
 
 const serverEntry = createServerEntry({
   async fetch(request): Promise<Response> {
@@ -166,39 +158,6 @@ export default {
   },
 }
 
-type Step = (env: Env, budget: Budget) => Promise<unknown>
-
-const STEPS: Record<CronStepName, () => Promise<Step>> = {
-  cancelUnstartedBookings: () =>
-    import('./src/lib/booking/cron').then((m) => m.cancelUnstartedBookings),
-  updateOverdueBookings: () =>
-    import('./src/lib/booking/cron').then((m) => m.updateOverdueBookings),
-  sendBookingReminders: () =>
-    import('./src/lib/booking/cron').then((m) => m.sendBookingReminders),
-  checkFlamekeeperHealth: () =>
-    import('./src/lib/pool/health-server').then((m) => m.runFlamekeeperHealth),
-  maintainPool: () =>
-    import('./src/lib/pool/server').then((m) => m.runPoolMaintenance),
-  drainFlamekeepers: () =>
-    import('./src/lib/pool/drain-cron').then((m) => m.runDrainMaintenance),
-  finishBans: () =>
-    import('./src/lib/pool/ban-server').then((m) => m.runBanMaintenance),
-  deleteScheduledAlbums: () =>
-    import('./src/lib/albums/scheduled-deletion').then(
-      (m) => m.runScheduledDeletion
-    ),
-  checkBufferUsage: () =>
-    import('./src/lib/buffer/usage-server').then((m) => m.runBufferUsageCheck),
-  switchBuffer: () =>
-    import('./src/lib/buffer/switch-server').then((m) => m.runBufferSwitchStep),
-  reconcileAlbums: () =>
-    import('./src/lib/albums/reconcile-cron').then((m) => m.runAlbumReconcile),
-  graduateFlamekeepers: () =>
-    import('./src/lib/pool/graduation-server').then(
-      (m) => m.runGraduationMaintenance
-    ),
-}
-
 async function runScheduled(cron: string, env: Env): Promise<void> {
   const plan = planScheduledRun(cron)
   if (!plan) {
@@ -209,9 +168,7 @@ async function runScheduled(cron: string, env: Env): Promise<void> {
 
   for (const name of plan.steps) {
     try {
-      await (
-        await STEPS[name]()
-      )(env, budget)
+      await runCronStep(name, env, budget)
     } catch (error) {
       console.error(`Error in ${name}:`, error)
     }

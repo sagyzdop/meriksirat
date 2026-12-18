@@ -1,6 +1,10 @@
 import { and, desc, eq, isNull } from 'drizzle-orm'
 import { db } from '@/db'
-import { photoRequest } from '@/db/schema'
+import { photoRequest, requestAssignment, user } from '@/db/schema'
+import {
+  loadAssignedHandlesByRequestIds,
+  notifyMemberMessage,
+} from '@/lib/requests/card-sync'
 import {
   formatCustomerRequestDetail,
   formatCustomerRequestListLine,
@@ -22,15 +26,17 @@ const PAGE_SIZE = 5
 
 type PhotoRequestRow = typeof photoRequest.$inferSelect
 
-function statusForRow(row: PhotoRequestRow) {
+function statusForRow(row: PhotoRequestRow, activeAssignmentCount = 0) {
   return derivePhotoRequestStatus({
     cancelledAt: row.cancelledAt,
     photographersNeeded: row.photographersNeeded,
+    activeAssignmentCount,
   })
 }
 
 function buildListView(
   rows: PhotoRequestRow[],
+  assignedByRequest: Map<number, string[]>,
   page: number
 ): {
   text: string
@@ -51,7 +57,10 @@ function buildListView(
     `<b>📋 My Requests</b> (${rows.length} total, page ${safePage + 1}/${totalPages})`,
     '',
     ...slice.map((row) =>
-      formatCustomerRequestListLine(row, statusForRow(row))
+      formatCustomerRequestListLine(
+        row,
+        statusForRow(row, assignedByRequest.get(row.id)?.length ?? 0)
+      )
     ),
     '',
     'Select a request below to view details or cancel.',
@@ -89,9 +98,10 @@ function buildListView(
 
 function buildDetailMarkup(
   row: PhotoRequestRow,
-  page: number
+  page: number,
+  activeAssignmentCount = 0
 ): InlineKeyboardMarkup {
-  const status = statusForRow(row)
+  const status = statusForRow(row, activeAssignmentCount)
   const rows: InlineKeyboardButton[][] = []
   const actions: InlineKeyboardButton[] = []
 
@@ -146,11 +156,13 @@ export async function showMyRequests(
 ): Promise<void> {
   if (!ctx.chat) return
   const chatId = String(ctx.chat.id)
-  const rows = await fetchCustomerRequests(
-    ctx.env.meriksirat_d1 as D1Database,
-    chatId
+  const d1 = ctx.env.meriksirat_d1 as D1Database
+  const rows = await fetchCustomerRequests(d1, chatId)
+  const assignedByRequest = await loadAssignedHandlesByRequestIds(
+    d1,
+    rows.map((r) => r.id)
   )
-  const view = buildListView(rows, page)
+  const view = buildListView(rows, assignedByRequest, page)
 
   if (rows.length === 0) {
     await ctx.reply(view.text, {
@@ -218,6 +230,41 @@ async function cancelOwnedRequest(
     }
   }
 
+  const affectedPhotographers = await database
+    .select({
+      telegramChatId: user.telegramChatId,
+    })
+    .from(requestAssignment)
+    .innerJoin(user, eq(requestAssignment.photographerUserId, user.id))
+    .where(
+      and(
+        eq(requestAssignment.requestId, requestId),
+        eq(requestAssignment.status, 'assigned')
+      )
+    )
+
+  await database
+    .update(requestAssignment)
+    .set({
+      status: 'cancelled',
+      replacementToUserId: null,
+      replacementRequestedAt: null,
+    })
+    .where(
+      and(
+        eq(requestAssignment.requestId, requestId),
+        eq(requestAssignment.status, 'assigned')
+      )
+    )
+
+  for (const photographer of affectedPhotographers) {
+    await notifyMemberMessage(
+      ctx.env,
+      photographer.telegramChatId,
+      `❌ <b>Request #${updated.id} was cancelled by the client</b>\n\n${escapeHtml(updated.eventName)}\nYour assignment has been cancelled.`
+    )
+  }
+
   if (
     updated.groupChatId &&
     updated.groupMessageId &&
@@ -275,7 +322,11 @@ export async function handleMyRequestsCallback(
   if (action === 'list') {
     const page = Number.parseInt(parts[2] ?? '0', 10) || 0
     const rows = await fetchCustomerRequests(d1, chatId)
-    const view = buildListView(rows, page)
+    const assignedByRequest = await loadAssignedHandlesByRequestIds(
+      d1,
+      rows.map((r) => r.id)
+    )
+    const view = buildListView(rows, assignedByRequest, page)
     await ctx.telegram.editMessageText(chatId, msg.message_id, view.text, {
       parse_mode: 'HTML',
       reply_markup: view.replyMarkup,
@@ -297,13 +348,16 @@ export async function handleMyRequestsCallback(
       })
       return true
     }
+    const assignedHandles =
+      (await loadAssignedHandlesByRequestIds(d1, [row.id])).get(row.id) ?? []
+    const status = statusForRow(row, assignedHandles.length)
     await ctx.telegram.editMessageText(
       chatId,
       msg.message_id,
-      formatCustomerRequestDetail(row, statusForRow(row)),
+      formatCustomerRequestDetail(row, status, assignedHandles),
       {
         parse_mode: 'HTML',
-        reply_markup: buildDetailMarkup(row, page),
+        reply_markup: buildDetailMarkup(row, page, assignedHandles.length),
       }
     )
     await ctx.telegram.answerCallbackQuery(cb.id)

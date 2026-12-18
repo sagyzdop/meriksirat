@@ -484,6 +484,12 @@ export const userRelations = relations(user, ({ many }) => ({
   albums: many(album),
   albumMemberships: many(albumMember),
   photoRequests: many(photoRequest),
+  requestAssignments: many(requestAssignment, {
+    relationName: 'assignmentPhotographer',
+  }),
+  incomingReplacements: many(requestAssignment, {
+    relationName: 'assignmentReplacement',
+  }),
 }))
 
 export const equipmentRelations = relations(equipment, ({ one, many }) => ({
@@ -754,9 +760,85 @@ export const photoRequest = sqliteTable(
   ]
 )
 
-export const photoRequestRelations = relations(photoRequest, ({ one }) => ({
-  customerUser: one(user, {
-    fields: [photoRequest.customerUserId],
-    references: [user.id],
-  }),
-}))
+export const photoRequestRelations = relations(
+  photoRequest,
+  ({ one, many }) => ({
+    customerUser: one(user, {
+      fields: [photoRequest.customerUserId],
+      references: [user.id],
+    }),
+    assignments: many(requestAssignment),
+  })
+)
+
+export const requestAssignment = sqliteTable(
+  'request_assignment',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    requestId: integer('request_id')
+      .notNull()
+      .references(() => photoRequest.id, { onDelete: 'cascade' }),
+    photographerUserId: text('photographer_user_id')
+      .notNull()
+      .references(() => user.id),
+    status: text('status', {
+      enum: ['assigned', 'replaced', 'cancelled'],
+    })
+      .default('assigned')
+      .notNull(),
+    deadline: integer('deadline', { mode: 'timestamp_ms' }),
+    assignedAt: integer('assigned_at', { mode: 'timestamp_ms' })
+      .default(sql`(cast(unixepoch('subsecond') * 1000 as integer))`)
+      .notNull(),
+    replacementToUserId: text('replacement_to_user_id').references(
+      () => user.id,
+      { onDelete: 'set null' }
+    ),
+    replacementRequestedAt: integer('replacement_requested_at', {
+      mode: 'timestamp_ms',
+    }),
+    reminder3dSentAt: integer('reminder_3d_sent_at', { mode: 'timestamp_ms' }),
+    reminderDueDaySentAt: integer('reminder_due_day_sent_at', {
+      mode: 'timestamp_ms',
+    }),
+    reminderOverdueSentAt: integer('reminder_overdue_sent_at', {
+      mode: 'timestamp_ms',
+    }),
+    overdueInternalNotifiedAt: integer('overdue_internal_notified_at', {
+      mode: 'timestamp_ms',
+    }),
+  },
+  (table) => [
+    uniqueIndex('request_assignment_active_uniq')
+      .on(table.requestId, table.photographerUserId)
+      .where(sql`${table.status} = 'assigned'`),
+    index('request_assignment_photographer_status_idx').on(
+      table.photographerUserId,
+      table.status
+    ),
+    index('request_assignment_replacementTo_idx')
+      .on(table.replacementToUserId)
+      .where(sql`${table.replacementToUserId} IS NOT NULL`),
+    index('request_assignment_requestId_idx').on(table.requestId),
+  ]
+)
+
+export const requestAssignmentRelations = relations(
+  requestAssignment,
+  ({ one }) => ({
+    request: one(photoRequest, {
+      fields: [requestAssignment.requestId],
+      references: [photoRequest.id],
+    }),
+    photographer: one(user, {
+      fields: [requestAssignment.photographerUserId],
+      references: [user.id],
+      relationName: 'assignmentPhotographer',
+    }),
+    replacementTo: one(user, {
+      fields: [requestAssignment.replacementToUserId],
+      references: [user.id],
+      relationName: 'assignmentReplacement',
+    }),
+  })
+)

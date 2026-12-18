@@ -7,6 +7,7 @@ import {
   ShieldCheck,
   Users,
   Calendar,
+  ClipboardList,
   Images,
   FolderOpen,
   Heart,
@@ -62,6 +63,11 @@ const data = {
           url: '/my-albums',
           icon: FolderOpen,
           requires: 'albums' as 'albums' | 'equipment' | undefined,
+        },
+        {
+          title: 'My Assignments',
+          url: '/assignments',
+          icon: ClipboardList,
         },
         {
           title: 'My Favorites',
