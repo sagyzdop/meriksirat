@@ -21,6 +21,7 @@ import { Route as AuthenticatedFavoritesRouteImport } from './routes/_authentica
 import { Route as AlbumsIndexRouteImport } from './routes/albums/index'
 import { Route as AlbumsAlbumIdRouteImport } from './routes/albums/$albumId'
 import { Route as ApiTelegramRouteImport } from './routes/api/telegram'
+import { Route as ApiTelegramCustomerRouteImport } from './routes/api/telegram-customer'
 import { Route as AuthenticatedAdminAlbumsRouteImport } from './routes/_authenticated/admin/albums'
 import { Route as AuthenticatedAdminDashboardRouteImport } from './routes/_authenticated/admin/dashboard'
 import { Route as AuthenticatedAdminSettingsRouteImport } from './routes/_authenticated/admin/settings'
@@ -125,6 +126,11 @@ const AlbumsAlbumIdRoute = AlbumsAlbumIdRouteImport.update({
 const ApiTelegramRoute = ApiTelegramRouteImport.update({
   id: '/api/telegram',
   path: '/api/telegram',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiTelegramCustomerRoute = ApiTelegramCustomerRouteImport.update({
+  id: '/api/telegram-customer',
+  path: '/api/telegram-customer',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedAdminAlbumsRoute =
@@ -405,6 +411,7 @@ export interface FileRoutesByFullPath {
   '/favorites': typeof AuthenticatedFavoritesRouteWithChildren
   '/albums/$albumId': typeof AlbumsAlbumIdRoute
   '/api/telegram': typeof ApiTelegramRoute
+  '/api/telegram-customer': typeof ApiTelegramCustomerRoute
   '/albums/': typeof AlbumsIndexRoute
   '/admin/albums': typeof AuthenticatedAdminAlbumsRouteWithChildren
   '/admin/dashboard': typeof AuthenticatedAdminDashboardRouteWithChildren
@@ -462,6 +469,7 @@ export interface FileRoutesByTo {
   '/become-flamekeeper': typeof AuthenticatedBecomeFlamekeeperRoute
   '/albums/$albumId': typeof AlbumsAlbumIdRoute
   '/api/telegram': typeof ApiTelegramRoute
+  '/api/telegram-customer': typeof ApiTelegramCustomerRoute
   '/albums': typeof AlbumsIndexRoute
   '/admin/storage': typeof AuthenticatedAdminStorageRoute
   '/bookings/new': typeof AuthenticatedBookingsNewRoute
@@ -519,6 +527,7 @@ export interface FileRoutesById {
   '/_authenticated/favorites': typeof AuthenticatedFavoritesRouteWithChildren
   '/albums/$albumId': typeof AlbumsAlbumIdRoute
   '/api/telegram': typeof ApiTelegramRoute
+  '/api/telegram-customer': typeof ApiTelegramCustomerRoute
   '/albums/': typeof AlbumsIndexRoute
   '/_authenticated/admin/albums': typeof AuthenticatedAdminAlbumsRouteWithChildren
   '/_authenticated/admin/dashboard': typeof AuthenticatedAdminDashboardRouteWithChildren
@@ -579,6 +588,7 @@ export interface FileRouteTypes {
     | '/favorites'
     | '/albums/$albumId'
     | '/api/telegram'
+    | '/api/telegram-customer'
     | '/albums/'
     | '/admin/albums'
     | '/admin/dashboard'
@@ -636,6 +646,7 @@ export interface FileRouteTypes {
     | '/become-flamekeeper'
     | '/albums/$albumId'
     | '/api/telegram'
+    | '/api/telegram-customer'
     | '/albums'
     | '/admin/storage'
     | '/bookings/new'
@@ -692,6 +703,7 @@ export interface FileRouteTypes {
     | '/_authenticated/favorites'
     | '/albums/$albumId'
     | '/api/telegram'
+    | '/api/telegram-customer'
     | '/albums/'
     | '/_authenticated/admin/albums'
     | '/_authenticated/admin/dashboard'
@@ -748,6 +760,7 @@ export interface RootRouteChildren {
   OnboardingRoute: typeof OnboardingRoute
   AlbumsAlbumIdRoute: typeof AlbumsAlbumIdRoute
   ApiTelegramRoute: typeof ApiTelegramRoute
+  ApiTelegramCustomerRoute: typeof ApiTelegramCustomerRoute
   AlbumsIndexRoute: typeof AlbumsIndexRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiBufferCallbackRoute: typeof ApiBufferCallbackRoute
@@ -839,6 +852,13 @@ declare module '@tanstack/react-router' {
       path: '/api/telegram'
       fullPath: '/api/telegram'
       preLoaderRoute: typeof ApiTelegramRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/telegram-customer': {
+      id: '/api/telegram-customer'
+      path: '/api/telegram-customer'
+      fullPath: '/api/telegram-customer'
+      preLoaderRoute: typeof ApiTelegramCustomerRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/admin/albums': {
@@ -1346,6 +1366,7 @@ const rootRouteChildren: RootRouteChildren = {
   OnboardingRoute: OnboardingRoute,
   AlbumsAlbumIdRoute: AlbumsAlbumIdRoute,
   ApiTelegramRoute: ApiTelegramRoute,
+  ApiTelegramCustomerRoute: ApiTelegramCustomerRoute,
   AlbumsIndexRoute: AlbumsIndexRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiBufferCallbackRoute: ApiBufferCallbackRoute,

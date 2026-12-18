@@ -1,29 +1,52 @@
-/**
- * Telegram Session Management
- *
- * Bot sessions for the booking flows, kept in the D1 `app_state` table.
- * Sessions expire after 1 hour, so no explicit delete is needed.
- */
-
-import { readState, writeState } from '@/lib/app-state'
+import { deleteState, readState, writeState } from '@/lib/app-state'
 import type { SessionData } from './types'
 
 const SESSION_TTL_SECONDS = 3600
 
-const sessionKey = (chatId: string) => `session:${chatId}`
-
-export async function getSession(chatId: string): Promise<SessionData | null> {
-  const raw = await readState(sessionKey(chatId))
-  return raw ? (JSON.parse(raw) as SessionData) : null
+export function botSessionKey(prefix: string, chatId: string): string {
+  return `${prefix}:${chatId}`
 }
 
-export async function setSession(chatId: string, data: SessionData) {
+export async function getBotSession<T>(
+  prefix: string,
+  chatId: string
+): Promise<T | null> {
+  const raw = await readState(botSessionKey(prefix, chatId))
+  if (!raw) return null
+  try {
+    return JSON.parse(raw) as T
+  } catch {
+    return null
+  }
+}
+
+export async function setBotSession<T extends object>(
+  prefix: string,
+  chatId: string,
+  data: T,
+  ttlSeconds = SESSION_TTL_SECONDS
+): Promise<void> {
   await writeState(
-    sessionKey(chatId),
+    botSessionKey(prefix, chatId),
     JSON.stringify({
       ...data,
       createdAt: Date.now(),
     }),
-    SESSION_TTL_SECONDS
+    ttlSeconds
   )
+}
+
+export async function clearBotSession(
+  prefix: string,
+  chatId: string
+): Promise<void> {
+  await deleteState(botSessionKey(prefix, chatId))
+}
+
+export async function getSession(chatId: string): Promise<SessionData | null> {
+  return await getBotSession<SessionData>('session', chatId)
+}
+
+export async function setSession(chatId: string, data: SessionData) {
+  await setBotSession('session', chatId, data)
 }

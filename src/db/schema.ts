@@ -70,6 +70,7 @@ export const user = sqliteTable(
     index('user_role_idx').on(table.role),
     index('user_status_idx').on(table.status),
     index('user_clearanceLevel_idx').on(table.clearanceLevel),
+    index('user_telegramChatId_idx').on(table.telegramChatId),
   ]
 )
 
@@ -482,6 +483,7 @@ export const userRelations = relations(user, ({ many }) => ({
   bookings: many(booking),
   albums: many(album),
   albumMemberships: many(albumMember),
+  photoRequests: many(photoRequest),
 }))
 
 export const equipmentRelations = relations(equipment, ({ one, many }) => ({
@@ -707,3 +709,54 @@ export const settings = sqliteTable('settings', {
     () => new Date()
   ),
 })
+
+export const photoRequest = sqliteTable(
+  'photo_request',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    customerTelegramChatId: text('customer_telegram_chat_id').notNull(),
+    customerTelegramUsername: text('customer_telegram_username'),
+    customerName: text('customer_name').notNull(),
+    customerUserId: text('customer_user_id').references(() => user.id, {
+      onDelete: 'set null',
+    }),
+    eventName: text('event_name').notNull(),
+    organization: text('organization').notNull(),
+    eventDate: integer('event_date', { mode: 'timestamp_ms' }).notNull(),
+    eventTime: text('event_time').notNull(),
+    location: text('location').notNull(),
+    photographersNeeded: integer('photographers_needed').notNull(),
+    reward: text('reward').notNull(),
+    defaultDeadline: integer('default_deadline', {
+      mode: 'timestamp_ms',
+    }).notNull(),
+    groupChatId: text('group_chat_id'),
+    groupMessageId: text('group_message_id'),
+    cancelledAt: integer('cancelled_at', { mode: 'timestamp_ms' }),
+    cancelledBy: text('cancelled_by'),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' })
+      .default(sql`(cast(unixepoch('subsecond') * 1000 as integer))`)
+      .notNull(),
+    updatedAt: integer('updated_at', { mode: 'timestamp_ms' })
+      .default(sql`(cast(unixepoch('subsecond') * 1000 as integer))`)
+      .$onUpdate(() => /* @__PURE__ */ new Date())
+      .notNull(),
+  },
+  (table) => [
+    index('photo_request_customerTelegramChatId_idx').on(
+      table.customerTelegramChatId
+    ),
+    index('photo_request_groupChatId_groupMessageId_idx').on(
+      table.groupChatId,
+      table.groupMessageId
+    ),
+    index('photo_request_eventDate_idx').on(table.eventDate),
+  ]
+)
+
+export const photoRequestRelations = relations(photoRequest, ({ one }) => ({
+  customerUser: one(user, {
+    fields: [photoRequest.customerUserId],
+    references: [user.id],
+  }),
+}))

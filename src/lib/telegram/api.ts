@@ -1,18 +1,12 @@
-/**
- * Telegram API Helper using native fetch
- *
- * This module provides a simple wrapper around Telegram Bot API using native fetch()
- * instead of Telegraf's HTTP client which doesn't work in Cloudflare Workers.
- */
+import type { InlineKeyboardMarkup, Message, TelegramFile } from './types'
 
-/**
- * Call Telegram Bot API method
- */
-async function callAPI(
+export const MAX_TELEGRAM_FILE_BYTES = 20 * 1024 * 1024
+
+async function callAPI<T = unknown>(
   token: string,
   method: string,
   data: Record<string, unknown> = {}
-) {
+): Promise<T> {
   const url = `https://api.telegram.org/bot${token}/${method}`
   const response = await fetch(url, {
     method: 'POST',
@@ -23,7 +17,7 @@ async function callAPI(
   const result = (await response.json()) as {
     ok: boolean
     description?: string
-    result: unknown
+    result: T
   }
 
   if (!result.ok) {
@@ -35,16 +29,27 @@ async function callAPI(
   return result.result
 }
 
-type SendMessageExtra = {
+export type SendMessageExtra = {
   parse_mode?: string
   disable_web_page_preview?: boolean
-  reply_markup?: Record<string, unknown>
+  reply_markup?: Record<string, unknown> | InlineKeyboardMarkup
   caption?: string
+  reply_parameters?: {
+    message_id: number
+    allow_sending_without_reply?: boolean
+  }
 }
 
-/**
- * Telegram API client compatible with Telegraf's Telegram class
- */
+export type UploadMediaMethod =
+  | 'sendPhoto'
+  | 'sendDocument'
+  | 'sendVideo'
+  | 'sendAudio'
+  | 'sendVoice'
+  | 'sendAnimation'
+  | 'sendVideoNote'
+  | 'sendSticker'
+
 export class TelegramAPI {
   constructor(private token: string) {}
 
@@ -52,8 +57,8 @@ export class TelegramAPI {
     chatId: number | string,
     text: string,
     extra?: SendMessageExtra
-  ) {
-    return await callAPI(this.token, 'sendMessage', {
+  ): Promise<Message> {
+    return await callAPI<Message>(this.token, 'sendMessage', {
       chat_id: chatId,
       text,
       ...extra,
@@ -64,12 +69,122 @@ export class TelegramAPI {
     chatId: number | string,
     photo: string,
     extra?: SendMessageExtra
-  ) {
-    return await callAPI(this.token, 'sendPhoto', {
+  ): Promise<Message> {
+    return await callAPI<Message>(this.token, 'sendPhoto', {
       chat_id: chatId,
       photo,
       ...extra,
     })
+  }
+
+  async editMessageText(
+    chatId: number | string,
+    messageId: number | string,
+    text: string,
+    extra?: SendMessageExtra
+  ): Promise<Message | boolean> {
+    return await callAPI<Message | boolean>(this.token, 'editMessageText', {
+      chat_id: chatId,
+      message_id: Number(messageId),
+      text,
+      ...extra,
+    })
+  }
+
+  async editMessageReplyMarkup(
+    chatId: number | string,
+    messageId: number | string,
+    replyMarkup?: InlineKeyboardMarkup
+  ): Promise<Message | boolean> {
+    return await callAPI<Message | boolean>(
+      this.token,
+      'editMessageReplyMarkup',
+      {
+        chat_id: chatId,
+        message_id: Number(messageId),
+        reply_markup: replyMarkup ?? { inline_keyboard: [] },
+      }
+    )
+  }
+
+  async answerCallbackQuery(
+    callbackQueryId: string,
+    extra?: { text?: string; show_alert?: boolean }
+  ): Promise<boolean> {
+    return await callAPI<boolean>(this.token, 'answerCallbackQuery', {
+      callback_query_id: callbackQueryId,
+      ...extra,
+    })
+  }
+
+  async setMessageReaction(
+    chatId: number | string,
+    messageId: number | string,
+    emoji: string
+  ): Promise<boolean> {
+    return await callAPI<boolean>(this.token, 'setMessageReaction', {
+      chat_id: chatId,
+      message_id: Number(messageId),
+      reaction: [{ type: 'emoji', emoji }],
+    })
+  }
+
+  async getFile(fileId: string): Promise<TelegramFile> {
+    return await callAPI<TelegramFile>(this.token, 'getFile', {
+      file_id: fileId,
+    })
+  }
+
+  async downloadFile(filePath: string): Promise<ArrayBuffer> {
+    const url = `https://api.telegram.org/file/bot${this.token}/${filePath}`
+    const response = await fetch(url)
+    if (!response.ok) {
+      throw new Error(`Telegram file download failed: ${response.status}`)
+    }
+    const contentLength = Number(response.headers.get('content-length') || 0)
+    if (contentLength > MAX_TELEGRAM_FILE_BYTES) {
+      throw new Error('Telegram file exceeds 20 MB limit')
+    }
+    const buffer = await response.arrayBuffer()
+    if (buffer.byteLength > MAX_TELEGRAM_FILE_BYTES) {
+      throw new Error('Telegram file exceeds 20 MB limit')
+    }
+    return buffer
+  }
+
+  async sendMediaUpload(
+    method: UploadMediaMethod,
+    chatId: number | string,
+    fieldName: string,
+    file: Blob,
+    filename: string,
+    extra?: SendMessageExtra
+  ): Promise<Message> {
+    const form = new FormData()
+    form.set('chat_id', String(chatId))
+    form.set(fieldName, file, filename)
+    if (extra?.caption) form.set('caption', extra.caption)
+    if (extra?.parse_mode) form.set('parse_mode', extra.parse_mode)
+    if (extra?.reply_markup) {
+      form.set('reply_markup', JSON.stringify(extra.reply_markup))
+    }
+    if (extra?.reply_parameters) {
+      form.set('reply_parameters', JSON.stringify(extra.reply_parameters))
+    }
+
+    const url = `https://api.telegram.org/bot${this.token}/${method}`
+    const response = await fetch(url, { method: 'POST', body: form })
+    const result = (await response.json()) as {
+      ok: boolean
+      description?: string
+      result: Message
+    }
+    if (!result.ok) {
+      throw new Error(
+        `Telegram API error: ${result.description || 'Unknown error'}`
+      )
+    }
+    return result.result
   }
 
   async setMyCommands(
