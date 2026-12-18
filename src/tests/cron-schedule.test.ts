@@ -6,6 +6,7 @@ import {
   planScheduledRun,
   type ScheduledRunPlan,
 } from '@/lib/cron/schedule'
+import { isCronStepName, isDevCronTriggerAllowed } from '@/lib/cron/steps'
 
 function plan(cron: string): ScheduledRunPlan {
   const result = planScheduledRun(cron)
@@ -31,6 +32,7 @@ describe('planScheduledRun', () => {
       'deleteScheduledAlbums',
       'checkBufferUsage',
       'switchBuffer',
+      'sendRequestDeadlineReminders',
       'reconcileAlbums',
     ])
   })
@@ -89,5 +91,20 @@ describe('wrangler.jsonc', () => {
       (m) => m[1]
     )
     expect(configured.sort()).toEqual(Object.values(CRON_SCHEDULES).sort())
+  })
+})
+
+describe('dev cron trigger route guard', () => {
+  it('refuses requests unless DEV is explicitly true', () => {
+    expect(isDevCronTriggerAllowed({})).toBe(false)
+    expect(isDevCronTriggerAllowed({ DEV: 'false' })).toBe(false)
+    expect(isDevCronTriggerAllowed({ DEV: 'true' })).toBe(true)
+  })
+
+  it('recognizes all scheduled cron step names and rejects unknown ones', () => {
+    expect(isCronStepName('sendRequestDeadlineReminders')).toBe(true)
+    expect(isCronStepName('reconcileAlbums')).toBe(true)
+    expect(isCronStepName('unknownStep')).toBe(false)
+    expect(isCronStepName('toString')).toBe(false)
   })
 })

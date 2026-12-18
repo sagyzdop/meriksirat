@@ -232,6 +232,13 @@
       "when": 1797612225148,
       "tag": "0047_setup",
       "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "6",
+      "when": 1797620016846,
+      "tag": "0048_setup",
+      "breakpoints": true
     }
   ]
 }

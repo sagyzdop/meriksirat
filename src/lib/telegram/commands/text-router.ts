@@ -31,6 +31,10 @@ import {
   cancelItems,
   CANCELLABLE_STATUSES,
 } from './cancel-booking'
+import {
+  handleSwapUsernameInput,
+  renderMyAssignments,
+} from '../member/assignments'
 
 type Handler = (ctx: BotContext) => Promise<void>
 
@@ -56,12 +60,14 @@ const startBooking = guarded('Start booking', renderStartBookingList)
 const endBooking = guarded('Return equipment', renderEndBookingList)
 const listBookings = guarded('List bookings', renderMyBookings)
 const cancelBooking = guarded('Cancel booking', renderCancelBookingList)
+const listAssignments = guarded('List assignments', renderMyAssignments)
 
 const COMMANDS: Array<[string, Handler]> = [
   ['/start_booking', startBooking],
   ['/return_equipment', endBooking],
   ['/my_bookings', listBookings],
   ['/cancel_booking', cancelBooking],
+  ['/my_assignments', listAssignments],
   ['/start', handleStart],
 ]
 
@@ -74,6 +80,8 @@ const BUTTONS = new Map<string, Handler>([
   ['End Booking', endBooking],
   ['❌ Cancel Booking', cancelBooking],
   ['Cancel Booking', cancelBooking],
+  ['📸 My Assignments', listAssignments],
+  ['My Assignments', listAssignments],
   [BACK_TO_MENU, showMainMenu],
 ])
 
@@ -315,6 +323,21 @@ export async function handleFlowText(ctx: BotContext): Promise<void> {
       } else {
         await ctx.reply('Send Confirm or Cancel.')
       }
+      return
+    }
+
+    case 'awaiting_swap_username': {
+      if (!userId || !session.swapAssignmentId) {
+        await showMainMenu(ctx)
+        return
+      }
+      await handleSwapUsernameInput(
+        ctx,
+        chatId,
+        userId,
+        session.swapAssignmentId,
+        text
+      )
       return
     }
 

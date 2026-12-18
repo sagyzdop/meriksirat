@@ -17,6 +17,7 @@ export type CronStepName =
   | 'deleteScheduledAlbums'
   | 'checkBufferUsage'
   | 'switchBuffer'
+  | 'sendRequestDeadlineReminders'
   | 'reconcileAlbums'
   | 'graduateFlamekeepers'
 
@@ -47,6 +48,7 @@ const GROUPS: Record<
       'deleteScheduledAlbums',
       'checkBufferUsage',
       'switchBuffer',
+      'sendRequestDeadlineReminders',
       'reconcileAlbums',
     ],
     configuresBot: true,
