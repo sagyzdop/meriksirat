@@ -25,5 +25,7 @@ One idempotent migration converts existing rows before dropping `user.role`:
 `admin` -> `vice_president` (with the designated President set to `president`),
 `manager` -> `head` with `department = NULL` (preserving existing manager tools
 without granting Q&T or Internal gates prematurely), active `user` members ->
-`member`, and non-members -> `NULL`. Role and standing changes log to a unified
-`audit_log` table inside `database.batch()` instead of SQLite triggers.
+`member`, and non-members -> `NULL`. Role and standing changes post to the
+existing Telegram club audit channel (`TELEGRAM_CLUB_CHANNEL_ID`) alongside
+existing actor/timestamp columns rather than adding an `audit_log` table or
+SQLite triggers.
