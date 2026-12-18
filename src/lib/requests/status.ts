@@ -12,14 +12,14 @@ export type PhotoRequestStatus =
   | 'cancelled'
 
 export const REQUEST_STATUS_LABELS: Record<PhotoRequestStatus, string> = {
-  pending: '⏳ Pending',
-  partially_taken: '👥 Partially taken',
-  taken: '✅ Taken',
-  submitted: '📤 Submitted',
-  revision_required: '🔄 Revision required',
-  quality_approved: '👍 Quality approved',
-  published: '🎉 Published',
-  cancelled: '❌ Cancelled',
+  pending: '⚪ Pending',
+  partially_taken: '🟡 Partially assigned',
+  taken: '🟢 Assigned',
+  submitted: '🔵 Submitted',
+  revision_required: '🟠 Revision required',
+  quality_approved: '🟣 Quality approved',
+  published: '✅ Published',
+  cancelled: '🔴 Cancelled',
 }
 
 export interface DerivePhotoRequestStatusInput {

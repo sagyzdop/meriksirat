@@ -1,18 +1,18 @@
 import { replyKeyboard } from '../server-utils'
 
-export const CUSTOMER_MENU_NEW_REQUEST = '📸 New Request'
-export const CUSTOMER_MENU_MY_REQUESTS = '📋 My Requests'
-export const CUSTOMER_MENU_CONTACT = '💬 Contact NU Image'
-export const CUSTOMER_BACK_TO_MENU = '🏠 Main Menu'
-export const CUSTOMER_STEP_BACK = '⬅️ Back'
-export const CUSTOMER_STEP_CANCEL = '❌ Cancel'
-export const CUSTOMER_SUBMIT_REQUEST = '✅ Submit Request'
-export const CUSTOMER_START_OVER = '✏️ Start Over'
+export const CUSTOMER_MENU_NEW_REQUEST = 'New Request'
+export const CUSTOMER_MENU_MY_REQUESTS = 'My Requests'
+export const CUSTOMER_MENU_CONTACT = 'Contact NU Image'
+export const CUSTOMER_BACK_TO_MENU = 'Main Menu'
+export const CUSTOMER_STEP_BACK = 'Back'
+export const CUSTOMER_STEP_CANCEL = 'Cancel'
+export const CUSTOMER_SUBMIT_REQUEST = 'Submit Request'
+export const CUSTOMER_START_OVER = 'Start Over'
 
 export const CUSTOMER_WELCOME_TEXT = [
-  '<b>Welcome to NU Image!</b>',
+  '<b>NU Image Photography Requests</b>',
   '',
-  'Use the menu below to submit a photography request, view or cancel your requests, or message the NU Image team.',
+  'Select an option below to submit a photography request, view or cancel your requests, or contact the NU Image team.',
 ].join('\n')
 
 export function customerMainMenuMarkup() {

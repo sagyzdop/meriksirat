@@ -39,13 +39,12 @@ export function formatTelegramUserName(from?: User): string {
   return `User ${from.id}`
 }
 
-export function formatCustomerContact(
+export function formatTelegramHandle(
   name: string,
   username?: string | null
 ): string {
-  const safeName = escapeHtml(name)
   const cleanUser = username?.replace(/^@/, '').trim()
-  return cleanUser ? `${safeName} (@${escapeHtml(cleanUser)})` : safeName
+  return cleanUser ? `@${escapeHtml(cleanUser)}` : escapeHtml(name)
 }
 
 export function formatRequestPreview(draft: RequestDraftData): string {
@@ -54,16 +53,16 @@ export function formatRequestPreview(draft: RequestDraftData): string {
   return [
     '<b>Review your photography request</b>',
     '',
-    `📌 <b>Event:</b> ${escapeHtml(draft.eventName)}`,
-    `🏛 <b>Organization:</b> ${escapeHtml(draft.organization)}`,
-    `📅 <b>Date:</b> ${escapeHtml(formatDate(eventDate))}`,
-    `🕑 <b>Time:</b> ${escapeHtml(draft.eventTime)}`,
-    `📍 <b>Location:</b> ${escapeHtml(draft.location)}`,
-    `📷 <b>Photographers:</b> ${draft.photographersNeeded}`,
-    `🎁 <b>Reward:</b> ${escapeHtml(draft.reward)}`,
-    `⏳ <b>Default photo deadline:</b> ${escapeHtml(formatDate(deadline))}`,
+    escapeHtml(draft.eventName),
+    escapeHtml(draft.organization),
+    `${escapeHtml(formatDate(eventDate))} | ${escapeHtml(draft.eventTime)}`,
+    escapeHtml(draft.location),
+    escapeHtml(draft.reward),
     '',
-    'Tap <b>✅ Submit Request</b> to send this to NU Image.',
+    `<b>👥 Photographers needed: ${draft.photographersNeeded}</b>`,
+    `⏳ Default deadline: ${escapeHtml(formatDate(deadline))}`,
+    '',
+    'Select <b>Submit Request</b> to send this application to NU Image.',
   ].join('\n')
 }
 
@@ -73,31 +72,28 @@ export function formatRequestCard(
   assignedNames: string[] = []
 ): string {
   const lines = [
-    `<b>📸 Photography Request #${req.id}</b>`,
-    `Status: ${REQUEST_STATUS_LABELS[status]}`,
+    `<b>📸 New Application #${req.id}</b>`,
+    `<i>Customer: ${formatTelegramHandle(req.customerName, req.customerTelegramUsername)}</i>`,
     '',
-    `📌 <b>Event:</b> ${escapeHtml(req.eventName)}`,
-    `🏛 <b>Organization:</b> ${escapeHtml(req.organization)}`,
-    `📅 <b>Date:</b> ${escapeHtml(formatDate(req.eventDate))}`,
-    `🕑 <b>Time:</b> ${escapeHtml(req.eventTime)}`,
-    `📍 <b>Location:</b> ${escapeHtml(req.location)}`,
-    `📷 <b>Photographers:</b> ${assignedNames.length}/${req.photographersNeeded}`,
-    `🎁 <b>Reward:</b> ${escapeHtml(req.reward)}`,
-    `⏳ <b>Deadline:</b> ${escapeHtml(formatDate(req.defaultDeadline))}`,
-    `👤 <b>Client:</b> ${formatCustomerContact(req.customerName, req.customerTelegramUsername)}`,
+    escapeHtml(req.eventName),
+    escapeHtml(req.organization),
+    `${escapeHtml(formatDate(req.eventDate))} | ${escapeHtml(req.eventTime)}`,
+    escapeHtml(req.location),
+    escapeHtml(req.reward),
+    '',
+    `<b>👥 Photographers: ${assignedNames.length}/${req.photographersNeeded}</b>`,
+    `Status: ${REQUEST_STATUS_LABELS[status]}`,
   ]
 
   if (assignedNames.length > 0) {
     lines.push(
-      `🙋 <b>Assigned:</b> ${assignedNames.map(escapeHtml).join(', ')}`
+      '',
+      'Assigned photographers:',
+      ...assignedNames.map((name) => `• <i>${escapeHtml(name)}</i>`)
     )
   }
 
-  lines.push(
-    '',
-    `<i>Reply to this card to message the client.</i>`,
-    `#request${req.id}`
-  )
+  lines.push('', '<i>Reply to this card to message the client.</i>')
   return lines.join('\n')
 }
 
@@ -107,9 +103,7 @@ export function requestCardReplyMarkup(
 ): InlineKeyboardMarkup {
   if (status === 'pending' || status === 'partially_taken') {
     return {
-      inline_keyboard: [
-        [{ text: '📸 Take', callback_data: `take:${requestId}` }],
-      ],
+      inline_keyboard: [[{ text: 'Take', callback_data: `take:${requestId}` }]],
     }
   }
   return { inline_keyboard: [] }
@@ -117,20 +111,32 @@ export function requestCardReplyMarkup(
 
 export function formatCustomerRequestDetail(
   req: RequestCardData,
-  status: PhotoRequestStatus
+  status: PhotoRequestStatus,
+  assignedNames: string[] = []
 ): string {
-  return [
-    `<b>Request #${req.id}</b> — ${REQUEST_STATUS_LABELS[status]}`,
+  const lines = [
+    `<b>📸 Request #${req.id}</b> — ${REQUEST_STATUS_LABELS[status]}`,
     '',
-    `📌 <b>Event:</b> ${escapeHtml(req.eventName)}`,
-    `🏛 <b>Organization:</b> ${escapeHtml(req.organization)}`,
-    `📅 <b>Date:</b> ${escapeHtml(formatDate(req.eventDate))}`,
-    `🕑 <b>Time:</b> ${escapeHtml(req.eventTime)}`,
-    `📍 <b>Location:</b> ${escapeHtml(req.location)}`,
-    `📷 <b>Photographers:</b> ${req.photographersNeeded}`,
-    `🎁 <b>Reward:</b> ${escapeHtml(req.reward)}`,
-    `⏳ <b>Default deadline:</b> ${escapeHtml(formatDate(req.defaultDeadline))}`,
-  ].join('\n')
+    escapeHtml(req.eventName),
+    escapeHtml(req.organization),
+    `${escapeHtml(formatDate(req.eventDate))} | ${escapeHtml(req.eventTime)}`,
+    escapeHtml(req.location),
+    escapeHtml(req.reward),
+    '',
+    `<b>👥 Photographers (${assignedNames.length}/${req.photographersNeeded}):</b>`,
+  ]
+
+  if (assignedNames.length > 0) {
+    lines.push(...assignedNames.map((name) => `• <i>${escapeHtml(name)}</i>`))
+  } else {
+    lines.push('• <i>None assigned yet</i>')
+  }
+
+  lines.push(
+    '',
+    `⏳ Default deadline: ${escapeHtml(formatDate(req.defaultDeadline))}`
+  )
+  return lines.join('\n')
 }
 
 export function formatCustomerRequestListLine(

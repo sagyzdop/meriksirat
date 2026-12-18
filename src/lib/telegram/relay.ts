@@ -3,7 +3,7 @@ import { db } from '@/db'
 import { photoRequest } from '@/db/schema'
 import { readState, writeState } from '@/lib/app-state'
 import {
-  formatCustomerContact,
+  formatTelegramHandle,
   formatTelegramUserName,
 } from '@/lib/requests/format'
 import {
@@ -348,9 +348,10 @@ export async function relayCustomerMessageToGroup(params: {
   const customerName = formatTelegramUserName(message.from)
   const customerUsername = message.from?.username
 
+  const handleHtml = formatTelegramHandle(customerName, customerUsername)
   const headerHtml = requestId
-    ? `💬 <b>Message from ${formatCustomerContact(customerName, customerUsername)}</b> — Request #${requestId}`
-    : `💬 <b>Message from ${formatCustomerContact(customerName, customerUsername)}</b>`
+    ? `💬 <b>Message from <i>${handleHtml}</i></b> — Request #${requestId}`
+    : `💬 <b>Message from <i>${handleHtml}</i></b>`
 
   const customerApi = new TelegramAPI(env.TELEGRAM_CUSTOMER_BOT_TOKEN)
   const memberApi = new TelegramAPI(env.TELEGRAM_MEMBER_BOT_TOKEN)
@@ -441,8 +442,8 @@ export async function handleApplicationsGroupReply(params: {
 
   const customerApi = new TelegramAPI(env.TELEGRAM_CUSTOMER_BOT_TOKEN)
   const headerHtml = route.requestId
-    ? `📩 <b>NU Image — Request #${route.requestId}</b>`
-    : '📩 <b>NU Image</b>'
+    ? `💬 <b>Message from <i>NU Image</i></b> — Request #${route.requestId}`
+    : '💬 <b>Message from <i>NU Image</i></b>'
 
   const result = await relayMessageContent({
     sourceApi: memberApi,
@@ -456,8 +457,8 @@ export async function handleApplicationsGroupReply(params: {
   if (!result.ok) {
     const reasonText =
       result.reason === 'too_large'
-        ? '⚠️ Could not send to client: file exceeds Telegram’s 20 MB bot limit.'
-        : '⚠️ Could not send that message type to the client.'
+        ? 'Could not deliver to the client: file exceeds Telegram’s 20 MB bot limit.'
+        : 'Could not deliver that message type to the client.'
     await memberApi
       .sendMessage(groupChatId, reasonText, {
         reply_parameters: {
