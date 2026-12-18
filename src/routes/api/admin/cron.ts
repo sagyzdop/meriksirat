@@ -43,14 +43,33 @@ export const Route = createFileRoute('/api/admin/cron')({
           return jsonResponse({ error: message }, status)
         }
 
-        let payload: { step?: unknown; cron?: unknown }
+        let payload: { step?: unknown; cron?: unknown; now?: unknown }
         try {
           payload = (await request.json()) as {
             step?: unknown
             cron?: unknown
+            now?: unknown
           }
         } catch {
           return jsonResponse({ error: 'Invalid JSON body.' }, 400)
+        }
+
+        let nowOverride: Date | undefined
+        if (payload.now !== undefined && payload.now !== null) {
+          if (typeof payload.now !== 'string') {
+            return jsonResponse(
+              { error: '"now" must be an ISO date string.' },
+              400
+            )
+          }
+          const parsed = new Date(payload.now)
+          if (Number.isNaN(parsed.getTime())) {
+            return jsonResponse(
+              { error: `Invalid "now" timestamp: "${payload.now}".` },
+              400
+            )
+          }
+          nowOverride = parsed
         }
 
         if (payload.step !== undefined) {
@@ -66,10 +85,16 @@ export const Route = createFileRoute('/api/admin/cron')({
 
           const budget = createBudget()
           try {
-            const result = await runCronStep(payload.step, cronEnv, budget)
+            const result = await runCronStep(
+              payload.step,
+              cronEnv,
+              budget,
+              nowOverride
+            )
             return jsonResponse({
               ok: true,
               step: payload.step,
+              now: nowOverride?.toISOString() ?? null,
               budgetSpent: budget.spent(),
               budgetTotal: budget.total,
               result: result ?? null,
@@ -99,7 +124,12 @@ export const Route = createFileRoute('/api/admin/cron')({
           for (const stepName of plan.steps) {
             try {
               results[stepName] =
-                (await runCronStep(stepName, cronEnv, plan.budget)) ?? null
+                (await runCronStep(
+                  stepName,
+                  cronEnv,
+                  plan.budget,
+                  nowOverride
+                )) ?? null
             } catch (error) {
               console.error(`Error in ${stepName}:`, error)
               results[stepName] = {
@@ -111,6 +141,7 @@ export const Route = createFileRoute('/api/admin/cron')({
           return jsonResponse({
             ok: true,
             cron: payload.cron,
+            now: nowOverride?.toISOString() ?? null,
             steps: plan.steps,
             budgetSpent: plan.budget.spent(),
             budgetTotal: plan.budget.total,
