@@ -78,8 +78,8 @@ A number on both members and equipment that gates who may book what; 10 is the m
 _Avoid_: Permission level, access tier
 
 **Role**:
-A member's permission tier: `user`, `manager`, or `admin`.
-_Avoid_: Type
+A named set of fixed permissions stored as data (`role` and `user_role`) that admins assign to members; one member may hold several roles ([ADR-0027](docs/adr/0027-roles-as-data-with-fixed-permissions.md)). `admin` stays a system super-user that passes every check.
+_Avoid_: Type, position enum
 
 **Member status**:
 A member's club standing: Active, Inactive, or Alumni. Separate from flamekeeper state and from a ban ([ADR-0020](docs/adr/0020-member-status-separate-from-flamekeeper-state-and-ban.md)).
@@ -205,3 +205,25 @@ _Avoid_: Log channel
 **Reminder**:
 One of four automatic Telegram notices tied to a booking's timeline: pre-start, start-time, end-time, and grace.
 _Avoid_: Alert, notification
+
+### Photography requests & review
+
+**Customer**:
+Any Telegram user who submits a photography request or messages NU Image through the customer bot (`@NUimageBot`). Customers do not need a Meriksirat website account and are stored as Telegram contact fields on `photo_request`, not as rows in `user` ([ADR-0026](docs/adr/0026-customers-are-telegram-contacts-not-user-rows.md)).
+_Avoid_: External user, guest account
+
+**Request**:
+A photography coverage request submitted through the customer bot (`photo_request`), containing event details, required photographer count, reward and a default photo deadline (event date + 14 days). Its status (`pending`, `partially_taken`, `taken`, `submitted`, `revision_required`, `quality_approved`, `published`, `cancelled`) is derived from `cancelled_at`, active assignments and linked albums' `review_status`, never stored ([ADR-0006](docs/adr/0006-parent-status-derived-from-items.md), [ADR-0025](docs/adr/0025-two-telegram-bots-sharing-worker-and-d1.md)). Can be cancelled at any point before **Publication**.
+_Avoid_: Order, ticket
+
+**Take**:
+The action a linked, active, unbanned club member performs on a request card in the applications group to claim an open photographer slot, creating a `request_assignment` row via a concurrency-safe conditional insert ([ADR-0025](docs/adr/0025-two-telegram-bots-sharing-worker-and-d1.md)).
+_Avoid_: Claim, accept, enroll
+
+**Review**:
+The editorial gate (`album.review_status`: `draft`, `awaiting_review`, `revision_required`, `approved`, `published`) that every album — both request-linked and own-initiative — passes through on the website ([ADR-0028](docs/adr/0028-album-review-and-unlisted-listing-on-website.md)). Separate from **Album status** (storage health, [ADR-0018](docs/adr/0018-album-status-is-derived-with-six-statuses.md)). Deleted and Lost albums drop out of the review and publication queues.
+_Avoid_: Album status (that is storage health), moderation
+
+**Publication**:
+The final gate after quality approval: a member with `canApprovePublication` confirms co-authors, copies the generated Telegram HTML post to publish manually in the NU Image channel, and marks the album `published`, which lists it on `/albums` and counts it for every author toward the semester minimum ([ADR-0028](docs/adr/0028-album-review-and-unlisted-listing-on-website.md), [ADR-0029](docs/adr/0029-request-cron-steps-and-preview-trigger.md)).
+_Avoid_: Release, auto-post
