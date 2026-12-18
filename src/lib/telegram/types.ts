@@ -13,6 +13,39 @@
 export interface Update {
   update_id: number
   message?: Message
+  callback_query?: CallbackQuery
+}
+
+export interface CallbackQuery {
+  id: string
+  from: User
+  message?: Message
+  data?: string
+}
+
+export interface InlineKeyboardButton {
+  text: string
+  callback_data?: string
+  url?: string
+}
+
+export interface InlineKeyboardMarkup {
+  inline_keyboard: InlineKeyboardButton[][]
+}
+
+export interface MediaFile {
+  file_id: string
+  file_unique_id: string
+  file_name?: string
+  mime_type?: string
+  file_size?: number
+}
+
+export interface TelegramFile {
+  file_id: string
+  file_unique_id: string
+  file_size?: number
+  file_path?: string
 }
 
 export interface Message {
@@ -21,7 +54,16 @@ export interface Message {
   chat: Chat
   date: number
   text?: string
+  caption?: string
+  reply_to_message?: Message
   photo?: PhotoSize[]
+  document?: MediaFile
+  video?: MediaFile
+  audio?: MediaFile
+  voice?: MediaFile
+  video_note?: MediaFile
+  animation?: MediaFile
+  sticker?: MediaFile & { emoji?: string }
 }
 
 export interface User {

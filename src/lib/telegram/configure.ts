@@ -15,17 +15,26 @@ import { TelegramAPI } from './api'
 const DEPLOY_MARKER_KEY = 'telegram-bot:configured-version'
 
 export async function configureTelegramBot(
-  env: { TELEGRAM_MEMBER_BOT_TOKEN?: string },
+  env: {
+    TELEGRAM_MEMBER_BOT_TOKEN?: string
+    TELEGRAM_CUSTOMER_BOT_TOKEN?: string
+  },
   budget?: Budget
 ): Promise<void> {
-  if (!env.TELEGRAM_MEMBER_BOT_TOKEN) return
-  if (!takeIfBudgeted(budget, 1)) return
+  if (env.TELEGRAM_MEMBER_BOT_TOKEN && takeIfBudgeted(budget, 1)) {
+    const memberBot = new TelegramAPI(env.TELEGRAM_MEMBER_BOT_TOKEN)
+    await memberBot.setMyCommands([
+      { command: 'start', description: 'Open the main menu' },
+    ])
+  }
 
-  const telegram = new TelegramAPI(env.TELEGRAM_MEMBER_BOT_TOKEN)
-
-  await telegram.setMyCommands([
-    { command: 'start', description: 'Open the main menu' },
-  ])
+  if (env.TELEGRAM_CUSTOMER_BOT_TOKEN && takeIfBudgeted(budget, 1)) {
+    const customerBot = new TelegramAPI(env.TELEGRAM_CUSTOMER_BOT_TOKEN)
+    await customerBot.setMyCommands([
+      { command: 'start', description: 'Open the main menu' },
+      { command: 'cancel', description: 'Cancel current action' },
+    ])
+  }
 }
 
 export interface MarkerStore {
@@ -41,15 +50,19 @@ const stateMarkers: MarkerStore = {
 export async function configureTelegramBotOncePerDeploy(
   env: {
     TELEGRAM_MEMBER_BOT_TOKEN?: string
+    TELEGRAM_CUSTOMER_BOT_TOKEN?: string
     CF_VERSION_METADATA?: { id: string }
   },
   budget?: Budget,
   markers: MarkerStore = stateMarkers
 ): Promise<void> {
-  if (!env.TELEGRAM_MEMBER_BOT_TOKEN) return
+  const needed =
+    (env.TELEGRAM_MEMBER_BOT_TOKEN ? 1 : 0) +
+    (env.TELEGRAM_CUSTOMER_BOT_TOKEN ? 1 : 0)
+  if (needed === 0) return
   const version = env.CF_VERSION_METADATA?.id ?? 'unversioned'
   if ((await markers.get(DEPLOY_MARKER_KEY)) === version) return
-  if (budget && !budget.canAfford(1)) return
+  if (budget && !budget.canAfford(needed)) return
 
   await configureTelegramBot(env, budget)
   await markers.put(DEPLOY_MARKER_KEY, version)

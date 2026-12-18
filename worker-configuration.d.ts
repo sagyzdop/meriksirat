@@ -13,6 +13,7 @@ interface __BaseEnv_Env {
 	rl_create_booking: RateLimit;
 	rl_add_booking_items: RateLimit;
 	rl_favorites: RateLimit;
+	rl_telegram_customer_webhook: RateLimit;
 	BETTER_AUTH_SECRET: string;
 	BETTER_AUTH_URL: string;
 	CLOUDFLARE_ACCOUNT_ID: string;
@@ -25,8 +26,12 @@ interface __BaseEnv_Env {
 	GOOGLE_MASTER_EMAIL: string;
 	TELEGRAM_MEMBER_BOT_TOKEN: string;
 	TELEGRAM_CLUB_CHANNEL_ID: string;
+	TELEGRAM_APPLICATIONS_CHAT_ID?: string;
 	TELEGRAM_MEMBER_WEBHOOK_SECRET: string;
 	TELEGRAM_MEMBER_BOT_USERNAME: string;
+	TELEGRAM_CUSTOMER_BOT_TOKEN?: string;
+	TELEGRAM_CUSTOMER_WEBHOOK_SECRET?: string;
+	TELEGRAM_CUSTOMER_BOT_USERNAME?: string;
 	DEV: string;
 }
 declare namespace Cloudflare {

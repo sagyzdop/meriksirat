@@ -76,6 +76,11 @@
       "namespace_id": "1009",
       "simple": { "limit": 60, "period": 60 },
     },
+    {
+      "name": "rl_telegram_customer_webhook",
+      "namespace_id": "1010",
+      "simple": { "limit": 30, "period": 60 },
+    },
   ],
   /**
    * Cron Triggers
@@ -107,6 +112,7 @@
   "vars": {
     "GOOGLE_MASTER_EMAIL": "nu_image@nu.edu.kz",
     "TELEGRAM_MEMBER_BOT_USERNAME": "MerikSiratBot",
+    "TELEGRAM_CUSTOMER_BOT_USERNAME": "NUimageBot",
   },
   /**
    * Custom domain
@@ -198,6 +204,11 @@
         "name": "rl_favorites",
         "namespace_id": "2009",
         "simple": { "limit": 60, "period": 60 },
+      },
+      {
+        "name": "rl_telegram_customer_webhook",
+        "namespace_id": "2010",
+        "simple": { "limit": 30, "period": 60 },
       },
     ],
   },

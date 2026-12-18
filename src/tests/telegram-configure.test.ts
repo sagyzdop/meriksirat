@@ -94,4 +94,18 @@ describe('configureTelegramBotOncePerDeploy', () => {
     expect(setMyCommands).not.toHaveBeenCalled()
     expect(store.size).toBe(0)
   })
+
+  it('configures both member and customer bots when both tokens exist', async () => {
+    const { kv } = fakeKv()
+    await configureOnce(
+      {
+        TELEGRAM_MEMBER_BOT_TOKEN: 'member-token',
+        TELEGRAM_CUSTOMER_BOT_TOKEN: 'customer-token',
+        CF_VERSION_METADATA: { id: 'v3' },
+      },
+      createBudget(5),
+      kv
+    )
+    expect(setMyCommands).toHaveBeenCalledTimes(2)
+  })
 })
