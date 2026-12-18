@@ -97,13 +97,7 @@ async function promptStep(
     case 'form_reward':
       await ctx.reply(
         '<b>Step 7 of 7 — Reward</b>\n\nPlease specify any reward or compensation for photographers (for example, None, Food / refreshments, or Certificates).',
-        {
-          parse_mode: 'HTML',
-          ...customerFormStepMarkup([
-            ['None', 'Food / refreshments'],
-            ['Certificates'],
-          ]),
-        }
+        { parse_mode: 'HTML', ...customerFormStepMarkup() }
       )
       return
     case 'form_confirm': {
