@@ -16,7 +16,10 @@ export function RoleBadge({ role }: { role: string | null | undefined }) {
   }
   if (role === 'manager') {
     return (
-      <Badge variant="outline" className="bg-amber-100 text-amber-800">
+      <Badge
+        variant="outline"
+        className="border-warning/40 bg-warning-subtle text-warning"
+      >
         {label}
       </Badge>
     )
@@ -31,14 +34,20 @@ export function StatusBadge({ status }: { status: string | null | undefined }) {
   }
   if (value === 'Active') {
     return (
-      <Badge variant="outline" className="bg-green-100 text-green-800">
+      <Badge
+        variant="outline"
+        className="border-success/40 bg-success-subtle text-success"
+      >
         {value}
       </Badge>
     )
   }
   if (value === 'Inactive') {
     return (
-      <Badge variant="outline" className="bg-amber-100 text-amber-800">
+      <Badge
+        variant="outline"
+        className="border-warning/40 bg-warning-subtle text-warning"
+      >
         {value}
       </Badge>
     )

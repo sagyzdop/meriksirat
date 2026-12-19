@@ -42,10 +42,10 @@ export function Page() {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
         <div className="text-center px-4">
-          <h2 className="text-xl sm:text-2xl font-semibold text-gray-900">
+          <h2 className="text-xl sm:text-2xl font-semibold text-foreground">
             Equipment not found
           </h2>
-          <p className="text-gray-600 mt-2 text-sm sm:text-base">
+          <p className="text-muted-foreground mt-2 text-sm sm:text-base">
             {!hasValidId
               ? 'Invalid equipment ID'
               : "The equipment you're looking for doesn't exist or you don't have access to it."}
@@ -99,7 +99,7 @@ export function Page() {
                     {equipment.requiredClearanceLevel ? (
                       <Badge
                         variant="outline"
-                        className="font-mono text-amber-700"
+                        className="font-mono text-warning"
                       >
                         Level {equipment.requiredClearanceLevel}
                       </Badge>

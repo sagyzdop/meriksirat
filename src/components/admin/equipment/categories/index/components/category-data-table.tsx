@@ -314,7 +314,7 @@ export function CategoryDataTable({
           {sortedCategories.length === 1 ? 'category' : 'categories'} total
         </span>
         {isUpdatingSortOrder && (
-          <span className="text-blue-600">Updating sort order...</span>
+          <span className="text-info">Updating sort order...</span>
         )}
       </div>
     </div>

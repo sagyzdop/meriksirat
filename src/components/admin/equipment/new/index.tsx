@@ -130,7 +130,7 @@ export function Page({ categories }: PageProps) {
             )}
 
             {success && (
-              <Alert className="border-green-200 bg-green-50 text-green-800">
+              <Alert className="border-success/40 bg-success-subtle text-success">
                 <AlertDescription>{success}</AlertDescription>
               </Alert>
             )}

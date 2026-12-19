@@ -95,7 +95,7 @@ export function BookingSchedule({
               disabled={disabled}
             />
           ) : (
-            <div className="rounded-md border border-yellow-200 bg-yellow-50 px-4 py-3 text-sm text-yellow-800">
+            <div className="rounded-md border border-warning/40 bg-warning-subtle px-4 py-3 text-sm text-warning">
               Schedule updates are only available for <strong>booked</strong> or{' '}
               <strong>active</strong> bookings.
             </div>

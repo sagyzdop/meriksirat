@@ -383,7 +383,7 @@ export function TimeSlotPicker({
             isVerticalLayout && 'md:static md:max-h-72 md:w-full'
           )}
         >
-          <div className="text-sm font-medium text-gray-700 mb-2">
+          <div className="text-sm font-medium text-foreground mb-2">
             Available Times (30min slots)
           </div>
           <div className="grid gap-1">
@@ -413,7 +413,7 @@ export function TimeSlotPicker({
         <div className="text-sm flex-1">
           {bookingTimes ? (
             <div className="flex items-center gap-2">
-              <CheckCircle className="h-4 w-4 text-green-600" />
+              <CheckCircle className="h-4 w-4 text-success" />
               <span>
                 Booking for{' '}
                 <span className="font-medium">
@@ -432,7 +432,7 @@ export function TimeSlotPicker({
               </span>
             </div>
           ) : (
-            <span className="text-gray-500">
+            <span className="text-muted-foreground">
               Select one or more time slots to book this equipment.
             </span>
           )}

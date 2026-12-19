@@ -51,9 +51,9 @@ function statusDot(job: UploadJob): string {
     case 'uploading':
       return 'bg-primary animate-pulse'
     case 'done':
-      return 'bg-green-500'
+      return 'bg-success'
     case 'duplicate':
-      return 'bg-amber-500'
+      return 'bg-warning'
     case 'error':
       return 'bg-destructive'
     case 'cancelled':
