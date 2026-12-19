@@ -1,12 +1,18 @@
 import { createServerFn } from '@tanstack/react-start'
 import { UserError } from '@/lib/user-error'
+import { buildPageInfo } from '@/lib/pagination'
 import {
   AssignmentIdSchema,
   ProposeSwapSchema,
+  RequestFiltersSchema,
+  RequestIdSchema,
   RespondSwapSchema,
   type AssignmentSummary,
   type IncomingSwapOffer,
   type MyAssignmentsPayload,
+  type PaginatedRequestsResponse,
+  type RequestAssignedPhotographer,
+  type RequestSummary,
   type SwapCandidate,
 } from './types'
 
@@ -30,13 +36,18 @@ async function requireMemberSession() {
   const headers = getRequestHeaders()
   const session = await resolveSession(headers)
   if (!session?.user) {
-    throw new UserError('Please sign in to view assignments.')
+    throw new UserError('Please sign in to view photography requests.')
   }
 
   const database = db(env.meriksirat_d1 as D1Database)
   const member = await database
     .select({
       id: schema.user.id,
+      name: schema.user.name,
+      firstName: schema.user.firstName,
+      lastName: schema.user.lastName,
+      telegramUsername: schema.user.telegramUsername,
+      telegramChatId: schema.user.telegramChatId,
       isMember: schema.user.isMember,
       status: schema.user.status,
       bannedAt: schema.user.bannedAt,
@@ -47,17 +58,25 @@ async function requireMemberSession() {
     .then((rows) => rows[0])
 
   if (!member || !member.isMember) {
-    throw new UserError('Only club members can access photography assignments.')
+    throw new UserError('Only club members can access photography requests.')
   }
 
-  return { userId: member.id, env, database, schema }
+  return { userId: member.id, member, env, database, schema }
+}
+
+function formatCustomerHandle(
+  customerName: string,
+  customerTelegramUsername?: string | null
+): string {
+  const clean = customerTelegramUsername?.replace(/^@/, '').trim()
+  return clean ? `@${clean}` : customerName
 }
 
 export const getMyAssignmentsFn = createServerFn({ method: 'GET' }).handler(
   async (): Promise<MyAssignmentsPayload> => {
-    const { userId, env, database, schema } = await requireMemberSession()
+    const { userId, database, schema } = await requireMemberSession()
     const [
-      { and, asc, desc, eq, isNull, ne },
+      { and, asc, desc, eq, inArray, isNull, ne, sql },
       { formatUserDisplayName },
       cardSync,
       statusMod,
@@ -85,10 +104,46 @@ export const getMyAssignmentsFn = createServerFn({ method: 'GET' }).handler(
       )
 
     const requestIds = [...new Set(rows.map((r) => r.request.id))]
-    const assignedByRequest = await cardSync.loadAssignedHandlesByRequestIds(
-      env.meriksirat_d1 as D1Database,
-      requestIds
-    )
+    const assignedByRequest = new Map<
+      number,
+      { handles: string[]; userIds: string[] }
+    >()
+    if (requestIds.length > 0) {
+      const assignedRows = await database
+        .select({
+          requestId: schema.requestAssignment.requestId,
+          userId: schema.requestAssignment.photographerUserId,
+          name: schema.user.name,
+          firstName: schema.user.firstName,
+          lastName: schema.user.lastName,
+          telegramUsername: schema.user.telegramUsername,
+        })
+        .from(schema.requestAssignment)
+        .innerJoin(
+          schema.user,
+          eq(schema.requestAssignment.photographerUserId, schema.user.id)
+        )
+        .where(
+          and(
+            inArray(schema.requestAssignment.requestId, requestIds),
+            eq(schema.requestAssignment.status, 'assigned')
+          )
+        )
+        .orderBy(
+          asc(schema.requestAssignment.assignedAt),
+          asc(schema.requestAssignment.id)
+        )
+
+      for (const assignedRow of assignedRows) {
+        const entry = assignedByRequest.get(assignedRow.requestId) ?? {
+          handles: [],
+          userIds: [],
+        }
+        entry.handles.push(cardSync.formatPhotographerHandle(assignedRow))
+        entry.userIds.push(assignedRow.userId)
+        assignedByRequest.set(assignedRow.requestId, entry)
+      }
+    }
 
     const swapTargetIds = [
       ...new Set(
@@ -98,20 +153,20 @@ export const getMyAssignmentsFn = createServerFn({ method: 'GET' }).handler(
       ),
     ]
     const targetMap = new Map<string, { displayName: string; handle: string }>()
-    for (const targetId of swapTargetIds) {
-      const u = await database
+    if (swapTargetIds.length > 0) {
+      const targetUsers = await database
         .select({
+          id: schema.user.id,
           name: schema.user.name,
           firstName: schema.user.firstName,
           lastName: schema.user.lastName,
           telegramUsername: schema.user.telegramUsername,
         })
         .from(schema.user)
-        .where(eq(schema.user.id, targetId))
-        .limit(1)
-        .then((res) => res[0])
-      if (u) {
-        targetMap.set(targetId, {
+        .where(inArray(schema.user.id, swapTargetIds))
+
+      for (const u of targetUsers) {
+        targetMap.set(u.id, {
           displayName: formatUserDisplayName(u),
           handle: cardSync.formatPhotographerHandle(u),
         })
@@ -122,12 +177,19 @@ export const getMyAssignmentsFn = createServerFn({ method: 'GET' }).handler(
     const history: AssignmentSummary[] = []
 
     for (const { assignment, request } of rows) {
-      const assignedPhotographers = assignedByRequest.get(request.id) ?? []
+      const assignedEntry = assignedByRequest.get(request.id) ?? {
+        handles: [],
+        userIds: [],
+      }
       const requestStatus = statusMod.derivePhotoRequestStatus({
         cancelledAt: request.cancelledAt,
         photographersNeeded: request.photographersNeeded,
-        activeAssignmentCount: assignedPhotographers.length,
+        activeAssignmentCount: assignedEntry.handles.length,
       })
+      const displayStatus = statusMod.getAssignmentDisplayStatus(
+        assignment.status,
+        requestStatus
+      )
       const effectiveDeadline = assignment.deadline ?? request.defaultDeadline
       const targetInfo = assignment.replacementToUserId
         ? targetMap.get(assignment.replacementToUserId)
@@ -138,6 +200,7 @@ export const getMyAssignmentsFn = createServerFn({ method: 'GET' }).handler(
         requestId: request.id,
         status: assignment.status,
         requestStatus,
+        displayStatus,
         eventName: request.eventName,
         organization: request.organization,
         eventDate: request.eventDate.toISOString(),
@@ -147,7 +210,13 @@ export const getMyAssignmentsFn = createServerFn({ method: 'GET' }).handler(
         effectiveDeadline: effectiveDeadline.toISOString(),
         assignedAt: assignment.assignedAt.toISOString(),
         photographersNeeded: request.photographersNeeded,
-        assignedPhotographers,
+        assignedPhotographers: assignedEntry.handles,
+        assignedUserIds: assignedEntry.userIds,
+        customerName: request.customerName,
+        customerHandle: formatCustomerHandle(
+          request.customerName,
+          request.customerTelegramUsername
+        ),
         pendingSwapTarget:
           assignment.replacementToUserId && targetInfo
             ? {
@@ -221,29 +290,56 @@ export const getMyAssignmentsFn = createServerFn({ method: 'GET' }).handler(
       }
     })
 
-    const candidateRows = await database
-      .select({
-        id: schema.user.id,
-        name: schema.user.name,
-        firstName: schema.user.firstName,
-        lastName: schema.user.lastName,
-        telegramUsername: schema.user.telegramUsername,
-      })
-      .from(schema.user)
-      .where(
-        and(
-          eq(schema.user.isMember, true),
-          eq(schema.user.status, 'Active'),
-          isNull(schema.user.bannedAt),
-          ne(schema.user.id, userId)
+    const [candidateRows, activeCountRows] = await Promise.all([
+      database
+        .select({
+          id: schema.user.id,
+          name: schema.user.name,
+          firstName: schema.user.firstName,
+          lastName: schema.user.lastName,
+          telegramUsername: schema.user.telegramUsername,
+          image: schema.user.image,
+        })
+        .from(schema.user)
+        .where(
+          and(
+            eq(schema.user.isMember, true),
+            eq(schema.user.status, 'Active'),
+            isNull(schema.user.bannedAt),
+            ne(schema.user.id, userId)
+          )
         )
-      )
-      .orderBy(asc(schema.user.firstName), asc(schema.user.name))
+        .orderBy(asc(schema.user.firstName), asc(schema.user.name)),
+      database
+        .select({
+          userId: schema.requestAssignment.photographerUserId,
+          count: sql<number>`count(*)`,
+        })
+        .from(schema.requestAssignment)
+        .innerJoin(
+          schema.photoRequest,
+          eq(schema.requestAssignment.requestId, schema.photoRequest.id)
+        )
+        .where(
+          and(
+            eq(schema.requestAssignment.status, 'assigned'),
+            isNull(schema.photoRequest.cancelledAt)
+          )
+        )
+        .groupBy(schema.requestAssignment.photographerUserId),
+    ])
+
+    const activeCountByUser = new Map<string, number>()
+    for (const row of activeCountRows) {
+      activeCountByUser.set(row.userId, Number(row.count) || 0)
+    }
 
     const swapCandidates: SwapCandidate[] = candidateRows.map((c) => ({
       id: c.id,
       displayName: formatUserDisplayName(c),
       handle: cardSync.formatPhotographerHandle(c),
+      image: c.image,
+      activeAssignmentCount: activeCountByUser.get(c.id) ?? 0,
     }))
 
     return {
@@ -254,6 +350,203 @@ export const getMyAssignmentsFn = createServerFn({ method: 'GET' }).handler(
     }
   }
 )
+
+export const getAllRequestsFn = createServerFn({ method: 'GET' })
+  .inputValidator(RequestFiltersSchema)
+  .handler(async ({ data }): Promise<PaginatedRequestsResponse> => {
+    const { userId, member, database, schema } = await requireMemberSession()
+    const [
+      { and, asc, eq, gte, inArray, lte },
+      { formatUserDisplayName },
+      cardSync,
+      eligibilityMod,
+      listFilters,
+      statusMod,
+    ] = await Promise.all([
+      import('drizzle-orm'),
+      import('@/lib/utils'),
+      import('./card-sync'),
+      import('./eligibility'),
+      import('./list-filters'),
+      import('./status'),
+    ])
+
+    const END_OF_DAY_MS = 86_399_999
+    const conditions = []
+    if (data.startDate) {
+      const startMs = Date.parse(data.startDate)
+      if (!Number.isNaN(startMs)) {
+        conditions.push(gte(schema.photoRequest.eventDate, new Date(startMs)))
+      }
+    }
+    if (data.endDate) {
+      const endMs = Date.parse(data.endDate)
+      if (!Number.isNaN(endMs)) {
+        conditions.push(
+          lte(schema.photoRequest.eventDate, new Date(endMs + END_OF_DAY_MS))
+        )
+      }
+    }
+
+    const requestRows = await database
+      .select()
+      .from(schema.photoRequest)
+      .where(conditions.length > 0 ? and(...conditions) : undefined)
+      .orderBy(asc(schema.photoRequest.eventDate), asc(schema.photoRequest.id))
+
+    const assignedByRequest = new Map<
+      number,
+      {
+        photographers: RequestAssignedPhotographer[]
+        myAssignmentId: number | null
+        myReplacementToUserId: string | null
+      }
+    >()
+
+    const mySwapTargetIds = new Set<string>()
+    if (requestRows.length > 0) {
+      const assignmentRows = await database
+        .select({
+          assignmentId: schema.requestAssignment.id,
+          requestId: schema.requestAssignment.requestId,
+          userId: schema.requestAssignment.photographerUserId,
+          replacementToUserId: schema.requestAssignment.replacementToUserId,
+          name: schema.user.name,
+          firstName: schema.user.firstName,
+          lastName: schema.user.lastName,
+          telegramUsername: schema.user.telegramUsername,
+        })
+        .from(schema.requestAssignment)
+        .innerJoin(
+          schema.user,
+          eq(schema.requestAssignment.photographerUserId, schema.user.id)
+        )
+        .where(eq(schema.requestAssignment.status, 'assigned'))
+        .orderBy(
+          asc(schema.requestAssignment.assignedAt),
+          asc(schema.requestAssignment.id)
+        )
+
+      for (const row of assignmentRows) {
+        const entry = assignedByRequest.get(row.requestId) ?? {
+          photographers: [],
+          myAssignmentId: null,
+          myReplacementToUserId: null,
+        }
+        entry.photographers.push({
+          userId: row.userId,
+          displayName: formatUserDisplayName(row),
+          handle: cardSync.formatPhotographerHandle(row),
+        })
+        if (row.userId === userId) {
+          entry.myAssignmentId = row.assignmentId
+          entry.myReplacementToUserId = row.replacementToUserId
+          if (row.replacementToUserId) {
+            mySwapTargetIds.add(row.replacementToUserId)
+          }
+        }
+        assignedByRequest.set(row.requestId, entry)
+      }
+    }
+
+    const swapTargetMap = new Map<
+      string,
+      { displayName: string; handle: string }
+    >()
+    if (mySwapTargetIds.size > 0) {
+      const targetUsers = await database
+        .select({
+          id: schema.user.id,
+          name: schema.user.name,
+          firstName: schema.user.firstName,
+          lastName: schema.user.lastName,
+          telegramUsername: schema.user.telegramUsername,
+        })
+        .from(schema.user)
+        .where(inArray(schema.user.id, [...mySwapTargetIds]))
+
+      for (const u of targetUsers) {
+        swapTargetMap.set(u.id, {
+          displayName: formatUserDisplayName(u),
+          handle: cardSync.formatPhotographerHandle(u),
+        })
+      }
+    }
+
+    const allSummaries: RequestSummary[] = requestRows.map((req) => {
+      const assigned = assignedByRequest.get(req.id) ?? {
+        photographers: [],
+        myAssignmentId: null,
+        myReplacementToUserId: null,
+      }
+      const status = statusMod.derivePhotoRequestStatus({
+        cancelledAt: req.cancelledAt,
+        photographersNeeded: req.photographersNeeded,
+        activeAssignmentCount: assigned.photographers.length,
+      })
+      const targetInfo = assigned.myReplacementToUserId
+        ? swapTargetMap.get(assigned.myReplacementToUserId)
+        : undefined
+
+      return {
+        id: req.id,
+        status,
+        eventName: req.eventName,
+        organization: req.organization,
+        eventDate: req.eventDate.toISOString(),
+        eventTime: req.eventTime,
+        location: req.location,
+        reward: req.reward,
+        photographersNeeded: req.photographersNeeded,
+        defaultDeadline: req.defaultDeadline.toISOString(),
+        createdAt: req.createdAt.toISOString(),
+        cancelledAt: req.cancelledAt ? req.cancelledAt.toISOString() : null,
+        customerName: req.customerName,
+        customerHandle: formatCustomerHandle(
+          req.customerName,
+          req.customerTelegramUsername
+        ),
+        assignedPhotographers: assigned.photographers,
+        myAssignmentId: assigned.myAssignmentId,
+        myPendingSwapTarget:
+          assigned.myReplacementToUserId && targetInfo
+            ? {
+                userId: assigned.myReplacementToUserId,
+                displayName: targetInfo.displayName,
+                handle: targetInfo.handle,
+              }
+            : null,
+      }
+    })
+
+    const filtered = listFilters.filterAndSortRequests(allSummaries, data)
+    const offset = (data.page - 1) * data.limit
+    const pageSlice = filtered.slice(offset, offset + data.limit)
+
+    return {
+      data: pageSlice,
+      pagination: buildPageInfo(filtered.length, data.page, data.limit),
+      canTakeRequests: eligibilityMod.isEligiblePhotographer(member),
+    }
+  })
+
+export const takeRequestFn = createServerFn({ method: 'POST' })
+  .inputValidator(RequestIdSchema)
+  .handler(async ({ data }) => {
+    const { member, env } = await requireMemberSession()
+    const { takePhotoRequestForMember } = await import('./take')
+    const result = await takePhotoRequestForMember(env, {
+      requestId: data.requestId,
+      member,
+    })
+    if (!result.ok) {
+      throw new UserError(result.message)
+    }
+    return {
+      ...result,
+      message: `You took Request #${result.requestId} (${result.assignedCount}/${result.photographersNeeded}).`,
+    }
+  })
 
 export const proposeSwapFn = createServerFn({ method: 'POST' })
   .inputValidator(ProposeSwapSchema)

@@ -11,6 +11,85 @@ export type PhotoRequestStatus =
   | 'published'
   | 'cancelled'
 
+export const PHOTO_REQUEST_STATUSES = [
+  'pending',
+  'partially_taken',
+  'taken',
+  'submitted',
+  'revision_required',
+  'quality_approved',
+  'published',
+  'cancelled',
+] as const satisfies readonly PhotoRequestStatus[]
+
+export const DEFAULT_REQUEST_STATUS_FILTER = [
+  'pending',
+  'partially_taken',
+  'taken',
+  'submitted',
+  'revision_required',
+  'quality_approved',
+] as const satisfies readonly PhotoRequestStatus[]
+
+export type AssignmentDisplayStatus =
+  Exclude<PhotoRequestStatus, 'pending'> | 'replaced'
+
+export const ASSIGNMENT_DISPLAY_STATUSES = [
+  'partially_taken',
+  'taken',
+  'submitted',
+  'revision_required',
+  'quality_approved',
+  'published',
+  'replaced',
+  'cancelled',
+] as const satisfies readonly AssignmentDisplayStatus[]
+
+export const DEFAULT_ASSIGNMENT_STATUS_FILTER = [
+  'partially_taken',
+  'taken',
+  'submitted',
+  'revision_required',
+  'quality_approved',
+] as const satisfies readonly AssignmentDisplayStatus[]
+
+export const REQUEST_STATUS_TEXT_LABELS: Record<PhotoRequestStatus, string> = {
+  pending: 'Pending',
+  partially_taken: 'Partially assigned',
+  taken: 'Assigned',
+  submitted: 'Submitted',
+  revision_required: 'Revision required',
+  quality_approved: 'Quality approved',
+  published: 'Published',
+  cancelled: 'Cancelled',
+}
+
+export const ASSIGNMENT_STATUS_TEXT_LABELS: Record<
+  AssignmentDisplayStatus,
+  string
+> = {
+  partially_taken: 'Partially assigned',
+  taken: 'Assigned',
+  submitted: 'Submitted',
+  revision_required: 'Revision required',
+  quality_approved: 'Quality approved',
+  published: 'Published',
+  replaced: 'Replaced',
+  cancelled: 'Cancelled',
+}
+
+export function getAssignmentDisplayStatus(
+  assignmentStatus: 'assigned' | 'replaced' | 'cancelled',
+  requestStatus: PhotoRequestStatus
+): AssignmentDisplayStatus {
+  if (assignmentStatus === 'replaced') return 'replaced'
+  if (assignmentStatus === 'cancelled' || requestStatus === 'cancelled') {
+    return 'cancelled'
+  }
+  if (requestStatus === 'pending') return 'partially_taken'
+  return requestStatus
+}
+
 export const REQUEST_STATUS_LABELS: Record<PhotoRequestStatus, string> = {
   pending: '⚪ Pending',
   partially_taken: '🟡 Partially assigned',

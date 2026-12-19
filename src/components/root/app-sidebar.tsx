@@ -8,6 +8,7 @@ import {
   Users,
   Calendar,
   ClipboardList,
+  Inbox,
   Images,
   FolderOpen,
   Heart,
@@ -51,6 +52,21 @@ const data = {
       ],
     },
     {
+      title: 'Requests',
+      items: [
+        {
+          title: 'All Requests',
+          url: '/requests',
+          icon: Inbox,
+        },
+        {
+          title: 'My Assignments',
+          url: '/assignments',
+          icon: ClipboardList,
+        },
+      ],
+    },
+    {
       title: 'Albums',
       items: [
         {
@@ -63,11 +79,6 @@ const data = {
           url: '/my-albums',
           icon: FolderOpen,
           requires: 'albums' as 'albums' | 'equipment' | undefined,
-        },
-        {
-          title: 'My Assignments',
-          url: '/assignments',
-          icon: ClipboardList,
         },
         {
           title: 'My Favorites',
@@ -184,17 +195,20 @@ export function AppSidebar({
       albums: `Album creation and management require clearance level ${ALBUM_CREATE_MIN_CLEARANCE}. Contact an admin to request access.`,
       equipment: `Equipment booking requires clearance level ${EQUIPMENT_MIN_CLEARANCE} or higher. Contact an admin to request access.`,
     }
+    const albumsGroup = data.navGroups.find((group) => group.title === 'Albums')
     const groups = isMember
       ? data.navGroups
-      : [
-          {
-            title: 'Albums',
-            items: data.navGroups[1].items.filter(
-              (item) =>
-                item.url === '/albums' || item.url === '/favorites/photos'
-            ),
-          },
-        ]
+      : albumsGroup
+        ? [
+            {
+              title: 'Albums',
+              items: albumsGroup.items.filter(
+                (item) =>
+                  item.url === '/albums' || item.url === '/favorites/photos'
+              ),
+            },
+          ]
+        : []
     return groups.map((group) => ({
       ...group,
       items: group.items.map(({ requires, ...item }) =>

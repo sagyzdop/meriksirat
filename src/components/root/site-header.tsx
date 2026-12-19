@@ -65,6 +65,12 @@ function getPageName(pathname: string): string {
     case 'account':
       return 'My Account'
 
+    case 'requests':
+      return 'All Requests'
+
+    case 'assignments':
+      return 'My Assignments'
+
     case 'albums':
       return 'Public Albums'
 
