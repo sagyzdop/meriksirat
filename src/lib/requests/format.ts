@@ -62,7 +62,7 @@ export function formatRequestPreview(draft: RequestDraftData): string {
     `<b>👥 Photographers needed: ${draft.photographersNeeded}</b>`,
     `⏳ Default deadline: ${escapeHtml(formatDate(deadline))}`,
     '',
-    'Select <b>✅ Submit Request</b> to send this application to NU Image.',
+    'Select <b>✅ Submit Request</b> to send this request to NU Image.',
   ].join('\n')
 }
 
@@ -72,7 +72,7 @@ export function formatRequestCard(
   assignedNames: string[] = []
 ): string {
   const lines = [
-    `<b>📸 New Application #${req.id}</b>`,
+    `<b>📸 New Request #${req.id}</b>`,
     '',
     `<i>Customer: ${formatTelegramHandle(req.customerName, req.customerTelegramUsername)}</i>`,
     '',
