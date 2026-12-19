@@ -220,14 +220,14 @@ async function submitRequest(
         requestId: inserted.id,
       })
     } catch (error) {
-      console.error('Failed to post request card to applications group:', {
+      console.error('Failed to post request card to requests group:', {
         requestId: inserted.id,
         error: error instanceof Error ? error.message : String(error),
       })
     }
   } else {
     console.warn(
-      'Skipping applications group card post: TELEGRAM_APPLICATIONS_CHAT_ID or TELEGRAM_MEMBER_BOT_TOKEN is not configured'
+      'Skipping requests group card post: TELEGRAM_APPLICATIONS_CHAT_ID or TELEGRAM_MEMBER_BOT_TOKEN is not configured'
     )
   }
 

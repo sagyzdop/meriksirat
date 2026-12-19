@@ -217,7 +217,7 @@ A photography coverage request submitted through the customer bot (`photo_reques
 _Avoid_: Order, ticket
 
 **Take**:
-The action a linked, active, unbanned club member performs on a request card in the applications group to claim an open photographer slot, creating a `request_assignment` row via a concurrency-safe conditional insert ([ADR-0025](docs/adr/0025-two-telegram-bots-sharing-worker-and-d1.md)).
+The action a linked, active, unbanned club member performs on a request card in the requests group to claim an open photographer slot, creating a `request_assignment` row via a concurrency-safe conditional insert ([ADR-0025](docs/adr/0025-two-telegram-bots-sharing-worker-and-d1.md)).
 _Avoid_: Claim, accept, enroll
 
 **Review**:

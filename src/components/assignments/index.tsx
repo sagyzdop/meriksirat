@@ -214,7 +214,7 @@ export function Page() {
               <CardContent className="py-10 text-center text-sm text-muted-foreground">
                 You have no active photography assignments. Press{' '}
                 <span className="font-medium text-foreground">Take</span> on a
-                request card in the Telegram applications group to claim one.
+                request card in the Telegram requests group to claim one.
               </CardContent>
             </Card>
           ) : (

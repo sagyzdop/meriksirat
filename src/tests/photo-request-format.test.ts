@@ -27,13 +27,13 @@ describe('request formatters', () => {
     expect(formatTelegramHandle('Aida <NU>', null)).toBe('Aida &lt;NU&gt;')
   })
 
-  it('formats applications group card matching the club template', () => {
+  it('formats requests group card matching the club template', () => {
     const html = formatRequestCard(sampleRequest, 'partially_taken', [
       '@delayrium',
     ])
     expect(html).toBe(
       [
-        '<b>📸 New Application #42</b>',
+        '<b>📸 New Request #42</b>',
         '',
         '<i>Customer: @aida_nu</i>',
         '',
