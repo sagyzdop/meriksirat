@@ -153,7 +153,7 @@ export async function renderStartConfirm(
 
   await ctx.reply(
     `Start booking #${bookingId} now?\n\n📦 Equipment: ${equipmentLabel}\n🕐 Time: ${timeStart} - ${timeEnd}\n\nTap Confirm to start, or Cancel.`,
-    replyKeyboard(['✅ Confirm', 'Cancel', BACK_TO_MENU])
+    replyKeyboard([['✅ Confirm', '❌ Cancel'], [BACK_TO_MENU]])
   )
   return true
 }

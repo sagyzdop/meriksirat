@@ -104,7 +104,7 @@ export async function routeMessage(ctx: BotContext): Promise<void> {
 }
 
 const CONFIRM_BUTTON = '✅ Confirm'
-const CANCEL_BUTTON = 'Cancel'
+const CANCEL_BUTTON = '❌ Cancel'
 const BACK_TO_BOOKINGS = '⬅️ Back to bookings'
 
 function parseBookingNumber(text: string): number | null {
@@ -115,7 +115,7 @@ function parseBookingNumber(text: string): number | null {
 }
 
 function confirmMarkup() {
-  return replyKeyboard([CONFIRM_BUTTON, CANCEL_BUTTON, BACK_TO_MENU])
+  return replyKeyboard([[CONFIRM_BUTTON, CANCEL_BUTTON], [BACK_TO_MENU]])
 }
 
 /**
@@ -188,7 +188,7 @@ export async function handleFlowText(ctx: BotContext): Promise<void> {
           return
         }
         await startBookingForChat(ctx, userId, bookingId)
-      } else if (text === CANCEL_BUTTON) {
+      } else if (text === CANCEL_BUTTON || text === 'Cancel') {
         await ctx.reply('Start cancelled.', backToMenuMarkup())
       } else {
         await ctx.reply('Send Confirm or Cancel.')
@@ -309,7 +309,7 @@ export async function handleFlowText(ctx: BotContext): Promise<void> {
         }
         const result = await cancelItems(ctx, userId, ids)
         await ctx.reply(result.message, backToMenuMarkup())
-      } else if (text === CANCEL_BUTTON) {
+      } else if (text === CANCEL_BUTTON || text === 'Cancel') {
         if (session.cancelBookingId) {
           await setSession(chatId, {
             ...session,
