@@ -269,7 +269,7 @@ account or a Nazarbayev University email address to use the customer bot.
 
 ## 4. Your Choices
 
-- You may cancel any request before its album is published directly from the
+- You may cancel any request before it is completed directly from the
   bot's **My Requests** menu.
 - You may ask to see, correct or remove your contact details at any time by
   contacting `nu_image@nu.edu.kz` or messaging NU Image through the bot.

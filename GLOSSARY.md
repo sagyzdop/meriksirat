@@ -122,8 +122,8 @@ The page an album's URL shows when its photos were lost rather than deleted on p
 _Avoid_: Dead link, 404
 
 **Album owner**:
-The member who created an album.
-_Avoid_: Creator, author
+The member who created an album. One of its **authors**.
+_Avoid_: Creator
 
 **Co-author**:
 A member granted edit rights on someone else's album by presenting its edit link.
@@ -209,21 +209,57 @@ _Avoid_: Alert, notification
 ### Photography requests & review
 
 **Customer**:
-Any Telegram user who submits a photography request or messages NU Image through the customer bot (`@NUimageBot`). Customers do not need a Meriksirat website account and are stored as Telegram contact fields on `photo_request`, not as rows in `user` ([ADR-0026](docs/adr/0026-customers-are-telegram-contacts-not-user-rows.md)).
-_Avoid_: External user, guest account
+Any Telegram user who submits a request or messages NU Image through the customer bot (`@NUimageBot`). Customers do not need a Meriksirat account ([ADR-0026](docs/adr/0026-customers-are-telegram-contacts-not-user-rows.md)).
+_Avoid_: Client, external user, guest account
 
 **Request**:
-A photography coverage request submitted through the customer bot (`photo_request`), containing event details, required photographer count, reward and a default photo deadline (event date + 14 days). Its status (`pending`, `partially_taken`, `taken`, `submitted`, `revision_required`, `quality_approved`, `published`, `cancelled`) is derived from `cancelled_at`, active assignments and linked albums' `review_status`, never stored ([ADR-0006](docs/adr/0006-parent-status-derived-from-items.md), [ADR-0025](docs/adr/0025-two-telegram-bots-sharing-worker-and-d1.md)). Can be cancelled at any point before **Publication**.
-_Avoid_: Order, ticket
+A customer's ask for photography at an event, with its details, the number of photographers needed, the reward and an album deadline. Staff close it by hand; albums never change its status ([ADR-0030](docs/adr/0030-requests-are-closed-by-hand.md)).
+_Avoid_: Photo request, application, order, ticket
+
+**Request status**:
+Pending (still needs photographers, even if some have taken it), Taken (every slot filled), Completed (staff closed it as done), Rejected (staff declined it, with a reason the customer sees) or Cancelled (the customer called it off before it was completed).
+_Avoid_: Partially assigned, assigned, published
+
+**Photographer**:
+A member who has a slot on a request, by taking it, accepting a swap or being added by staff. Being a photographer does not make someone an author of any album.
+_Avoid_: Assignment, assignee, author
 
 **Take**:
-The action a linked, active, unbanned club member performs on a request card in the requests group to claim an open photographer slot, creating a `request_assignment` row via a concurrency-safe conditional insert ([ADR-0025](docs/adr/0025-two-telegram-bots-sharing-worker-and-d1.md)).
+A member claiming an open photographer slot on a request.
 _Avoid_: Claim, accept, enroll
 
-**Review**:
-The editorial gate (`album.review_status`: `draft`, `awaiting_review`, `revision_required`, `approved`, `published`) that every album — both request-linked and own-initiative — passes through on the website ([ADR-0028](docs/adr/0028-album-review-and-unlisted-listing-on-website.md)). Separate from **Album status** (storage health, [ADR-0018](docs/adr/0018-album-status-is-derived-with-six-statuses.md)). Deleted and Lost albums drop out of the review and publication queues.
-_Avoid_: Album status (that is storage health), moderation
+**Swap**:
+A photographer offering their slot to another member, who must accept it. Staff moving a slot themselves is a reassignment and needs no acceptance.
+_Avoid_: Replacement
 
-**Publication**:
-The final gate after quality approval: a member with `canApprovePublication` confirms co-authors, copies the generated Telegram HTML post to publish manually in the NU Image channel, and marks the album `published`, which lists it on `/albums` and counts it for every author toward the semester minimum ([ADR-0028](docs/adr/0028-album-review-and-unlisted-listing-on-website.md), [ADR-0029](docs/adr/0029-request-cron-steps-and-preview-trigger.md)).
-_Avoid_: Release, auto-post
+**Linked album**:
+An album that belongs to a request. An album has at most one request; a request can have many albums. The event name and date of a linked album come from the request.
+_Avoid_: Submission, deliverable
+
+**Self-initiative album**:
+An album with no request. It goes through the same review, with no deadline or reminders.
+_Avoid_: Own-initiative album, personal album
+
+**Author**:
+The album owner or a co-author. Every author of an album is credited equally.
+_Avoid_: Photographer, when the album's people are meant
+
+**Review**:
+The check every album goes through on the website: Draft, Awaiting review, Revision required or Approved. Approving also decides whether the album is listed and whether it counts ([ADR-0028](docs/adr/0028-album-review-and-unlisted-listing-on-website.md)).
+_Avoid_: Album status (that is storage health), moderation, publication
+
+**Listed**:
+An approved album shown in the `/albums` gallery. An unlisted album is only hidden from the gallery; anyone with its link can open it.
+_Avoid_: Published, public, private
+
+**Posted**:
+A listed album that staff have sent to the NU Image Telegram channel through the member bot.
+_Avoid_: Published, released
+
+**Semester total**:
+The number of approved albums marked "Counts toward semester total" that a member authored, with an event date in that semester. Counted when shown, never stored ([ADR-0029](docs/adr/0029-request-cron-steps-and-preview-trigger.md)).
+_Avoid_: Official record, minimum (that is the target)
+
+**Semester minimum**:
+The club-wide target, set by an admin, that semester totals are compared with. 0 turns it off.
+_Avoid_: Quota, semester total

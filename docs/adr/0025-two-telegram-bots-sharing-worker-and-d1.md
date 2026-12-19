@@ -6,7 +6,8 @@ webhooks: a new **customer bot** (`POST /api/telegram-customer`, replacing
 LivegramBot on `@NUimageBot` / `@NUimageTestBot`) for submitting, viewing,
 cancelling and discussing requests, and the existing **member bot**
 (`POST /api/telegram` on `@MerikSiratBot` / `@MerikSiratTestBot`) extended for
-the applications group, `Take` callbacks, assignments, swaps and notifications.
+the applications group, `Take` callbacks, photographer slots, swaps and
+notifications.
 Board work moves to the website. Splitting the bots gives every Telegram user —
 including club members — the same client menu without mixing external and
 internal commands.
@@ -24,21 +25,18 @@ messages (request cards and relayed client messages) and `callback_query` taps
 on its inline buttons, never general group chat; any other non-private message
 that reaches `/api/telegram` is dropped before rate-limiting or D1 access.
 
-`photo_request` stores only `cancelled_at` and `cancelled_by`; its status
-(`pending`, `partially_taken`, `taken`, `submitted`, `revision_required`,
-`quality_approved`, `published`, `cancelled`) is always derived from
-`cancelled_at`, active assignments and linked albums' `review_status`
-([ADR-0006](0006-parent-status-derived-from-items.md),
+How a request is closed is stored and the rest of its status is derived; albums
+never change it ([ADR-0030](0030-requests-are-closed-by-hand.md),
 `src/lib/requests/status.ts`). Pressing `Take` on a request card runs a
-conditional D1 `INSERT` into `request_assignment` guarded by the active
-assignment count and a partial unique index
+conditional D1 `INSERT` into `request_photographer` guarded by the active
+photographer count and a partial unique index
 `UNIQUE(request_id, photographer_user_id) WHERE status = 'assigned'`, so
 concurrent taps across isolates cannot overbook while still allowing a
 previously replaced photographer to be assigned back later. Only linked, active,
 unbanned club members (`isMember && status === 'Active' && !bannedAt`) may take
-a request. Peer swap offers stay inline on `request_assignment`
+a request. Peer swap offers stay inline on `request_photographer`
 (`replacement_to_user_id`, `replacement_requested_at`) rather than in a separate
-table, enforcing at most one pending swap per assignment.
+table, enforcing at most one pending swap per photographer slot.
 
 Because Telegram forbids forwarding or copying messages across two different
 bots, two-way customer ↔ club messaging (`src/lib/telegram/relay.ts`) relays
