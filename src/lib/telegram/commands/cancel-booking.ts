@@ -17,7 +17,11 @@ import { db } from '@/db'
 import { eq, and, inArray } from 'drizzle-orm'
 import { booking, bookingItem } from '@/db/schema'
 import { setSession } from '../session'
-import { requireLinkedUser, replyKeyboard } from '../server-utils'
+import {
+  requireLinkedUser,
+  replyKeyboard,
+  chunkButtonRows,
+} from '../server-utils'
 import { BOOKING_STATUS } from '../types'
 import { logBookingActivityById } from '../logging'
 import { cancelBookingItems } from '@/lib/booking/booking-items'
@@ -163,10 +167,12 @@ export async function renderCancelBookingItems(
     'Send the number of the item you want to cancel:',
   ]
 
-  const buttons = items.map((_, index) => String(index + 1))
-  buttons.push(`Cancel All Items (${items.length})`)
-  buttons.push('⬅️ Back to bookings')
-  buttons.push(BACK_TO_MENU)
+  const itemButtons = items.map((_, index) => String(index + 1))
+  const rows = [
+    ...chunkButtonRows(itemButtons, 4),
+    [`Cancel All Items (${items.length})`],
+    ['⬅️ Back to bookings', BACK_TO_MENU],
+  ]
 
-  await ctx.reply(messageLines.join('\n'), replyKeyboard(buttons))
+  await ctx.reply(messageLines.join('\n'), replyKeyboard(rows))
 }

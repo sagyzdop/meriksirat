@@ -28,6 +28,14 @@ export function replyKeyboard(buttons: string[] | string[][]) {
   return { reply_markup: { keyboard: rows, resize_keyboard: true } }
 }
 
+export function chunkButtonRows(buttons: string[], perRow: number): string[][] {
+  const rows: string[][] = []
+  for (let i = 0; i < buttons.length; i += perRow) {
+    rows.push(buttons.slice(i, i + perRow))
+  }
+  return rows
+}
+
 /**
  * Removes the persistent reply keyboard from the chat.
  */

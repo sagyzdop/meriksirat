@@ -9,7 +9,11 @@
 import type { BotContext } from '../context'
 import { setSession } from '../session'
 import { BOOKING_STATUS } from '../types'
-import { requireLinkedUser, replyKeyboard } from '../server-utils'
+import {
+  requireLinkedUser,
+  replyKeyboard,
+  chunkButtonRows,
+} from '../server-utils'
 import { BACK_TO_MENU, backToMenuMarkup } from '../menu'
 import { fetchUserBookings, fetchBookingItems } from '../booking-queries'
 
@@ -99,9 +103,12 @@ export async function renderReturnItemSelection(
     ...items.map((it, index) => `${index + 1}. ${it.equipmentName}`),
   ]
 
-  const buttons = items.map((_, index) => String(index + 1))
-  buttons.push('Return All Items')
-  buttons.push(BACK_TO_MENU)
+  const itemButtons = items.map((_, index) => String(index + 1))
+  const rows = [
+    ...chunkButtonRows(itemButtons, 4),
+    ['Return All Items'],
+    [BACK_TO_MENU],
+  ]
 
-  await ctx.reply(lines.join('\n'), replyKeyboard(buttons))
+  await ctx.reply(lines.join('\n'), replyKeyboard(rows))
 }
