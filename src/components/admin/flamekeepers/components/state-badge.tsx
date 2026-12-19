@@ -15,18 +15,18 @@ export const STATE_VARIANT = {
 } as const
 
 export const STATE_DOT: Record<FlamekeeperState, string> = {
-  active: 'bg-emerald-500',
-  full: 'bg-amber-500',
-  draining: 'bg-sky-500',
-  lost: 'bg-red-500',
+  active: 'bg-success',
+  full: 'bg-warning',
+  draining: 'bg-info',
+  lost: 'bg-destructive',
   drained: 'bg-muted-foreground/40',
 }
 
 export const STATE_FILL: Record<FlamekeeperState, string> = {
   active: 'bg-foreground/65',
-  full: 'bg-amber-500/80',
-  draining: 'bg-sky-500/80',
-  lost: 'bg-red-500/80',
+  full: 'bg-warning/80',
+  draining: 'bg-info/80',
+  lost: 'bg-destructive/80',
   drained: 'bg-muted-foreground/40',
 }
 

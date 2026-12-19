@@ -18,38 +18,38 @@ export const bookingStatusConfig: Record<
   booked: {
     label: 'Booked',
     variant: 'secondary',
-    color: 'bg-blue-50 text-blue-700 border-blue-200',
-    dot: 'bg-blue-500',
+    color: 'bg-info-subtle text-info border-info',
+    dot: 'bg-info',
   },
   active: {
     label: 'Active',
     variant: 'default',
-    color: 'bg-green-50 text-green-700 border-green-200',
-    dot: 'bg-emerald-500',
+    color: 'bg-success-subtle text-success border-success',
+    dot: 'bg-success',
   },
   returned: {
     label: 'Returned',
     variant: 'secondary',
-    color: 'bg-slate-50 text-slate-700 border-slate-200',
-    dot: 'bg-slate-400',
+    color: 'bg-muted text-muted-foreground border-border',
+    dot: 'bg-muted-foreground',
   },
   cancelled: {
     label: 'Cancelled',
     variant: 'destructive',
-    color: 'bg-red-50 text-red-700 border-red-200',
-    dot: 'bg-red-500',
+    color: 'bg-destructive-subtle text-destructive border-destructive',
+    dot: 'bg-destructive',
   },
   overdue: {
     label: 'Overdue',
     variant: 'destructive',
-    color: 'bg-red-50 text-red-700 border-red-200',
-    dot: 'bg-red-500',
+    color: 'bg-destructive-subtle text-destructive border-destructive',
+    dot: 'bg-destructive',
   },
   partially_returned: {
     label: 'Partially Returned',
     variant: 'default',
-    color: 'bg-amber-50 text-amber-700 border-amber-200',
-    dot: 'bg-amber-500',
+    color: 'bg-warning-subtle text-warning border-warning',
+    dot: 'bg-warning',
   },
 }
 
@@ -89,12 +89,6 @@ interface BookingStatusBadgeProps {
   className?: string
 }
 
-/**
- * BookingStatusBadge renders a consistent status badge for bookings.
- * When endTime is provided, past-due booked/active/partially_returned bookings
- * are displayed as "overdue". When mobileDot is set, the label is replaced by
- * a colored status dot on small screens.
- */
 export function BookingStatusBadge({
   status,
   endTime,
@@ -110,19 +104,26 @@ export function BookingStatusBadge({
 
   return (
     <Badge
-      variant={config.variant}
-      className={cn(colorized && config.color, 'w-fit', className)}
+      variant={colorized ? 'outline' : config.variant}
+      className={cn(
+        colorized && config.color,
+        'w-fit gap-1.5 rounded-full',
+        className
+      )}
       title={config.label}
     >
+      <span
+        className={cn(
+          'size-1.5 shrink-0 rounded-full',
+          config.dot,
+          !colorized && !mobileDot && 'hidden',
+          !colorized && mobileDot && 'sm:hidden'
+        )}
+        aria-hidden="true"
+      />
       {isOverdue && showOverdueIcon && (
         <AlertCircle
           className={cn('h-3 w-3', mobileDot && 'hidden sm:inline')}
-          aria-hidden="true"
-        />
-      )}
-      {mobileDot && (
-        <span
-          className={cn('size-1.5 shrink-0 rounded-full sm:hidden', config.dot)}
           aria-hidden="true"
         />
       )}

@@ -80,7 +80,7 @@ function BookingsForm({ settings }: { settings: SettingsData }) {
         className={cn(
           'rounded-lg border px-4 py-3 text-sm',
           validationError
-            ? 'border-red-200 bg-red-50 text-red-600'
+            ? 'border-destructive/40 bg-destructive-subtle text-destructive'
             : 'border-border bg-muted/50 text-muted-foreground'
         )}
       >

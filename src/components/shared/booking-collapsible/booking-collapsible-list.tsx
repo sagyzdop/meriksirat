@@ -170,8 +170,8 @@ function BookingCollapsibleRow<T extends BookingCollapsibleRowData>({
 
           <div
             className={cn(
-              'ml-auto flex min-w-0 items-center gap-1 rounded-md bg-muted px-2 py-1 text-xs tabular-nums',
-              isOverdue && 'bg-destructive/10'
+              'ml-auto flex min-w-0 items-center gap-1 rounded-sm bg-muted px-2 py-1 text-xs tabular-nums',
+              isOverdue && 'bg-destructive-subtle'
             )}
           >
             <Clock className="h-3 w-3 shrink-0 text-muted-foreground" />
@@ -201,14 +201,18 @@ function BookingCollapsibleRow<T extends BookingCollapsibleRowData>({
           <Badge
             variant="outline"
             className={cn(
-              'h-6 min-w-6 shrink-0 justify-center rounded-full px-2 text-sm tabular-nums',
+              'h-6 min-w-6 shrink-0 justify-center gap-1.5 rounded-full px-2.5 text-xs font-medium tabular-nums',
               statusConfig.color
             )}
             title={`${itemCount} ${itemLabel} ${statusConfig.label}`}
           >
+            <span
+              className={cn('size-1.5 shrink-0 rounded-full', statusConfig.dot)}
+              aria-hidden="true"
+            />
             <span>{itemCount}</span>
-            <span className="hidden text-xs sm:inline">
-              &nbsp;{itemLabel} {statusConfig.label.toLowerCase()}
+            <span className="hidden sm:inline">
+              {itemLabel} {statusConfig.label.toLowerCase()}
             </span>
           </Badge>
 
@@ -361,7 +365,7 @@ export function BookingCollapsibleList<T extends BookingCollapsibleRowData>({
   return (
     <div className="space-y-4">
       {overdueCount > 0 && (
-        <div className="rounded-lg border border-destructive bg-destructive/10 p-4">
+        <div className="rounded-lg border border-destructive bg-destructive-subtle p-4">
           <div className="flex items-center gap-2">
             <div className="flex h-5 w-5 items-center justify-center rounded-full bg-destructive">
               <span className="text-[10px] font-bold text-white">!</span>

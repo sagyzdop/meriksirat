@@ -47,7 +47,7 @@ export function TelegramStep({
         )}
 
         {error && (
-          <div className="text-center text-sm text-red-600 bg-red-50 p-2 rounded">
+          <div className="text-center text-sm text-destructive bg-destructive-subtle p-2 rounded">
             {error}
           </div>
         )}

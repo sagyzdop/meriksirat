@@ -168,7 +168,7 @@ export function BookingDetail({
 
         <Section title="Notes" spacing="compact">
           {booking.userEventDetails ? (
-            <div className="border-l-4 border-blue-500 pl-4">
+            <div className="border-l-4 border-info pl-4">
               <p className="leading-relaxed">{booking.userEventDetails}</p>
             </div>
           ) : (

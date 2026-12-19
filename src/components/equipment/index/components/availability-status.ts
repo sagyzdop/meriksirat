@@ -4,10 +4,10 @@ export const availabilityBadgeClass: Record<
   EquipmentAvailabilityStatus,
   string
 > = {
-  'in-booking': 'bg-slate-100 text-slate-700',
-  checking: 'bg-amber-100 text-amber-700',
-  unavailable: 'bg-red-100 text-red-700',
-  available: 'bg-green-100 text-green-800',
+  'in-booking': 'bg-muted text-muted-foreground',
+  checking: 'bg-warning-subtle text-warning',
+  unavailable: 'bg-destructive-subtle text-destructive',
+  available: 'bg-success-subtle text-success',
 }
 
 export const availabilityBadgeLabel: Record<

@@ -149,10 +149,7 @@ export function Page({
                 </DetailRow>
                 <DetailRow label="Clearance Level">
                   {user.clearanceLevel ? (
-                    <Badge
-                      variant="outline"
-                      className="font-mono text-amber-700"
-                    >
+                    <Badge variant="outline" className="font-mono text-warning">
                       Level {user.clearanceLevel}
                     </Badge>
                   ) : (

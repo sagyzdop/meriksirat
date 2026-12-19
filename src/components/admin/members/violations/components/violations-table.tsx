@@ -52,9 +52,8 @@ const violationTypeOptions = [
 ]
 
 const roleStyles: Record<string, string> = {
-  admin: 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300',
-  manager:
-    'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300',
+  admin: 'border-destructive/40 bg-destructive-subtle text-destructive',
+  manager: 'border-warning/40 bg-warning-subtle text-warning',
   user: '',
 }
 

@@ -18,21 +18,19 @@ const severityConfig: Record<
 > = {
   info: {
     icon: Info,
-    className:
-      'border-blue-200 bg-blue-50 dark:border-blue-900 dark:bg-blue-950/40 [&>svg]:text-blue-600 dark:[&>svg]:text-blue-400',
-    titleClass: 'text-blue-900 dark:text-blue-100',
+    className: 'border-info/40 bg-info-subtle [&>svg]:text-info',
+    titleClass: 'text-info',
   },
   warning: {
     icon: AlertTriangle,
-    className:
-      'border-amber-200 bg-amber-50 dark:border-amber-900 dark:bg-amber-950/40 [&>svg]:text-amber-600 dark:[&>svg]:text-amber-400',
-    titleClass: 'text-amber-900 dark:text-amber-100',
+    className: 'border-warning/40 bg-warning-subtle [&>svg]:text-warning',
+    titleClass: 'text-warning',
   },
   danger: {
     icon: ShieldAlert,
     className:
-      'border-red-200 bg-red-50 dark:border-red-900 dark:bg-red-950/40 [&>svg]:text-red-600 dark:[&>svg]:text-red-400',
-    titleClass: 'text-red-900 dark:text-red-100',
+      'border-destructive/40 bg-destructive-subtle [&>svg]:text-destructive',
+    titleClass: 'text-destructive',
   },
 }
 
