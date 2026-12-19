@@ -14,7 +14,7 @@ export const MENU_TEXT = '📋 Main Menu\n\nChoose an action below:'
 
 export const MAIN_MENU_BUTTONS = [
   ['📋 My Bookings', '📸 My Assignments'],
-  ['▶️ Start Booking', '↩️ Return Equipment', '❌ Cancel Booking'],
+  ['▶️ Start', '↩️ Return', '❌ Cancel'],
 ]
 
 export function mainMenuMarkup() {

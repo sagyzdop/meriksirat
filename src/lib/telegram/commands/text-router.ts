@@ -76,7 +76,11 @@ const BUTTONS = new Map<string, Handler>([
   ['My Bookings', listBookings],
   ['▶️ Start Booking', startBooking],
   ['Start Booking', startBooking],
+  ['▶️ Start', startBooking],
+  ['Start', startBooking],
   ['↩️ Return Equipment', endBooking],
+  ['↩️ Return', endBooking],
+  ['Return', endBooking],
   ['End Booking', endBooking],
   ['❌ Cancel Booking', cancelBooking],
   ['Cancel Booking', cancelBooking],
@@ -96,6 +100,19 @@ export async function routeMessage(ctx: BotContext): Promise<void> {
   if (!('text' in message)) return
 
   const text = (message.text || '').trim()
+  if (text === CANCEL_BUTTON) {
+    const session = ctx.chat ? await getSession(String(ctx.chat.id)) : null
+    if (
+      session?.step === 'awaiting_start_confirm' ||
+      session?.step === 'awaiting_cancel_confirm'
+    ) {
+      await handleFlowText(ctx)
+      return
+    }
+    await cancelBooking(ctx)
+    return
+  }
+
   const handler =
     COMMANDS.find(([prefix]) => text.startsWith(prefix))?.[1] ??
     BUTTONS.get(text) ??
