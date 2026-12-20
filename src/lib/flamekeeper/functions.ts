@@ -208,7 +208,7 @@ export const getAdminFlamekeepersFn = createServerFn({ method: 'GET' })
   .handler(async ({ data }): Promise<AdminFlamekeeperRow[]> => {
     const { adminContext } = await import('@/lib/admin/server')
     const { userSearch } = await import('@/lib/user/search')
-    const { database } = await adminContext(['admin', 'manager'])
+    const { database } = await adminContext(['canViewFlamekeepers'])
 
     const { flamekeeper, user } = await import('@/db/schema')
     const { eq, desc } = await import('drizzle-orm')

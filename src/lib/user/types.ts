@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import type { Permission } from '@/lib/roles/permissions'
 import type { FlamekeeperState } from '@/lib/access/access-rules'
 
 export const USER_STATUSES = ['Active', 'Inactive', 'Alumni'] as const
@@ -23,6 +24,7 @@ export interface UserProfile {
   status: string | null
   clearanceLevel: number | null
   role: string | null
+  permissions?: Permission[]
   isMember: boolean
   flamekeeperState?: FlamekeeperState | null
   onboardingComplete: boolean | null

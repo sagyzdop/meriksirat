@@ -33,6 +33,8 @@ describe('planScheduledRun', () => {
       'checkBufferUsage',
       'switchBuffer',
       'sendRequestDeadlineReminders',
+      'sendWeeklyReport',
+      'deliverRequestNotifications',
       'reconcileAlbums',
     ])
   })
@@ -99,6 +101,9 @@ describe('dev cron trigger route guard', () => {
     expect(isDevCronTriggerAllowed({})).toBe(false)
     expect(isDevCronTriggerAllowed({ DEV: 'false' })).toBe(false)
     expect(isDevCronTriggerAllowed({ DEV: 'true' })).toBe(true)
+    expect(
+      isDevCronTriggerAllowed({ DEV: 'true', REQUEST_SHARED_PREVIEW: 'true' })
+    ).toBe(false)
   })
 
   it('recognizes all scheduled cron step names and rejects unknown ones', () => {

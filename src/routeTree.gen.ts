@@ -19,6 +19,7 @@ import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/
 import { Route as AuthenticatedAssignmentsRouteImport } from './routes/_authenticated/assignments'
 import { Route as AuthenticatedBecomeFlamekeeperRouteImport } from './routes/_authenticated/become-flamekeeper'
 import { Route as AuthenticatedFavoritesRouteImport } from './routes/_authenticated/favorites'
+import { Route as AuthenticatedMyRequestsRouteImport } from './routes/_authenticated/my-requests'
 import { Route as AuthenticatedRequestsRouteImport } from './routes/_authenticated/requests'
 import { Route as AlbumsIndexRouteImport } from './routes/albums/index'
 import { Route as AlbumsAlbumIdRouteImport } from './routes/albums/$albumId'
@@ -120,6 +121,11 @@ const AuthenticatedBecomeFlamekeeperRoute =
 const AuthenticatedFavoritesRoute = AuthenticatedFavoritesRouteImport.update({
   id: '/favorites',
   path: '/favorites',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
+const AuthenticatedMyRequestsRoute = AuthenticatedMyRequestsRouteImport.update({
+  id: '/my-requests',
+  path: '/my-requests',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
 const AuthenticatedRequestsRoute = AuthenticatedRequestsRouteImport.update({
@@ -429,6 +435,7 @@ export interface FileRoutesByFullPath {
   '/assignments': typeof AuthenticatedAssignmentsRoute
   '/become-flamekeeper': typeof AuthenticatedBecomeFlamekeeperRoute
   '/favorites': typeof AuthenticatedFavoritesRouteWithChildren
+  '/my-requests': typeof AuthenticatedMyRequestsRoute
   '/requests': typeof AuthenticatedRequestsRoute
   '/albums/$albumId': typeof AlbumsAlbumIdRoute
   '/api/telegram': typeof ApiTelegramRoute
@@ -490,6 +497,7 @@ export interface FileRoutesByTo {
   '/admin': typeof AuthenticatedAdminRouteWithChildren
   '/assignments': typeof AuthenticatedAssignmentsRoute
   '/become-flamekeeper': typeof AuthenticatedBecomeFlamekeeperRoute
+  '/my-requests': typeof AuthenticatedMyRequestsRoute
   '/requests': typeof AuthenticatedRequestsRoute
   '/albums/$albumId': typeof AlbumsAlbumIdRoute
   '/api/telegram': typeof ApiTelegramRoute
@@ -551,6 +559,7 @@ export interface FileRoutesById {
   '/_authenticated/assignments': typeof AuthenticatedAssignmentsRoute
   '/_authenticated/become-flamekeeper': typeof AuthenticatedBecomeFlamekeeperRoute
   '/_authenticated/favorites': typeof AuthenticatedFavoritesRouteWithChildren
+  '/_authenticated/my-requests': typeof AuthenticatedMyRequestsRoute
   '/_authenticated/requests': typeof AuthenticatedRequestsRoute
   '/albums/$albumId': typeof AlbumsAlbumIdRoute
   '/api/telegram': typeof ApiTelegramRoute
@@ -615,6 +624,7 @@ export interface FileRouteTypes {
     | '/assignments'
     | '/become-flamekeeper'
     | '/favorites'
+    | '/my-requests'
     | '/requests'
     | '/albums/$albumId'
     | '/api/telegram'
@@ -676,6 +686,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/assignments'
     | '/become-flamekeeper'
+    | '/my-requests'
     | '/requests'
     | '/albums/$albumId'
     | '/api/telegram'
@@ -736,6 +747,7 @@ export interface FileRouteTypes {
     | '/_authenticated/assignments'
     | '/_authenticated/become-flamekeeper'
     | '/_authenticated/favorites'
+    | '/_authenticated/my-requests'
     | '/_authenticated/requests'
     | '/albums/$albumId'
     | '/api/telegram'
@@ -876,6 +888,13 @@ declare module '@tanstack/react-router' {
       path: '/favorites'
       fullPath: '/favorites'
       preLoaderRoute: typeof AuthenticatedFavoritesRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/my-requests': {
+      id: '/_authenticated/my-requests'
+      path: '/my-requests'
+      fullPath: '/my-requests'
+      preLoaderRoute: typeof AuthenticatedMyRequestsRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/requests': {
@@ -1389,6 +1408,7 @@ interface AuthenticatedRouteChildren {
   AuthenticatedAssignmentsRoute: typeof AuthenticatedAssignmentsRoute
   AuthenticatedBecomeFlamekeeperRoute: typeof AuthenticatedBecomeFlamekeeperRoute
   AuthenticatedFavoritesRoute: typeof AuthenticatedFavoritesRouteWithChildren
+  AuthenticatedMyRequestsRoute: typeof AuthenticatedMyRequestsRoute
   AuthenticatedRequestsRoute: typeof AuthenticatedRequestsRoute
   AuthenticatedBookingsNewRoute: typeof AuthenticatedBookingsNewRoute
   AuthenticatedEquipmentSplatRoute: typeof AuthenticatedEquipmentSplatRoute
@@ -1405,6 +1425,7 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedAssignmentsRoute: AuthenticatedAssignmentsRoute,
   AuthenticatedBecomeFlamekeeperRoute: AuthenticatedBecomeFlamekeeperRoute,
   AuthenticatedFavoritesRoute: AuthenticatedFavoritesRouteWithChildren,
+  AuthenticatedMyRequestsRoute: AuthenticatedMyRequestsRoute,
   AuthenticatedRequestsRoute: AuthenticatedRequestsRoute,
   AuthenticatedBookingsNewRoute: AuthenticatedBookingsNewRoute,
   AuthenticatedEquipmentSplatRoute: AuthenticatedEquipmentSplatRoute,

@@ -67,6 +67,7 @@ const COMMANDS: Array<[string, Handler]> = [
   ['/return_equipment', endBooking],
   ['/my_bookings', listBookings],
   ['/cancel_booking', cancelBooking],
+  ['/my_requests', listAssignments],
   ['/my_assignments', listAssignments],
   ['/start', handleStart],
 ]
@@ -84,6 +85,8 @@ const BUTTONS = new Map<string, Handler>([
   ['End Booking', endBooking],
   ['❌ Cancel Booking', cancelBooking],
   ['Cancel Booking', cancelBooking],
+  ['📸 My Requests', listAssignments],
+  ['My Requests', listAssignments],
   ['📸 My Assignments', listAssignments],
   ['My Assignments', listAssignments],
   [BACK_TO_MENU, showMainMenu],

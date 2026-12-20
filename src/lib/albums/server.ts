@@ -3,6 +3,8 @@ import { db } from '@/db'
 import { albumMember, user } from '@/db/schema'
 import { and, eq } from 'drizzle-orm'
 import { readState, writeState } from '@/lib/app-state'
+import { loadPermissions } from '@/lib/roles/server'
+import { hasPermission, type Permission } from '@/lib/roles/permissions'
 import type { AlbumAccessLevel } from './types'
 import { UserError } from '@/lib/user-error'
 
@@ -12,6 +14,7 @@ export interface SessionUser {
   name: string
   role: 'user' | 'manager' | 'admin'
   clearanceLevel: number
+  permissions?: Permission[]
 }
 
 export async function getSessionUser(
@@ -19,24 +22,6 @@ export async function getSessionUser(
 ): Promise<SessionUser | null> {
   const session = await resolveSession(headers)
   if (!session?.user) return null
-
-  const su = session.user as {
-    id: string
-    email: string
-    name: string
-    role?: string
-    clearanceLevel?: number
-  }
-
-  if (su.role !== undefined && su.clearanceLevel !== undefined) {
-    return {
-      id: su.id,
-      email: su.email ?? '',
-      name: su.name ?? su.email ?? 'Unknown',
-      role: (su.role as SessionUser['role']) ?? 'user',
-      clearanceLevel: su.clearanceLevel,
-    }
-  }
 
   const { env } = await import('cloudflare:workers')
   const database = db(env.meriksirat_d1 as D1Database)
@@ -60,11 +45,12 @@ export async function getSessionUser(
     name: dbUser.name,
     role: (dbUser.role as SessionUser['role']) ?? 'user',
     clearanceLevel: dbUser.clearanceLevel ?? 1,
+    permissions: await loadPermissions(database, dbUser.id),
   }
 }
 
 export function isManagerRole(user: SessionUser): boolean {
-  return user.role === 'admin' || user.role === 'manager'
+  return hasPermission(user, 'canManageAlbumStorage')
 }
 
 export interface AlbumRow {
@@ -225,7 +211,7 @@ async function publicPageKey(query: unknown): Promise<string> {
     hash = ((hash << 5) + hash + raw.charCodeAt(i)) | 0
   }
   const version = await publicListVersion()
-  return `album:publist:${version}:${(hash >>> 0).toString(36)}`
+  return `album:publist:review-v1:${version}:${(hash >>> 0).toString(36)}`
 }
 
 export async function getCachedPublicPage(

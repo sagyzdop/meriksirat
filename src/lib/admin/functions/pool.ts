@@ -14,7 +14,7 @@ export const getPoolOverviewFn = createServerFn({ method: 'GET' }).handler(
       await import('@/lib/pool/server')
     const { poolStats } = await import('@/lib/pool/placement')
 
-    const { database } = await adminContext(['admin', 'manager'])
+    const { database } = await adminContext(['canViewFlamekeepers'])
 
     const [fks, capBytes, alertPercent] = await Promise.all([
       loadPoolFlamekeepers(database),

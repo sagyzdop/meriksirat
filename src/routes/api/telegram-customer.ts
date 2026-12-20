@@ -29,39 +29,72 @@ export const Route = createFileRoute('/api/telegram-customer')({
 
           if (!checked.ok) return checked.response
 
-          if (!env.TELEGRAM_CUSTOMER_BOT_TOKEN) {
+          const token = env.TELEGRAM_CUSTOMER_BOT_TOKEN
+          if (!token) {
             console.error(
               'TELEGRAM_CUSTOMER_BOT_TOKEN is not configured; rejecting webhook'
             )
             return new Response('Misconfigured', { status: 500 })
           }
 
+          const { requestDryRun } = await import('@/lib/requests/notifications')
+          if (requestDryRun(env)) return new Response('OK', { status: 200 })
           const { update } = checked
-          const telegram = new TelegramAPI(env.TELEGRAM_CUSTOMER_BOT_TOKEN)
-          const message = update.message
-          const callbackQuery = update.callback_query
-          const chat = message?.chat ?? callbackQuery?.message?.chat
-          const from = message?.from ?? callbackQuery?.from
+          const actor = update.callback_query?.from ?? update.message?.from
+          const updateChat =
+            update.callback_query?.message?.chat ?? update.message?.chat
+          if (
+            !actor ||
+            actor.is_bot ||
+            !Number.isSafeInteger(update.update_id) ||
+            !Number.isSafeInteger(actor.id) ||
+            (updateChat?.type === 'private' && updateChat.id !== actor.id)
+          )
+            return new Response('OK', { status: 200 })
+          const { db } = await import('@/db')
+          const { processTelegramUpdate } =
+            await import('@/lib/telegram/request-state')
+          await processTelegramUpdate(
+            db(env.meriksirat_d1),
+            'customer',
+            String(actor.id),
+            update.update_id,
+            async () => {
+              const telegram = new TelegramAPI(token)
+              const message = update.message
+              const callbackQuery = update.callback_query
+              const chat = message?.chat ?? callbackQuery?.message?.chat
+              const from = message?.from ?? callbackQuery?.from
 
-          const ctx: CustomerBotContext = {
-            update,
-            env,
-            telegram,
-            message,
-            callbackQuery,
-            chat,
-            from,
-            reply: async (text: string, extra?: Record<string, unknown>) => {
-              if (chat) {
-                return await telegram.sendMessage(chat.id, text, extra)
+              const ctx: CustomerBotContext = {
+                update,
+                env,
+                telegram,
+                message,
+                callbackQuery,
+                chat,
+                from,
+                reply: async (
+                  text: string,
+                  extra?: Record<string, unknown>
+                ) => {
+                  if (chat) {
+                    return await telegram.sendMessage(chat.id, text, extra)
+                  }
+                },
               }
-            },
-          }
 
-          await routeCustomerUpdate(ctx)
+              await routeCustomerUpdate(ctx)
 
+              return
+            }
+          )
           return new Response('OK', { status: 200 })
         } catch (error) {
+          const { TelegramUpdateBusy } =
+            await import('@/lib/telegram/request-state')
+          if (error instanceof TelegramUpdateBusy)
+            return new Response('Try again', { status: 503 })
           console.error('Customer webhook error:', {
             error: error instanceof Error ? error.message : String(error),
             stack: error instanceof Error ? error.stack : undefined,

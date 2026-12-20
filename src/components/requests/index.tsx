@@ -1,7 +1,7 @@
 import * as React from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
-import { ArrowDown, ArrowUp, ArrowUpDown, ClipboardList, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, ArrowUpDown, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { PageContainer } from '@/components/layout/page-container'
 import { PageHeader } from '@/components/layout/page-header'
@@ -31,7 +31,8 @@ import {
 import { REQUEST_STATUS_FILTER_OPTIONS } from '@/components/shared/request-status-badge'
 import { formatDate } from '@/lib/format'
 import type { PageInfo } from '@/lib/pagination'
-import { takeRequestFn } from '@/lib/requests/functions'
+import { manageRequestFn, takeRequestFn } from '@/lib/requests/functions'
+import { Textarea } from '@/components/ui/textarea'
 import { isRequestFilterActive } from '@/lib/requests/list-filters'
 import type {
   RequestFilters,
@@ -47,6 +48,7 @@ interface PageProps {
   pagination: PageInfo
   filters: RequestFilters
   canTakeRequests: boolean
+  canManageRequests?: boolean
   currentUserId: string
   isLoading?: boolean
   error?: unknown
@@ -76,6 +78,7 @@ export function Page({
   pagination,
   filters,
   canTakeRequests,
+  canManageRequests = false,
   currentUserId,
   isLoading = false,
   error,
@@ -86,6 +89,43 @@ export function Page({
     null
   )
 
+  const [manageTarget, setManageTarget] = React.useState<{
+    request: RequestSummary
+    action: 'complete' | 'reject' | 'reopen'
+  } | null>(null)
+  const [reason, setReason] = React.useState('')
+  const manageMutation = useMutation({
+    mutationFn: () => {
+      if (!manageTarget) throw new Error('No request selected')
+      return manageRequestFn({
+        data: {
+          requestId: manageTarget.request.id,
+          action: manageTarget.action,
+          reason,
+          confirmIncompleteAlbums: manageTarget.action === 'complete',
+          expectedUpdatedAt: manageTarget.request.updatedAt || '',
+        },
+      })
+    },
+    onSuccess: async (result) => {
+      toast.success(result.message)
+      setManageTarget(null)
+      setReason('')
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['requests'] }),
+        queryClient.invalidateQueries({ queryKey: ['assignments'] }),
+      ])
+    },
+    onError: (err) =>
+      toast.error(errorMessage(err, 'Request could not be updated.')),
+  })
+  const openManage = (
+    request: RequestSummary,
+    action: 'complete' | 'reject' | 'reopen'
+  ) => {
+    setReason('')
+    setManageTarget({ request, action })
+  }
   const takeMutation = useMutation({
     mutationFn: (requestId: number) => takeRequestFn({ data: { requestId } }),
     onSuccess: async (res) => {
@@ -232,8 +272,7 @@ export function Page({
             </div>
           ) : (
             requests.map((item) => {
-              const hasOpenSlot =
-                item.status === 'pending' || item.status === 'partially_taken'
+              const hasOpenSlot = item.status === 'pending'
               const isMine = item.myAssignmentId !== null
               const canTake = hasOpenSlot && !isMine && canTakeRequests
               const isOverdue = isRequestDeadlineOverdue(
@@ -297,12 +336,39 @@ export function Page({
                             className="w-full sm:w-auto"
                             asChild
                           >
-                            <Link to="/assignments">
-                              <ClipboardList className="mr-1.5 h-3.5 w-3.5" />
-                              Manage in My Assignments
-                            </Link>
+                            <Link to="/my-requests">Manage in My Requests</Link>
                           </Button>
                         )}
+                        {canManageRequests &&
+                          (item.status === 'pending' ||
+                            item.status === 'taken') && (
+                            <>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => openManage(item, 'reject')}
+                              >
+                                Reject
+                              </Button>
+                              <Button
+                                size="sm"
+                                onClick={() => openManage(item, 'complete')}
+                              >
+                                Complete
+                              </Button>
+                            </>
+                          )}
+                        {canManageRequests &&
+                          (item.status === 'completed' ||
+                            item.status === 'rejected') && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => openManage(item, 'reopen')}
+                            >
+                              Reopen
+                            </Button>
+                          )}
                         {canTake && (
                           <Button
                             size="sm"
@@ -346,7 +412,7 @@ export function Page({
             </AlertDialogTitle>
             <AlertDialogDescription>
               {takeTarget
-                ? `You will be assigned as a photographer for ${takeTarget.eventName} (${formatDate(takeTarget.eventDate)} · ${takeTarget.eventTime}). Default album deadline is ${formatDate(takeTarget.defaultDeadline)}.`
+                ? `You will take a photographer slot for ${takeTarget.eventName} (${formatDate(takeTarget.eventDate)} · ${takeTarget.eventTime}). Default album deadline is ${formatDate(takeTarget.defaultDeadline)}.`
                 : ''}
             </AlertDialogDescription>
           </AlertDialogHeader>
@@ -363,6 +429,77 @@ export function Page({
               }}
             >
               {takeMutation.isPending ? 'Taking...' : 'Take request'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+      <AlertDialog
+        open={manageTarget !== null}
+        onOpenChange={(open) => {
+          if (!open && !manageMutation.isPending) setManageTarget(null)
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {manageTarget?.action === 'complete'
+                ? 'Complete request'
+                : manageTarget?.action === 'reject'
+                  ? 'Reject request'
+                  : 'Reopen request'}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {manageTarget?.request.eventName}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          {manageTarget?.action === 'complete' && (
+            <div className="space-y-2 text-sm">
+              {(!manageTarget.request.linkedAlbums?.length ||
+                manageTarget.request.linkedAlbums.some(
+                  (a) => a.reviewStatus !== 'approved'
+                )) && (
+                <p className="text-warning">
+                  No approved album or some linked albums need review. You may
+                  still complete the request.
+                </p>
+              )}
+              {manageTarget.request.linkedAlbums?.map((a) => (
+                <p key={a.id}>
+                  {a.title} — {a.reviewStatus.replaceAll('_', ' ')}
+                </p>
+              ))}
+            </div>
+          )}
+          {manageTarget?.action === 'reject' && (
+            <label className="space-y-2 text-sm">
+              Rejection reason
+              <Textarea
+                value={reason}
+                onChange={(event) => setReason(event.target.value)}
+                maxLength={2000}
+                placeholder="Reason shared with customer"
+              />
+            </label>
+          )}
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={manageMutation.isPending}>
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              disabled={
+                manageMutation.isPending ||
+                (manageTarget?.action === 'reject' && !reason.trim())
+              }
+              onClick={(event) => {
+                event.preventDefault()
+                if (manageTarget) manageMutation.mutate()
+              }}
+            >
+              {manageTarget?.action === 'complete'
+                ? 'Complete'
+                : manageTarget?.action === 'reject'
+                  ? 'Reject'
+                  : 'Reopen'}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

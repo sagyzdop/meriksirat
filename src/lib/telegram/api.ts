@@ -145,11 +145,31 @@ export class TelegramAPI {
     if (contentLength > MAX_TELEGRAM_FILE_BYTES) {
       throw new Error('Telegram file exceeds 20 MB limit')
     }
-    const buffer = await response.arrayBuffer()
-    if (buffer.byteLength > MAX_TELEGRAM_FILE_BYTES) {
-      throw new Error('Telegram file exceeds 20 MB limit')
+    if (!response.body) throw new Error('Telegram download has no body')
+    const reader = response.body.getReader()
+    const chunks: Uint8Array[] = []
+    let size = 0
+    try {
+      while (true) {
+        const { value, done } = await reader.read()
+        if (done) break
+        size += value.byteLength
+        if (size > MAX_TELEGRAM_FILE_BYTES) {
+          await reader.cancel()
+          throw new Error('Telegram file exceeds 20 MB limit')
+        }
+        chunks.push(value)
+      }
+    } finally {
+      reader.releaseLock()
     }
-    return buffer
+    const joined = new Uint8Array(size)
+    let offset = 0
+    for (const chunk of chunks) {
+      joined.set(chunk, offset)
+      offset += chunk.byteLength
+    }
+    return joined.buffer
   }
 
   async sendMediaUpload(

@@ -24,7 +24,7 @@ export const getBufferAccountFn = createServerFn({ method: 'GET' }).handler(
     const { listBufferGrants, activeBufferEmail, bufferSwitchTarget } =
       await import('./grant')
     const { getSwitchProgress } = await import('./switch-server')
-    const { admin, database } = await adminContext(['admin', 'manager'])
+    const { admin, database } = await adminContext(['canManageAlbumStorage'])
 
     const rows = await listBufferGrants(database)
     const active = rows.find((r) => r.status === 'active')

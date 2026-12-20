@@ -135,6 +135,7 @@ export async function loadAlbumDetail(
       | 'coverUrl'
       | 'countWarning'
     >),
+    requestId: row.requestId,
     heartCount: row.heartCount,
     coverFileId,
     coverUrl: coverFileId ? albumCoverUrl(coverFileId) : null,
@@ -167,6 +168,7 @@ export async function loadAlbumDetail(
 export function buildTombstoneDetail(row: AlbumRecord): AlbumDetail {
   return {
     id: row.id,
+    requestId: row.requestId,
     heartCount: row.heartCount,
     ownerUserId: row.ownerUserId,
     title: row.title,

@@ -10,7 +10,7 @@ export const exportAlbumsFn = createServerFn({ method: 'GET' }).handler(
     const { album, albumMember, user } = await import('@/db/schema')
     const { eq, isNull } = await import('drizzle-orm')
 
-    const { database } = await adminContext(['admin', 'manager'])
+    const { database } = await adminContext(['canViewDashboard'])
 
     const origin = siteOrigin(env.BETTER_AUTH_URL)
 

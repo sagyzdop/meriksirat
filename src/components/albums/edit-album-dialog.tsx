@@ -85,6 +85,7 @@ function EditAlbumForm({
         <AlbumFormFields
           idPrefix="album"
           eventDateError={submitted}
+          eventLocked={!!album.requestId}
           values={values}
           onChange={(patch) => setValues((v) => ({ ...v, ...patch }))}
         />

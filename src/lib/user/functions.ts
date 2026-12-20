@@ -39,8 +39,18 @@ export const getUserFn = createServerFn({ method: 'GET' }).handler(
       .from(flamekeeper)
       .where(eq(flamekeeper.userId, freshUser.id))
       .get()
+    const { loadPermissions } = await import('@/lib/roles/server')
+    const { countingAlbumAggregate } =
+      await import('@/lib/admin/album-stats-server')
+    const credits = await database
+      .select({ count: countingAlbumAggregate() })
+      .from(user)
+      .where(eq(user.id, freshUser.id))
+      .get()
     return {
       ...freshUser,
+      albumCount: Number(credits?.count ?? 0),
+      permissions: await loadPermissions(database, freshUser.id),
       flamekeeperState: fk?.state ?? null,
       isMaster,
     } as UserProfile

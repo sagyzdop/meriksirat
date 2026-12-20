@@ -10,6 +10,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { useQuery } from '@tanstack/react-query'
+import { listAlbumRequestOptionsFn } from '@/lib/albums/functions'
+import { Label } from '@/components/ui/label'
+import { Switch } from '@/components/ui/switch'
+import { formatDate } from '@/lib/format'
 import { useAsyncAction } from '@/hooks/use-async-action'
 import { createAlbumFn } from '@/lib/albums'
 import { toDateOnlyString } from '@/lib/format'
@@ -40,6 +45,23 @@ export function CreateAlbumDialog({
   const [values, setValues] = React.useState(EMPTY)
   const { pending, run } = useAsyncAction()
   const [submitted, setSubmitted] = React.useState(false)
+  const [forRequest, setForRequest] = React.useState(false)
+  const [requestId, setRequestId] = React.useState('')
+  const { data: requests = [], isPending: loadingRequests } = useQuery({
+    queryKey: ['requests', 'album-options'],
+    queryFn: () => listAlbumRequestOptionsFn(),
+    enabled: open,
+  })
+  const selectRequest = (id: string) => {
+    setRequestId(id)
+    const request = requests.find((option) => String(option.id) === id)
+    if (request)
+      setValues((previous) => ({
+        ...previous,
+        event: request.event,
+        eventDate: new Date(request.eventDate),
+      }))
+  }
 
   const handleCreate = (e: React.FormEvent) => {
     e.preventDefault()
@@ -55,12 +77,15 @@ export function CreateAlbumDialog({
           description: values.description.trim() || '',
           event: values.event.trim(),
           eventDate: toDateOnlyString(eventDate),
+          requestId: forRequest ? Number(requestId) : undefined,
         },
       })
       toast.success('Album created')
       onOpenChange(false)
       setValues(EMPTY)
       setSubmitted(false)
+      setForRequest(false)
+      setRequestId('')
       onCreated?.()
     }, 'Failed to create album')
   }
@@ -75,12 +100,45 @@ export function CreateAlbumDialog({
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleCreate} className="space-y-4">
+          <div className="flex items-center gap-2">
+            <Switch
+              id="for-request"
+              checked={forRequest}
+              onCheckedChange={(checked) => {
+                setForRequest(checked)
+                if (!checked) setRequestId('')
+              }}
+            />
+            <Label htmlFor="for-request">For a request</Label>
+          </div>
+          {forRequest && (
+            <div className="space-y-2">
+              <Label htmlFor="album-request">Request</Label>
+              <select
+                id="album-request"
+                className="w-full rounded-md border bg-background px-3 py-2 text-sm"
+                value={requestId}
+                onChange={(event) => selectRequest(event.target.value)}
+                required
+              >
+                <option value="">
+                  {loadingRequests ? 'Loading requests…' : 'Select a request'}
+                </option>
+                {requests.map((request) => (
+                  <option key={request.id} value={request.id}>
+                    {request.event} ({formatDate(request.eventDate)})
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
           <AlbumFormFields
             idPrefix="new-album"
             values={values}
             onChange={(patch) => setValues((v) => ({ ...v, ...patch }))}
             hints
             eventDateError={submitted}
+            eventLocked={forRequest}
           />
           <DialogFooter>
             <Button
@@ -92,7 +150,11 @@ export function CreateAlbumDialog({
             </Button>
             <Button
               type="submit"
-              disabled={pending || !isAlbumFormComplete(values)}
+              disabled={
+                pending ||
+                !isAlbumFormComplete(values) ||
+                (forRequest && !requestId)
+              }
             >
               {pending ? <Loader2 className="animate-spin" /> : <Plus />}
               Create

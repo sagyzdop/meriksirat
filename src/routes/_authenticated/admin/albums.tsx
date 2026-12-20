@@ -1,6 +1,7 @@
 import { Outlet, createFileRoute, useRouterState } from '@tanstack/react-router'
 import { PageContainer } from '@/components/layout/page-container'
 import { PageHeader } from '@/components/layout/page-header'
+import { hasPermission } from '@/lib/roles/permissions'
 import { ExportAlbumsDialog } from '@/components/shared/export-albums-dialog'
 
 export const Route = createFileRoute('/_authenticated/admin/albums')({
@@ -8,6 +9,7 @@ export const Route = createFileRoute('/_authenticated/admin/albums')({
 })
 
 function RouteComponent() {
+  const { user } = Route.useRouteContext()
   const isDetail = useRouterState({
     select: (state) =>
       state.matches.some(
@@ -18,7 +20,14 @@ function RouteComponent() {
   return (
     <PageContainer>
       {!isDetail && (
-        <PageHeader title="Manage Albums" actions={<ExportAlbumsDialog />} />
+        <PageHeader
+          title="Manage Albums"
+          actions={
+            hasPermission(user, 'canViewDashboard') ? (
+              <ExportAlbumsDialog />
+            ) : undefined
+          }
+        />
       )}
       <Outlet />
     </PageContainer>

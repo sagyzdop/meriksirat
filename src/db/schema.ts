@@ -1,3 +1,5 @@
+import type { Permission } from '@/lib/roles/permissions'
+import { REVIEW_STATUSES } from '@/lib/albums/review-status'
 import { relations, sql } from 'drizzle-orm'
 import {
   sqliteTable,
@@ -71,6 +73,30 @@ export const user = sqliteTable(
     index('user_status_idx').on(table.status),
     index('user_clearanceLevel_idx').on(table.clearanceLevel),
     index('user_telegramChatId_idx').on(table.telegramChatId),
+  ]
+)
+
+export const role = sqliteTable('role', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull().unique(),
+  permissions: text('permissions', { mode: 'json' })
+    .$type<Permission[]>()
+    .notNull(),
+})
+
+export const userRole = sqliteTable(
+  'user_role',
+  {
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    roleId: text('role_id')
+      .notNull()
+      .references(() => role.id, { onDelete: 'cascade' }),
+  },
+  (table) => [
+    primaryKey({ columns: [table.userId, table.roleId] }),
+    index('user_role_role_id_idx').on(table.roleId),
   ]
 )
 
@@ -374,6 +400,24 @@ export const album = sqliteTable(
     editShareToken: text('edit_share_token').notNull().unique(),
     event: text('event').notNull().default(''),
     eventDate: integer('event_date', { mode: 'timestamp_ms' }).notNull(),
+    requestId: integer('request_id').references(() => photoRequest.id, {
+      onDelete: 'set null',
+    }),
+    reviewStatus: text('review_status', { enum: REVIEW_STATUSES })
+      .notNull()
+      .default('approved'),
+    reviewFeedback: text('review_feedback'),
+    reviewedAt: integer('reviewed_at', { mode: 'timestamp_ms' }),
+    reviewedBy: text('reviewed_by').references(() => user.id, {
+      onDelete: 'set null',
+    }),
+    publishedAt: integer('published_at', { mode: 'timestamp_ms' }),
+    listed: integer('listed', { mode: 'boolean' }).notNull().default(true),
+    countsTowardSemesterTotal: integer('counts_toward_semester_total', {
+      mode: 'boolean',
+    })
+      .notNull()
+      .default(true),
     createdAt: integer('created_at', { mode: 'timestamp_ms' })
       .default(sql`(cast(unixepoch('subsecond') * 1000 as integer))`)
       .notNull(),
@@ -383,6 +427,8 @@ export const album = sqliteTable(
       .notNull(),
   },
   (table) => [
+    index('album_request_id_idx').on(table.requestId),
+    index('album_review_status_idx').on(table.reviewStatus, table.eventDate),
     index('album_ownerUserId_idx').on(table.ownerUserId),
     index('album_scheduledDeletionAt_idx').on(table.scheduledDeletionAt),
     index('album_createdAt_id_idx').on(table.createdAt, table.id),
@@ -399,6 +445,9 @@ export const albumMember = sqliteTable(
     albumId: text('album_id')
       .notNull()
       .references(() => album.id, { onDelete: 'cascade' }),
+    coAuthorApproved: integer('co_author_approved', { mode: 'boolean' })
+      .notNull()
+      .default(true),
     userId: text('user_id')
       .notNull()
       .references(() => user.id, { onDelete: 'cascade' }),
@@ -684,6 +733,9 @@ export const settings = sqliteTable('settings', {
   globalBookingNote: text('global_booking_note').default(''),
 
   clubCode: text('club_code'),
+  minimumAlbumsPerSemester: integer('minimum_albums_per_semester')
+    .default(0)
+    .notNull(),
 
   flamekeeperCapBytes: integer('flamekeeper_cap_bytes')
     .default(21474836480)
@@ -738,6 +790,18 @@ export const photoRequest = sqliteTable(
     }).notNull(),
     groupChatId: text('group_chat_id'),
     groupMessageId: text('group_message_id'),
+    workflowVersion: integer('workflow_version').notNull().default(0),
+    customerSubmissionKey: text('customer_submission_key'),
+    lastActorId: text('last_actor_id'),
+    completedAt: integer('completed_at', { mode: 'timestamp_ms' }),
+    completedBy: text('completed_by').references(() => user.id, {
+      onDelete: 'set null',
+    }),
+    rejectedAt: integer('rejected_at', { mode: 'timestamp_ms' }),
+    rejectedBy: text('rejected_by').references(() => user.id, {
+      onDelete: 'set null',
+    }),
+    rejectionReason: text('rejection_reason'),
     cancelledAt: integer('cancelled_at', { mode: 'timestamp_ms' }),
     cancelledBy: text('cancelled_by'),
     createdAt: integer('created_at', { mode: 'timestamp_ms' })
@@ -749,6 +813,9 @@ export const photoRequest = sqliteTable(
       .notNull(),
   },
   (table) => [
+    uniqueIndex('photo_request_submission_key_idx').on(
+      table.customerSubmissionKey
+    ),
     index('photo_request_customerTelegramChatId_idx').on(
       table.customerTelegramChatId
     ),
@@ -786,6 +853,12 @@ export const requestAssignment = sqliteTable(
     })
       .default('assigned')
       .notNull(),
+    workflowVersion: integer('workflow_version').notNull().default(0),
+    lastActionBy: text('last_action_by'),
+    lastSwapOutcome: text('last_swap_outcome', {
+      enum: ['offered', 'cancelled', 'declined', 'accepted'],
+    }),
+    reminderGeneration: integer('reminder_generation').notNull().default(0),
     deadline: integer('deadline', { mode: 'timestamp_ms' }),
     assignedAt: integer('assigned_at', { mode: 'timestamp_ms' })
       .default(sql`(cast(unixepoch('subsecond') * 1000 as integer))`)
@@ -841,4 +914,44 @@ export const requestAssignmentRelations = relations(
       relationName: 'assignmentReplacement',
     }),
   })
+)
+
+export const requestAction = sqliteTable('request_action', {
+  id: text('id').primaryKey(),
+  requestId: integer('request_id')
+    .notNull()
+    .references(() => photoRequest.id, { onDelete: 'cascade' }),
+  action: text('action').notNull(),
+  actorId: text('actor_id').notNull(),
+  createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+})
+
+export const requestNotification = sqliteTable(
+  'request_notification',
+  {
+    id: text('id').primaryKey(),
+    requestId: integer('request_id').references(() => photoRequest.id, {
+      onDelete: 'cascade',
+    }),
+    audience: text('audience', {
+      enum: ['customer', 'member', 'audit', 'applications'],
+    }).notNull(),
+    recipient: text('recipient'),
+    text: text('text').notNull(),
+    callbackData: text('callback_data'),
+    kind: text('kind'),
+    photographerId: text('photographer_id'),
+    reminderGeneration: integer('reminder_generation'),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+    state: text('state', {
+      enum: ['pending', 'sending', 'sent', 'failed', 'skipped'],
+    })
+      .notNull()
+      .default('pending'),
+    sentAt: integer('sent_at', { mode: 'timestamp_ms' }),
+    error: text('error'),
+  },
+  (table) => [
+    index('request_notification_pending_idx').on(table.state, table.createdAt),
+  ]
 )

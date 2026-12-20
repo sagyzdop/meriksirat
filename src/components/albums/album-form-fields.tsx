@@ -1,3 +1,4 @@
+import { formatDate } from '@/lib/format'
 import DatePicker from '@/components/shared/date-picker'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -19,6 +20,7 @@ interface AlbumFormFieldsProps {
   onChange: (patch: Partial<AlbumFormValues>) => void
   hints?: boolean
   eventDateError?: boolean
+  eventLocked?: boolean
 }
 
 export function AlbumFormFields({
@@ -27,6 +29,7 @@ export function AlbumFormFields({
   onChange,
   hints,
   eventDateError,
+  eventLocked,
 }: AlbumFormFieldsProps) {
   return (
     <>
@@ -45,6 +48,7 @@ export function AlbumFormFields({
         <Label htmlFor={`${idPrefix}-event`}>Event</Label>
         <Input
           id={`${idPrefix}-event`}
+          readOnly={eventLocked}
           value={values.event}
           onChange={(e) => onChange({ event: e.target.value })}
           placeholder={hints ? 'e.g. Annual Photography Workshop' : undefined}
@@ -54,10 +58,14 @@ export function AlbumFormFields({
       </div>
       <div className="space-y-2">
         <Label>Event Date</Label>
-        <DatePicker
-          value={values.eventDate}
-          onChange={(eventDate) => onChange({ eventDate })}
-        />
+        {eventLocked ? (
+          <Input value={formatDate(values.eventDate)} readOnly />
+        ) : (
+          <DatePicker
+            value={values.eventDate}
+            onChange={(eventDate) => onChange({ eventDate })}
+          />
+        )}
         {eventDateError && !values.eventDate && (
           <p role="alert" className="text-sm text-destructive">
             Event date is required

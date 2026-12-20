@@ -50,6 +50,7 @@ function RouteComponent() {
       pagination={response.pagination}
       filters={filters}
       canTakeRequests={response.canTakeRequests}
+      canManageRequests={response.canManageRequests}
       currentUserId={user.id}
       isLoading={isRouterPending || isFetching}
       error={error}

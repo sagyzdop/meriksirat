@@ -1,3 +1,7 @@
+import { useState } from 'react'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { MemberAlbumStats } from './components/member-album-stats'
+import { RoleManager } from '@/components/admin/members/components/role-management'
 import { AdminTabs, memberTabs } from '@/components/shared/admin-tabs'
 import { createUserColumns, UserField } from './components/user-columns'
 import { UserDataTable } from './components/user-data-table'
@@ -38,6 +42,10 @@ interface PageProps {
   filters: Filters
   isLoading?: boolean
   canAssignElevatedRoles?: boolean
+  canViewMembers?: boolean
+  canExportMembers?: boolean
+  canViewMemberStats?: boolean
+  canManageRoles?: boolean
 }
 
 export function Page({
@@ -46,8 +54,15 @@ export function Page({
   filters,
   isLoading = false,
   canAssignElevatedRoles = true,
+  canViewMembers = true,
+  canExportMembers = true,
+  canViewMemberStats = false,
+  canManageRoles = false,
 }: PageProps) {
   const queryClient = useQueryClient()
+  const [tab, setTab] = useState(
+    canViewMembers ? 'members' : canViewMemberStats ? 'albums' : 'roles'
+  )
 
   const description =
     pagination.totalCount > 0
@@ -86,17 +101,44 @@ export function Page({
     <PageContainer>
       <PageHeader
         title="Club Members"
-        description={description}
-        actions={<ExportUsersDialog filters={filters as ExportUsersFilters} />}
+        description={canViewMembers ? description : undefined}
+        actions={
+          canExportMembers && tab === 'members' ? (
+            <ExportUsersDialog filters={filters as ExportUsersFilters} />
+          ) : undefined
+        }
       />
-      <AdminTabs tabs={memberTabs} />
-      <UserDataTable
-        data={users}
-        columns={columns}
-        pagination={pagination}
-        filters={filters}
-        isLoading={isLoading}
-      />
+      {canViewMembers && <AdminTabs tabs={memberTabs} />}
+      <Tabs value={tab} onValueChange={setTab}>
+        <TabsList>
+          {canViewMembers && <TabsTrigger value="members">Members</TabsTrigger>}
+          {canViewMemberStats && (
+            <TabsTrigger value="albums">Albums</TabsTrigger>
+          )}
+          {canManageRoles && <TabsTrigger value="roles">Roles</TabsTrigger>}
+        </TabsList>
+        {canViewMembers && (
+          <TabsContent value="members">
+            <UserDataTable
+              data={users}
+              columns={columns}
+              pagination={pagination}
+              filters={filters}
+              isLoading={isLoading}
+            />
+          </TabsContent>
+        )}
+        {canViewMemberStats && (
+          <TabsContent value="albums">
+            <MemberAlbumStats canViewMembers={canViewMembers} />
+          </TabsContent>
+        )}
+        {canManageRoles && (
+          <TabsContent value="roles">
+            <RoleManager />
+          </TabsContent>
+        )}
+      </Tabs>
     </PageContainer>
   )
 }

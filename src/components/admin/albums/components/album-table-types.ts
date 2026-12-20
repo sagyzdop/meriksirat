@@ -10,6 +10,7 @@ export type AlbumBulkAction =
 export interface AlbumTableFilters {
   search?: string
   status?: AlbumStatus[]
+  review?: import('@/lib/albums/review-status').ReviewStatus[]
   storage?: ('buffer' | 'flamekeeper')[]
   startDate?: string
   endDate?: string

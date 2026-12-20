@@ -1,4 +1,5 @@
 import * as React from 'react'
+import { hasPermission, type Permission } from '@/lib/roles/permissions'
 import {
   Info,
   Layers,
@@ -60,8 +61,8 @@ const data = {
           icon: Inbox,
         },
         {
-          title: 'My Assignments',
-          url: '/assignments',
+          title: 'My Requests',
+          url: '/my-requests',
           icon: ClipboardList,
         },
       ],
@@ -147,6 +148,7 @@ export function AppSidebar({
     firstName?: string | null
     lastName?: string | null
     role?: string | null
+    permissions?: Permission[]
     clearanceLevel?: number | null
     isMember: boolean
   }
@@ -178,8 +180,31 @@ export function AppSidebar({
     avatar: userData.image || session?.user?.image || '',
   }
 
-  const hasAdminAccess =
-    userData.role === 'admin' || userData.role === 'manager'
+  const pagePermissions: Record<string, Permission[]> = {
+    '/admin/dashboard': ['canViewDashboard'],
+    '/admin/members': [
+      'canViewMembers',
+      'canViewMemberStats',
+      'canManageMembers',
+      'canManageClearance',
+      'canManageBirthdays',
+    ],
+    '/admin/flamekeepers': ['canViewFlamekeepers'],
+    '/admin/equipment': ['canManageEquipment'],
+    '/admin/bookings': ['canManageBookings'],
+    '/admin/albums': [
+      'canViewAlbumsAdmin',
+      'canManageAlbumStorage',
+      'canReviewAlbums',
+      'canApprovePublication',
+    ],
+    '/admin/settings': ['canManageSettings'],
+  }
+  const adminItems = data.navAdmin.filter((item) =>
+    pagePermissions[item.url]?.some((permission) =>
+      hasPermission(userData, permission)
+    )
+  )
 
   const canUseAlbums =
     (userData.clearanceLevel ?? 0) >= ALBUM_CREATE_MIN_CLEARANCE
@@ -187,7 +212,8 @@ export function AppSidebar({
   const canUseEquipment =
     (userData.clearanceLevel ?? 0) >= EQUIPMENT_MIN_CLEARANCE
 
-  const isMember = userData.isMember
+  const isMember =
+    userData.isMember || hasPermission(userData, 'canManageRequests')
 
   const navGroups = React.useMemo(() => {
     const allowed = { albums: canUseAlbums, equipment: canUseEquipment }
@@ -247,7 +273,9 @@ export function AppSidebar({
       </SidebarHeader>
       <SidebarContent>
         <NavMain groups={navGroups} />
-        {hasAdminAccess && <NavSecondary title="Admin" items={data.navAdmin} />}
+        {adminItems.length > 0 && (
+          <NavSecondary title="Admin" items={adminItems} />
+        )}
         <div className="mt-auto">
           <div className="px-4 py-2 text-xs text-muted-foreground">
             Made by{' '}

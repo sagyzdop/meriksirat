@@ -1,3 +1,14 @@
+import {
+  SemesterPicker,
+  useMemberAlbumStats,
+} from '@/components/admin/members/index/components/member-album-stats'
+import {
+  initialAlbumStatsFilter,
+  albumMinimumApplies,
+  albumStatsRange,
+} from '@/lib/admin/album-stats'
+import type { AlbumStatsFilter } from '@/lib/admin/album-stats'
+import { toCalendarDateTime } from '@/lib/club-time'
 import * as React from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { AlbumDataTable } from '@/components/admin/albums/components/album-data-table'
@@ -9,6 +20,7 @@ import type { PaginationMeta } from '@/lib/pagination'
 export interface AlbumSearch {
   albumSearch?: string
   albumStatus?: AlbumTableFilters['status']
+  albumReview?: AlbumTableFilters['review']
   albumStorage?: AlbumTableFilters['storage']
   albumStartDate?: string
   albumEndDate?: string
@@ -19,6 +31,8 @@ export interface AlbumSearch {
 }
 
 interface UserAlbumsTabProps {
+  userId: string
+  canViewMemberStats?: boolean
   albums: AdminUserAlbum[]
   pagination: PaginationMeta
   search: AlbumSearch
@@ -28,6 +42,7 @@ interface UserAlbumsTabProps {
 const keyMap = {
   search: 'albumSearch',
   status: 'albumStatus',
+  review: 'albumReview',
   storage: 'albumStorage',
   startDate: 'albumStartDate',
   endDate: 'albumEndDate',
@@ -38,6 +53,8 @@ const keyMap = {
 } as const
 
 export function UserAlbumsTab({
+  userId,
+  canViewMemberStats = false,
   albums,
   pagination,
   search,
@@ -50,6 +67,7 @@ export function UserAlbumsTab({
     () => ({
       search: search.albumSearch,
       status: search.albumStatus,
+      review: search.albumReview,
       storage: search.albumStorage,
       startDate: search.albumStartDate,
       endDate: search.albumEndDate,
@@ -74,7 +92,27 @@ export function UserAlbumsTab({
 
   return (
     <>
+      {canViewMemberStats && (
+        <SemesterSummary
+          userId={userId}
+          onRangeChange={(filter) => {
+            try {
+              const range = albumStatsRange(filter)
+              handleFiltersChange({
+                startDate: toCalendarDateTime(range.start).slice(0, 10),
+                endDate: toCalendarDateTime(
+                  new Date(range.end.getTime() - 1)
+                ).slice(0, 10),
+                page: 1,
+              })
+            } catch {
+              /* do not clear an existing range until the new selection is valid */
+            }
+          }}
+        />
+      )}
       <AlbumDataTable
+        authorUserId={userId}
         albums={albums}
         pagination={pagination}
         filters={filters}
@@ -85,5 +123,58 @@ export function UserAlbumsTab({
       />
       {dialogs}
     </>
+  )
+}
+
+function SemesterSummary({
+  userId,
+  onRangeChange,
+}: {
+  userId: string
+  onRangeChange: (f: AlbumStatsFilter) => void
+}) {
+  const [filter, setFilter] = React.useState<AlbumStatsFilter>(() => ({
+    ...initialAlbumStatsFilter(),
+    status: 'All',
+  }))
+  const { data, valid, isFetching, error } = useMemberAlbumStats(filter, userId)
+  const label =
+    filter.semester === 'Custom'
+      ? 'Selected range'
+      : filter.semester + ' ' + filter.year
+  const count = data?.rows[0]?.albumCount ?? 0
+  const minimum = data?.minimum ?? 0
+  return (
+    <div className="mb-4 flex flex-wrap items-end justify-between gap-4 rounded-xl border bg-card p-4">
+      <SemesterPicker
+        filter={filter}
+        onChange={(next) => {
+          setFilter(next)
+          onRangeChange(next)
+        }}
+      />
+      {!valid ? (
+        'Choose a valid date range'
+      ) : error ? (
+        'Failed to load semester statistics'
+      ) : isFetching ? (
+        'Loading statistics…'
+      ) : data ? (
+        <div>
+          <p className="text-xs text-muted-foreground">
+            {label} · counting albums
+          </p>
+          <p className="text-2xl font-semibold tabular-nums">
+            {count}
+            {albumMinimumApplies(filter, minimum) ? (
+              <span className="text-base font-normal text-muted-foreground">
+                {' '}
+                / {minimum}
+              </span>
+            ) : null}
+          </p>
+        </div>
+      ) : null}
+    </div>
   )
 }

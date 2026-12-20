@@ -1,3 +1,4 @@
+import { hasPermission } from '@/lib/roles/permissions'
 import { createFileRoute, useRouterState } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
 import { Page } from '@/components/admin/members/index'
@@ -32,6 +33,12 @@ export const Route = createFileRoute('/_authenticated/admin/members/')({
   validateSearch: searchSchema,
   loaderDeps: ({ search }) => ({ search }),
   loader: async ({ deps, context }) => {
+    if (
+      !hasPermission(context.adminUser, 'canViewMembers') &&
+      !hasPermission(context.adminUser, 'canManageClearance') &&
+      !hasPermission(context.adminUser, 'canManageMembers')
+    )
+      return
     try {
       await context.queryClient.ensureQueryData(
         usersQueries.adminList(deps.search)
@@ -45,7 +52,15 @@ export const Route = createFileRoute('/_authenticated/admin/members/')({
 function RouteComponent() {
   const search = Route.useSearch()
   const { adminUser } = Route.useRouteContext()
-  const { data, isFetching } = useQuery(usersQueries.adminList(search))
+  const canViewMembers =
+    hasPermission(adminUser, 'canViewMembers') ||
+    hasPermission(adminUser, 'canManageClearance') ||
+    hasPermission(adminUser, 'canManageMembers')
+  const canViewMemberStats = hasPermission(adminUser, 'canViewMemberStats')
+  const { data, isFetching } = useQuery({
+    ...usersQueries.adminList(search),
+    enabled: canViewMembers,
+  })
   const isRouterPending = useRouterState({
     select: (state) => state.status === 'pending',
   })
@@ -64,6 +79,10 @@ function RouteComponent() {
       filters={search}
       isLoading={isRouterPending || isFetching}
       canAssignElevatedRoles={adminUser?.role === 'admin'}
+      canViewMembers={canViewMembers}
+      canExportMembers={hasPermission(adminUser, 'canViewMembers')}
+      canViewMemberStats={canViewMemberStats}
+      canManageRoles={adminUser?.role === 'admin'}
     />
   )
 }

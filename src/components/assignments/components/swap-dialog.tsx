@@ -102,7 +102,7 @@ export function SwapDialog({
           <DialogTitle>Swap photographer</DialogTitle>
           <DialogDescription>
             {assignment
-              ? `Offer your assignment for ${assignment.eventName} to another active club member.`
+              ? `Offer your photographer slot for ${assignment.eventName} to another active club member.`
               : ''}
           </DialogDescription>
         </DialogHeader>

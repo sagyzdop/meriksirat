@@ -109,7 +109,7 @@ export const createEquipmentFn = createServerFn({ method: 'POST' })
     const { equipment, category } = await import('@/db/schema')
     const { eq } = await import('drizzle-orm')
 
-    const { database } = await adminContext(['admin', 'manager'])
+    const { database } = await adminContext(['canManageEquipment'])
 
     const existingEquipment = await database
       .select({ id: equipment.id })
@@ -157,7 +157,7 @@ export const updateEquipmentFn = createServerFn({ method: 'POST' })
     const { equipment, category } = await import('@/db/schema')
     const { eq, and, ne } = await import('drizzle-orm')
 
-    const { database } = await adminContext(['admin', 'manager'])
+    const { database } = await adminContext(['canManageEquipment'])
 
     const existingEquipment = await database
       .select({
@@ -222,7 +222,7 @@ export const bulkUpdateEquipmentClearanceFn = createServerFn({ method: 'POST' })
     const { equipment } = await import('@/db/schema')
     const { inArray } = await import('drizzle-orm')
 
-    const { database } = await adminContext(['admin', 'manager'])
+    const { database } = await adminContext(['canManageEquipment'])
 
     if (data.equipmentIds.length === 0) {
       throw new UserError('No equipment IDs provided')
@@ -243,7 +243,7 @@ export const bulkUpdateEquipmentCategoryFn = createServerFn({ method: 'POST' })
     const { equipment, category } = await import('@/db/schema')
     const { eq, inArray } = await import('drizzle-orm')
 
-    const { database } = await adminContext(['admin', 'manager'])
+    const { database } = await adminContext(['canManageEquipment'])
 
     if (data.equipmentIds.length === 0) {
       throw new UserError('No equipment IDs provided')
@@ -274,7 +274,7 @@ export const bulkUpdateEquipmentStatusFn = createServerFn({ method: 'POST' })
     const { equipment } = await import('@/db/schema')
     const { inArray } = await import('drizzle-orm')
 
-    const { database } = await adminContext(['admin', 'manager'])
+    const { database } = await adminContext(['canManageEquipment'])
 
     if (data.equipmentIds.length === 0) {
       throw new UserError('No equipment IDs provided')
@@ -295,7 +295,7 @@ export const bulkDeleteEquipmentFn = createServerFn({ method: 'POST' })
     const { equipment, bookingItem } = await import('@/db/schema')
     const { inArray } = await import('drizzle-orm')
 
-    const { database } = await adminContext(['admin', 'manager'])
+    const { database } = await adminContext(['canManageEquipment'])
 
     const withBookings = await database
       .selectDistinct({ equipmentId: bookingItem.equipmentId })
@@ -324,7 +324,7 @@ export const deleteEquipmentFn = createServerFn({ method: 'POST' })
     const { equipment, booking, bookingItem } = await import('@/db/schema')
     const { eq, and, or, sql } = await import('drizzle-orm')
 
-    const { database } = await adminContext(['admin', 'manager'])
+    const { database } = await adminContext(['canManageEquipment'])
 
     const equipmentToDelete = await database
       .select({
@@ -393,7 +393,7 @@ export const getAdminEquipmentByIdFn = createServerFn({
     const { equipment, category } = await import('@/db/schema')
     const { eq } = await import('drizzle-orm')
 
-    const { database } = await adminContext(['admin', 'manager'])
+    const { database } = await adminContext(['canManageEquipment'])
 
     const equipmentItem = await database
       .select(equipmentWithCategory)
@@ -416,7 +416,7 @@ export const getAdminEquipmentFn = createServerFn({
     const { equipment, category } = await import('@/db/schema')
     const { eq, sql, inArray } = await import('drizzle-orm')
 
-    const { database } = await adminContext(['admin', 'manager'])
+    const { database } = await adminContext(['canManageEquipment'])
 
     const page = data.page ?? 1
     const limit = data.limit ?? 50
@@ -474,7 +474,7 @@ export const uploadEquipmentImageFn = createServerFn({ method: 'POST' })
     const { equipment } = await import('@/db/schema')
     const { eq } = await import('drizzle-orm')
 
-    const { database } = await adminContext(['admin', 'manager'])
+    const { database } = await adminContext(['canManageEquipment'])
 
     const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp']
     if (!allowedTypes.includes(data.file.type)) {

@@ -51,13 +51,13 @@ export async function getLinkedUserId(
   ctx: BotContext,
   chatId: string
 ): Promise<string | null> {
-  const record = await db(ctx.env.meriksirat_d1 as D1Database)
+  const records = await db(ctx.env.meriksirat_d1 as D1Database)
     .select({ id: user.id })
     .from(user)
     .where(eq(user.telegramChatId, chatId))
-    .limit(1)
-    .then((rows) => rows[0])
-  return record?.id ?? null
+    .limit(2)
+    .all()
+  return records.length === 1 ? records[0].id : null
 }
 
 export async function requireLinkedUser(

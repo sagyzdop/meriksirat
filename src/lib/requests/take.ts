@@ -1,15 +1,12 @@
 import { and, eq } from 'drizzle-orm'
 import { db } from '@/db'
 import { photoRequest, requestAssignment, user } from '@/db/schema'
-import { formatDate } from '@/lib/format'
-import { escapeHtml } from '@/lib/telegram/log-format'
 import {
-  formatPhotographerHandle,
-  notifyCustomerMessage,
-  notifyMemberMessage,
-  syncRequestGroupCard,
+  loadRequestWithAssignments,
   type RequestNotificationEnv,
 } from './card-sync'
+import { flushRequestNotifications } from './notifications'
+import { isRequestOpen } from './status'
 import {
   isEligiblePhotographer,
   photographerIneligibilityReason,
@@ -29,7 +26,7 @@ export type TakeRequestResult =
         | 'not_linked'
         | 'not_eligible'
         | 'not_found'
-        | 'cancelled'
+        | 'closed'
         | 'already_assigned'
         | 'full'
       message: string
@@ -43,7 +40,7 @@ export async function takePhotoRequestByTelegramChat(
   }
 ): Promise<TakeRequestResult> {
   const database = db(env.meriksirat_d1)
-  const member = await database
+  const matches = await database
     .select({
       id: user.id,
       name: user.name,
@@ -57,8 +54,9 @@ export async function takePhotoRequestByTelegramChat(
     })
     .from(user)
     .where(eq(user.telegramChatId, input.telegramChatId))
-    .limit(1)
-    .then((rows) => rows[0])
+    .limit(2)
+    .all()
+  const member = matches.length === 1 ? matches[0] : null
 
   if (!member) {
     return {
@@ -121,7 +119,7 @@ export async function takePhotoRequestForMember(
     return {
       ok: false,
       reason: 'already_assigned',
-      message: 'You are already assigned to this request.',
+      message: 'You already have a photographer slot on this request.',
     }
   }
 
@@ -132,18 +130,23 @@ export async function takePhotoRequestForMember(
   try {
     const result = await env.meriksirat_d1
       .prepare(
-        `INSERT INTO request_assignment (request_id, photographer_user_id, status, assigned_at)
-         SELECT pr.id, ?, 'assigned', ?
-         FROM photo_request pr
+        `INSERT INTO request_assignment (request_id, photographer_user_id, status, assigned_at, workflow_version)
+         SELECT pr.id, u.id, 'assigned', ?, 1
+         FROM photo_request pr JOIN user u ON u.id = ?
          WHERE pr.id = ?
-           AND pr.cancelled_at IS NULL
+           AND pr.cancelled_at IS NULL AND pr.completed_at IS NULL AND pr.rejected_at IS NULL
+           AND u.is_member = 1 AND u.status = 'Active' AND u.banned_at IS NULL
+           AND u.telegram_chat_id IS NOT NULL AND u.telegram_chat_id <> ''
+           AND (SELECT count(*) FROM user linked WHERE linked.telegram_chat_id = u.telegram_chat_id) = 1
+           AND NOT EXISTS (SELECT 1 FROM request_assignment ra
+             WHERE ra.request_id = pr.id AND ra.photographer_user_id = u.id AND ra.status = 'assigned')
            AND (
              SELECT COUNT(*)
              FROM request_assignment ra
              WHERE ra.request_id = pr.id AND ra.status = 'assigned'
            ) < pr.photographers_needed`
       )
-      .bind(member.id, nowMs, requestId)
+      .bind(nowMs, member.id, requestId)
       .run()
 
     changes = result.meta?.changes ?? 0
@@ -154,7 +157,7 @@ export async function takePhotoRequestForMember(
       return {
         ok: false,
         reason: 'already_assigned',
-        message: 'You are already assigned to this request.',
+        message: 'You already have a photographer slot on this request.',
       }
     }
     throw error
@@ -165,6 +168,8 @@ export async function takePhotoRequestForMember(
       .select({
         id: photoRequest.id,
         cancelledAt: photoRequest.cancelledAt,
+        completedAt: photoRequest.completedAt,
+        rejectedAt: photoRequest.rejectedAt,
       })
       .from(photoRequest)
       .where(eq(photoRequest.id, requestId))
@@ -178,11 +183,11 @@ export async function takePhotoRequestForMember(
         message: 'This request no longer exists.',
       }
     }
-    if (req.cancelledAt) {
+    if (!isRequestOpen(req)) {
       return {
         ok: false,
-        reason: 'cancelled',
-        message: 'This request has been cancelled.',
+        reason: 'closed',
+        message: 'This request is closed.',
       }
     }
     return {
@@ -192,41 +197,10 @@ export async function takePhotoRequestForMember(
     }
   }
 
-  const synced = await syncRequestGroupCard(env, requestId)
-  const req = synced?.request
+  const synced = await loadRequestWithAssignments(env.meriksirat_d1, requestId)
   const assignedCount = synced?.assigned.length ?? 1
-  const photographersNeeded = req?.photographersNeeded ?? 1
-  const handle = formatPhotographerHandle(member)
-
-  if (req) {
-    await notifyMemberMessage(
-      env,
-      member.telegramChatId,
-      [
-        `✅ <b>You took Request #${req.id}</b>`,
-        '',
-        escapeHtml(req.eventName),
-        escapeHtml(req.organization),
-        `${escapeHtml(formatDate(req.eventDate))} | ${escapeHtml(req.eventTime)}`,
-        escapeHtml(req.location),
-        '',
-        `⏳ Album deadline: ${escapeHtml(formatDate(req.defaultDeadline))}`,
-        '',
-        'View your assignments or request a photographer swap anytime under <b>📸 My Assignments</b>.',
-      ].join('\n')
-    )
-
-    await notifyCustomerMessage(
-      env,
-      req.customerTelegramChatId,
-      [
-        `📸 <b>Update on Request #${req.id}</b>`,
-        '',
-        `${escapeHtml(handle)} has been assigned to photograph <b>${escapeHtml(req.eventName)}</b>.`,
-        `Photographers assigned: <b>${assignedCount}/${photographersNeeded}</b>`,
-      ].join('\n')
-    )
-  }
+  const photographersNeeded = synced?.request.photographersNeeded ?? 1
+  await flushRequestNotifications(database, env)
 
   return {
     ok: true,

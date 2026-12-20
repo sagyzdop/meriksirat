@@ -16,33 +16,41 @@ import type {
 } from '../dashboard-types'
 import { buildPagination } from '@/lib/pagination'
 
-import { resolveRange } from './dashboard-stats'
-
 export const getAdminMostActiveUsersFn = createServerFn({ method: 'GET' })
   .validator(MostActiveUsersFiltersSchema)
   .handler(async ({ data }): Promise<PaginatedMostActiveUsersResponse> => {
     const { adminContext } = await import('@/lib/admin/server')
     const { userSearch } = await import('@/lib/user/search')
-    const { user, album, albumMember } = await import('@/db/schema')
-    const { eq, and, gte, lte, asc, desc, sql, aliasedTable } =
-      await import('drizzle-orm')
+    const { user } = await import('@/db/schema')
+    const { and, eq, gt, asc, desc } = await import('drizzle-orm')
+    const { countingAlbumAggregate } = await import('../album-stats-server')
+    const { customDateRange } = await import('@/lib/semesters')
+    const { toCalendarDateTime } = await import('@/lib/club-time')
+    const { UserError } = await import('@/lib/user-error')
+    const { database } = await adminContext(['canViewDashboard'])
 
-    const { database } = await adminContext(['admin', 'manager'])
-
-    const { start, endOfRange } = resolveRange(data.startDate, data.endDate)
-
-    const memberAlbum = aliasedTable(album, 'member_album')
-    const albumCountExpr = sql<number>`count(distinct ${album.id}) + count(distinct ${memberAlbum.id})`
-
-    const searchConditions: import('drizzle-orm').SQL[] = []
-    if (data.search) {
-      searchConditions.push(userSearch(data.search))
+    const day = (value: string) =>
+      /^\d{4}-\d{2}-\d{2}$/.test(value)
+        ? value
+        : toCalendarDateTime(value).slice(0, 10)
+    const through = data.endDate
+      ? day(data.endDate)
+      : day(new Date().toISOString())
+    let range
+    try {
+      range = customDateRange(
+        data.startDate ? day(data.startDate) : through.slice(0, 7) + '-01',
+        through
+      )
+    } catch {
+      throw new UserError('Choose a valid date range')
     }
-    const whereClause = searchConditions.length
-      ? and(...searchConditions)
-      : undefined
-
-    const offset = (data.page - 1) * data.limit
+    const albumCountExpr = countingAlbumAggregate(range)
+    const whereClause = and(
+      eq(user.isMember, true),
+      gt(albumCountExpr, 0),
+      data.search ? userSearch(data.search) : undefined
+    )
     const dir = data.sortOrder === 'desc' ? desc : asc
     const orderBy =
       data.sortBy === 'email'
@@ -51,31 +59,13 @@ export const getAdminMostActiveUsersFn = createServerFn({ method: 'GET' })
           ? dir(user.createdAt)
           : data.sortBy === 'firstName'
             ? dir(user.firstName)
-            : desc(albumCountExpr)
-
-    const ownerJoin = and(
-      eq(album.ownerUserId, user.id),
-      gte(album.createdAt, start),
-      lte(album.createdAt, endOfRange)
-    )
-    const memberJoin = and(
-      eq(memberAlbum.id, albumMember.albumId),
-      gte(memberAlbum.createdAt, start),
-      lte(memberAlbum.createdAt, endOfRange)
-    )
-    const having = sql`count(distinct ${album.id}) + count(distinct ${memberAlbum.id}) > 0`
+            : dir(albumCountExpr)
 
     const countRows = await database
       .select({ id: user.id })
       .from(user)
-      .leftJoin(album, ownerJoin)
-      .leftJoin(albumMember, eq(albumMember.userId, user.id))
-      .leftJoin(memberAlbum, memberJoin)
       .where(whereClause)
-      .groupBy(user.id)
-      .having(having)
       .all()
-
     const rows = await database
       .select({
         id: user.id,
@@ -85,27 +75,17 @@ export const getAdminMostActiveUsersFn = createServerFn({ method: 'GET' })
         albumCount: albumCountExpr,
       })
       .from(user)
-      .leftJoin(album, ownerJoin)
-      .leftJoin(albumMember, eq(albumMember.userId, user.id))
-      .leftJoin(memberAlbum, memberJoin)
       .where(whereClause)
-      .groupBy(user.id)
-      .having(having)
-      .orderBy(orderBy)
+      .orderBy(orderBy, asc(user.id))
       .limit(data.limit)
-      .offset(offset)
+      .offset((data.page - 1) * data.limit)
       .all()
 
     const users: MostActiveUser[] = rows.map((row) => ({
-      id: row.id,
-      firstName: row.firstName,
-      lastName: row.lastName,
-      email: row.email,
-      albumCount: Number(row.albumCount),
+      ...row,
+      albumCount: Number(row.albumCount ?? 0),
     }))
-
     const totalCount = countRows.length
-
     return {
       users,
       pagination: buildPagination(totalCount, data.page, data.limit),
@@ -120,7 +100,7 @@ export const getViolationsFn = createServerFn({ method: 'GET' })
     const { user } = await import('@/db/schema')
     const { and, or, gt, asc, desc, count } = await import('drizzle-orm')
 
-    const { database } = await adminContext(['admin', 'manager'])
+    const { database } = await adminContext(['canViewMembers'])
 
     const conditions: import('drizzle-orm').SQL[] = [
       or(gt(user.cancelledInStartWindowCount, 0), gt(user.overdueCount, 0))!,
@@ -195,7 +175,7 @@ export const getAdminUserAlbumsFn = createServerFn({ method: 'GET' })
   .handler(async ({ data }): Promise<PaginatedAdminUserAlbumsResponse> => {
     const { adminContext } = await import('@/lib/admin/server')
     const { listAdminAlbums } = await import('@/lib/albums/admin-list')
-    const { database } = await adminContext(['admin', 'manager'])
+    const { database } = await adminContext(['canViewMembers'])
     const { userId, ...filters } = data
     return listAdminAlbums(database, filters, userId)
   })
@@ -208,7 +188,8 @@ export const exportUsersFn = createServerFn({ method: 'GET' })
     const { user } = await import('@/db/schema')
     const { and, inArray } = await import('drizzle-orm')
 
-    const { database } = await adminContext(['admin', 'manager'])
+    const { countingAlbumAggregate } = await import('../album-stats-server')
+    const { database } = await adminContext(['canViewMembers'])
 
     const conditions: import('drizzle-orm').SQL[] = []
     if (data.role?.length) {
@@ -245,7 +226,7 @@ export const exportUsersFn = createServerFn({ method: 'GET' })
         onboardingComplete: user.onboardingComplete,
         cancelledInStartWindowCount: user.cancelledInStartWindowCount,
         overdueCount: user.overdueCount,
-        albumCount: user.albumCount,
+        albumCount: countingAlbumAggregate(),
         createdAt: user.createdAt,
         updatedAt: user.updatedAt,
       })
@@ -259,5 +240,6 @@ export const exportUsersFn = createServerFn({ method: 'GET' })
       ...row,
       graduationYear: classOfYear(graduationDate),
       onboardingComplete: !!row.onboardingComplete,
+      albumCount: Number(row.albumCount ?? 0),
     }))
   })

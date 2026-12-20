@@ -1,21 +1,16 @@
 import { and, desc, eq, isNull } from 'drizzle-orm'
 import { db } from '@/db'
-import { photoRequest, requestAssignment, user } from '@/db/schema'
-import {
-  loadAssignedHandlesByRequestIds,
-  notifyMemberMessage,
-} from '@/lib/requests/card-sync'
+import { photoRequest } from '@/db/schema'
+import { loadAssignedHandlesByRequestIds } from '@/lib/requests/card-sync'
 import {
   formatCustomerRequestDetail,
   formatCustomerRequestListLine,
-  formatRequestCard,
-  requestCardReplyMarkup,
 } from '@/lib/requests/format'
 import {
   canCancelPhotoRequest,
   derivePhotoRequestStatus,
 } from '@/lib/requests/status'
-import { TelegramAPI } from '../api'
+import { flushRequestNotifications } from '@/lib/requests/notifications'
 import { escapeHtml } from '../log-format'
 import type { InlineKeyboardButton, InlineKeyboardMarkup } from '../types'
 import type { CustomerBotContext } from './context'
@@ -29,6 +24,8 @@ type PhotoRequestRow = typeof photoRequest.$inferSelect
 function statusForRow(row: PhotoRequestRow, activeAssignmentCount = 0) {
   return derivePhotoRequestStatus({
     cancelledAt: row.cancelledAt,
+    completedAt: row.completedAt,
+    rejectedAt: row.rejectedAt,
     photographersNeeded: row.photographersNeeded,
     activeAssignmentCount,
   })
@@ -201,7 +198,7 @@ async function cancelOwnedRequest(
       reason:
         status === 'cancelled'
           ? 'This request is already cancelled.'
-          : 'Published requests can no longer be cancelled.',
+          : 'Closed requests can no longer be cancelled.',
       row: existing,
     }
   }
@@ -211,12 +208,16 @@ async function cancelOwnedRequest(
     .set({
       cancelledAt: new Date(),
       cancelledBy: 'customer',
+      lastActorId: chatId,
+      workflowVersion: 1,
     })
     .where(
       and(
         eq(photoRequest.id, requestId),
         eq(photoRequest.customerTelegramChatId, chatId),
-        isNull(photoRequest.cancelledAt)
+        isNull(photoRequest.cancelledAt),
+        isNull(photoRequest.completedAt),
+        isNull(photoRequest.rejectedAt)
       )
     )
     .returning()
@@ -225,83 +226,12 @@ async function cancelOwnedRequest(
   if (!updated) {
     return {
       ok: false,
-      reason: 'This request is already cancelled.',
+      reason: 'Request status changed. Refresh and try again.',
       row: existing,
     }
   }
 
-  const affectedPhotographers = await database
-    .select({
-      telegramChatId: user.telegramChatId,
-    })
-    .from(requestAssignment)
-    .innerJoin(user, eq(requestAssignment.photographerUserId, user.id))
-    .where(
-      and(
-        eq(requestAssignment.requestId, requestId),
-        eq(requestAssignment.status, 'assigned')
-      )
-    )
-
-  await database
-    .update(requestAssignment)
-    .set({
-      status: 'cancelled',
-      replacementToUserId: null,
-      replacementRequestedAt: null,
-    })
-    .where(
-      and(
-        eq(requestAssignment.requestId, requestId),
-        eq(requestAssignment.status, 'assigned')
-      )
-    )
-
-  for (const photographer of affectedPhotographers) {
-    await notifyMemberMessage(
-      ctx.env,
-      photographer.telegramChatId,
-      `❌ <b>Request #${updated.id} was cancelled by the client</b>\n\n${escapeHtml(updated.eventName)}\nYour assignment has been cancelled.`
-    )
-  }
-
-  if (
-    updated.groupChatId &&
-    updated.groupMessageId &&
-    ctx.env.TELEGRAM_MEMBER_BOT_TOKEN
-  ) {
-    const memberApi = new TelegramAPI(ctx.env.TELEGRAM_MEMBER_BOT_TOKEN)
-    await memberApi
-      .editMessageText(
-        updated.groupChatId,
-        updated.groupMessageId,
-        formatRequestCard(updated, 'cancelled'),
-        {
-          parse_mode: 'HTML',
-          disable_web_page_preview: true,
-          reply_markup: requestCardReplyMarkup(updated.id, 'cancelled'),
-        }
-      )
-      .catch((error) => {
-        console.warn('Failed to update cancelled request card in group:', error)
-      })
-
-    await memberApi
-      .sendMessage(
-        updated.groupChatId,
-        `Request #${updated.id} (<b>${escapeHtml(updated.eventName)}</b>) was cancelled by the client.`,
-        {
-          parse_mode: 'HTML',
-          reply_parameters: {
-            message_id: Number(updated.groupMessageId),
-            allow_sending_without_reply: true,
-          },
-        }
-      )
-      .catch((error) => {
-        console.warn('Failed to post cancellation notice to group:', error)
-      })
-  }
+  await flushRequestNotifications(database, ctx.env)
 
   return { ok: true, row: updated }
 }

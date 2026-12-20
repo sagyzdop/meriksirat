@@ -14,7 +14,7 @@ export const createCategoryFn = createServerFn({ method: 'POST' })
     const { category } = await import('@/db/schema')
     const { eq } = await import('drizzle-orm')
 
-    const { database } = await adminContext(['admin', 'manager'])
+    const { database } = await adminContext(['canManageEquipment'])
 
     const existingCategory = await database
       .select({ id: category.id })
@@ -45,7 +45,7 @@ export const updateCategoryFn = createServerFn({ method: 'POST' })
     const { category } = await import('@/db/schema')
     const { eq } = await import('drizzle-orm')
 
-    const { database } = await adminContext(['admin', 'manager'])
+    const { database } = await adminContext(['canManageEquipment'])
 
     const existingCategory = await database
       .select({ id: category.id })
@@ -88,7 +88,7 @@ export const deleteCategoryFn = createServerFn({ method: 'POST' })
     const { category, equipment } = await import('@/db/schema')
     const { eq } = await import('drizzle-orm')
 
-    const { database } = await adminContext(['admin', 'manager'])
+    const { database } = await adminContext(['canManageEquipment'])
 
     const categoryToDelete = await database
       .select({ id: category.id, name: category.name })
@@ -141,7 +141,7 @@ export const getCategoriesWithCountFn = createServerFn({
   const { category, equipment } = await import('@/db/schema')
   const { eq, sql } = await import('drizzle-orm')
 
-  const { database } = await adminContext(['admin', 'manager'])
+  const { database } = await adminContext(['canManageEquipment'])
 
   const categories = await database
     .select({
@@ -171,7 +171,7 @@ export const updateCategorySortOrderFn = createServerFn({ method: 'POST' })
     const { category } = await import('@/db/schema')
     const { eq } = await import('drizzle-orm')
 
-    const { database } = await adminContext(['admin', 'manager'])
+    const { database } = await adminContext(['canManageEquipment'])
 
     for (const update of data.categoryUpdates) {
       await database

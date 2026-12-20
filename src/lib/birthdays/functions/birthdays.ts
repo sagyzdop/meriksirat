@@ -165,7 +165,7 @@ export const getUpcomingBirthdaysFn = createServerFn({ method: 'POST' })
     const { inArray, isNotNull, and, or, like, sql } =
       await import('drizzle-orm')
 
-    const { database } = await adminContext(['admin', 'manager'])
+    const { database } = await adminContext(['canManageBirthdays'])
 
     const today = new Date()
     const from = new Date(
@@ -290,7 +290,7 @@ export const syncBirthdaysToCalendarFn = createServerFn({
 }).handler(async (): Promise<BirthdaySyncResult> => {
   const { adminContext } = await import('@/lib/admin/server')
 
-  const { database } = await adminContext(['admin', 'manager'])
+  const { database } = await adminContext(['canManageBirthdays'])
 
   return reconcileBirthdaysToCalendar(database)
 })

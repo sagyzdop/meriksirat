@@ -2,98 +2,63 @@ import { describe, expect, it } from 'vitest'
 import {
   canCancelPhotoRequest,
   derivePhotoRequestStatus,
+  getAssignmentDisplayStatus,
+  isRequestOpen,
 } from '@/lib/requests/status'
 
 describe('derivePhotoRequestStatus', () => {
-  it('returns pending when no assignments or albums exist', () => {
+  it('keeps a request pending until all photographer slots are filled', () => {
+    const input = {
+      cancelledAt: null,
+      completedAt: null,
+      rejectedAt: null,
+      photographersNeeded: 2,
+    }
+    expect(derivePhotoRequestStatus(input)).toBe('pending')
     expect(
-      derivePhotoRequestStatus({
-        cancelledAt: null,
-        photographersNeeded: 2,
-      })
+      derivePhotoRequestStatus({ ...input, activeAssignmentCount: 1 })
     ).toBe('pending')
-  })
-
-  it('distinguishes partially_taken and taken from active assignments', () => {
     expect(
-      derivePhotoRequestStatus({
-        cancelledAt: null,
-        photographersNeeded: 2,
-        activeAssignmentCount: 1,
-      })
-    ).toBe('partially_taken')
-
-    expect(
-      derivePhotoRequestStatus({
-        cancelledAt: null,
-        photographersNeeded: 2,
-        activeAssignmentCount: 2,
-      })
+      derivePhotoRequestStatus({ ...input, activeAssignmentCount: 2 })
     ).toBe('taken')
   })
 
-  it('derives review and publication states in precedence order', () => {
-    expect(
-      derivePhotoRequestStatus({
-        cancelledAt: null,
-        photographersNeeded: 1,
-        activeAssignmentCount: 1,
-        albumReviewStatuses: ['awaiting_review'],
-      })
-    ).toBe('submitted')
-
-    expect(
-      derivePhotoRequestStatus({
-        cancelledAt: null,
-        photographersNeeded: 1,
-        activeAssignmentCount: 1,
-        albumReviewStatuses: ['awaiting_review', 'revision_required'],
-      })
-    ).toBe('revision_required')
-
-    expect(
-      derivePhotoRequestStatus({
-        cancelledAt: null,
-        photographersNeeded: 1,
-        activeAssignmentCount: 1,
-        albumReviewStatuses: ['revision_required', 'approved'],
-      })
-    ).toBe('quality_approved')
-
-    expect(
-      derivePhotoRequestStatus({
-        cancelledAt: null,
-        photographersNeeded: 1,
-        activeAssignmentCount: 1,
-        albumReviewStatuses: ['approved', 'published'],
-      })
-    ).toBe('published')
+  it('derives closure independently of any album review data or count', () => {
+    const closedAt = new Date('2026-12-18T12:00:00Z')
+    const row = {
+      photographersNeeded: 2,
+      activeAssignmentCount: 1,
+      albumReviewStatuses: ['approved'],
+    }
+    expect(derivePhotoRequestStatus(row)).toBe('pending')
+    expect(derivePhotoRequestStatus({ ...row, completedAt: closedAt })).toBe(
+      'completed'
+    )
+    expect(derivePhotoRequestStatus({ ...row, rejectedAt: closedAt })).toBe(
+      'rejected'
+    )
+    expect(derivePhotoRequestStatus({ ...row, cancelledAt: closedAt })).toBe(
+      'cancelled'
+    )
   })
 
-  it('returns cancelled whenever cancelledAt is set', () => {
-    expect(
-      derivePhotoRequestStatus({
-        cancelledAt: new Date('2026-12-18T12:00:00Z'),
-        photographersNeeded: 2,
-        activeAssignmentCount: 2,
-        albumReviewStatuses: ['approved'],
-      })
-    ).toBe('cancelled')
+  it('preserves assignment history while reflecting closure', () => {
+    expect(getAssignmentDisplayStatus('replaced', 'completed')).toBe('replaced')
+    expect(getAssignmentDisplayStatus('cancelled', 'rejected')).toBe('rejected')
+    expect(getAssignmentDisplayStatus('assigned', 'completed')).toBe(
+      'completed'
+    )
+    expect(getAssignmentDisplayStatus('assigned', 'pending')).toBe('pending')
+    expect(isRequestOpen({ completedAt: new Date() })).toBe(false)
   })
 })
 
 describe('canCancelPhotoRequest', () => {
-  it('allows cancellation at any point before published', () => {
+  it('allows cancellation only while pending or taken', () => {
     expect(canCancelPhotoRequest('pending')).toBe(true)
-    expect(canCancelPhotoRequest('partially_taken')).toBe(true)
     expect(canCancelPhotoRequest('taken')).toBe(true)
-    expect(canCancelPhotoRequest('submitted')).toBe(true)
-    expect(canCancelPhotoRequest('revision_required')).toBe(true)
-    expect(canCancelPhotoRequest('quality_approved')).toBe(true)
-  })
-
-  it('blocks cancellation for published or already cancelled requests', () => {
-    expect(canCancelPhotoRequest('published')).toBe(false)
+    expect(canCancelPhotoRequest('completed')).toBe(false)
+    expect(canCancelPhotoRequest('rejected')).toBe(false)
     expect(canCancelPhotoRequest('cancelled')).toBe(false)
   })
 })

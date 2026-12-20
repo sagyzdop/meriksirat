@@ -13,7 +13,7 @@ export const previewAlbumMovesFn = createServerFn({ method: 'POST' })
   .handler(async ({ data }): Promise<MovePreview> => {
     const { adminContext } = await import('@/lib/admin/server')
     const { previewMoves } = await import('./storage-server')
-    const { database } = await adminContext(['admin', 'manager'])
+    const { database } = await adminContext(['canManageAlbumStorage'])
     return previewMoves(database, data.albumIds, data.target)
   })
 
@@ -22,7 +22,7 @@ export const moveAlbumsToBufferFn = createServerFn({ method: 'POST' })
   .handler(async ({ data }) => {
     const { adminContext } = await import('@/lib/admin/server')
     const { moveAlbumsToBuffer } = await import('./storage-server')
-    const { database } = await adminContext(['admin', 'manager'])
+    const { database } = await adminContext(['canManageAlbumStorage'])
     return moveAlbumsToBuffer(database, data.albumIds)
   })
 
@@ -31,7 +31,7 @@ export const startOffloadFn = createServerFn({ method: 'POST' })
   .handler(async ({ data }): Promise<OffloadStart[]> => {
     const { adminContext } = await import('@/lib/admin/server')
     const { startOffload } = await import('./storage-server')
-    const { database } = await adminContext(['admin', 'manager'])
+    const { database } = await adminContext(['canManageAlbumStorage'])
     return startOffload(database, data.albumIds)
   })
 
@@ -46,7 +46,7 @@ export const mintOffloadUploadsFn = createServerFn({ method: 'POST' })
   .handler(async ({ data }): Promise<OffloadMint> => {
     const { adminContext } = await import('@/lib/admin/server')
     const { mintOffloadUploads } = await import('./storage-server')
-    const { database } = await adminContext(['admin', 'manager'])
+    const { database } = await adminContext(['canManageAlbumStorage'])
     return mintOffloadUploads(database, data)
   })
 
@@ -55,7 +55,7 @@ export const offloadDownloadTokenFn = createServerFn({ method: 'POST' })
   .handler(async ({ data }): Promise<string> => {
     const { adminContext } = await import('@/lib/admin/server')
     const { offloadDownloadToken } = await import('./storage-server')
-    await adminContext(['admin', 'manager'])
+    await adminContext(['canManageAlbumStorage'])
     return offloadDownloadToken(data.albumId)
   })
 
@@ -64,7 +64,7 @@ export const completeOffloadFn = createServerFn({ method: 'POST' })
   .handler(async ({ data }): Promise<OffloadCompletion> => {
     const { adminContext } = await import('@/lib/admin/server')
     const { completeOffload } = await import('./storage-server')
-    const { database } = await adminContext(['admin', 'manager'])
+    const { database } = await adminContext(['canManageAlbumStorage'])
     return completeOffload(database, data.albumId)
   })
 
@@ -74,7 +74,7 @@ export const scheduleAlbumsDeletionFn = createServerFn({ method: 'POST' })
     const { adminContext } = await import('@/lib/admin/server')
     const { env } = await import('cloudflare:workers')
     const { scheduleAlbumsDeletion } = await import('./storage-server')
-    const { admin, database } = await adminContext(['admin', 'manager'])
+    const { admin, database } = await adminContext(['canManageAlbumStorage'])
     return scheduleAlbumsDeletion(database, data.albumIds, env, admin)
   })
 
@@ -83,6 +83,6 @@ export const cancelAlbumsDeletionFn = createServerFn({ method: 'POST' })
   .handler(async ({ data }) => {
     const { adminContext } = await import('@/lib/admin/server')
     const { cancelAlbumsDeletion } = await import('./storage-server')
-    const { admin, database } = await adminContext(['admin', 'manager'])
+    const { admin, database } = await adminContext(['canManageAlbumStorage'])
     return cancelAlbumsDeletion(database, data.albumIds, admin)
   })

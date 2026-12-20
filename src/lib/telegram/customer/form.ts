@@ -2,10 +2,8 @@ import { eq } from 'drizzle-orm'
 import { db } from '@/db'
 import { photoRequest, user } from '@/db/schema'
 import {
-  formatRequestCard,
   formatRequestPreview,
   formatTelegramUserName,
-  requestCardReplyMarkup,
 } from '@/lib/requests/format'
 import {
   computeDefaultDeadline,
@@ -17,8 +15,7 @@ import {
   parsePhotographersNeeded,
   parseReward,
 } from '@/lib/requests/validation'
-import { TelegramAPI } from '../api'
-import { saveMemberRoute } from '../relay'
+import { flushRequestNotifications } from '@/lib/requests/notifications'
 import type { CustomerBotContext } from './context'
 import {
   CUSTOMER_START_OVER,
@@ -32,6 +29,7 @@ import {
 } from './menu'
 import {
   clearCustomerSession,
+  getCustomerSession,
   setCustomerSession,
   type CustomerFormDraft,
   type CustomerSessionData,
@@ -135,14 +133,27 @@ async function promptStep(
 export async function startRequestForm(ctx: CustomerBotContext): Promise<void> {
   if (!ctx.chat) return
   const chatId = String(ctx.chat.id)
-  const draft: CustomerFormDraft = {}
-  await setCustomerSession(chatId, { step: 'form_event_name', draft })
+  const previous = await getCustomerSession(chatId)
+  if (
+    previous?.lastUpdateId === ctx.update.update_id &&
+    previous.step === 'form_event_name'
+  ) {
+    await promptStep(ctx, previous.step, previous.draft ?? {})
+    return
+  }
+  const draft: CustomerFormDraft = { submissionKey: crypto.randomUUID() }
+  await setCustomerSession(chatId, {
+    step: 'form_event_name',
+    draft,
+    lastUpdateId: ctx.update.update_id,
+  })
   await promptStep(ctx, 'form_event_name', draft)
 }
 
 async function submitRequest(
   ctx: CustomerBotContext,
-  draft: CustomerFormDraft
+  draft: CustomerFormDraft,
+  session: CustomerSessionData
 ): Promise<void> {
   if (!ctx.chat) return
   const chatId = String(ctx.chat.id)
@@ -161,19 +172,23 @@ async function submitRequest(
   }
 
   const database = db(ctx.env.meriksirat_d1 as D1Database)
-  const linkedUser = await database
+  const linkedUsers = await database
     .select({ id: user.id })
     .from(user)
     .where(eq(user.telegramChatId, chatId))
-    .limit(1)
-    .then((rows) => rows[0])
+    .limit(2)
+    .all()
+  const linkedUser = linkedUsers.length === 1 ? linkedUsers[0] : undefined
 
   const eventDate = new Date(`${draft.eventDateIso}T00:00:00.000Z`)
   const defaultDeadline = computeDefaultDeadline(eventDate)
   const customerName = formatTelegramUserName(ctx.from)
   const customerTelegramUsername = ctx.from?.username ?? null
 
-  const inserted = await database
+  const submissionKey =
+    draft.submissionKey ||
+    `legacy:${chatId}:${session.createdAt ?? ctx.update.update_id}`
+  const insert = await database
     .insert(photoRequest)
     .values({
       customerTelegramChatId: chatId,
@@ -188,50 +203,24 @@ async function submitRequest(
       photographersNeeded: draft.photographersNeeded,
       reward: draft.reward,
       defaultDeadline,
+      customerSubmissionKey: submissionKey,
+      workflowVersion: 1,
+      lastActorId: chatId,
     })
+    .onConflictDoNothing()
     .returning()
     .get()
+  const inserted =
+    insert ??
+    (await database
+      .select()
+      .from(photoRequest)
+      .where(eq(photoRequest.customerSubmissionKey, submissionKey))
+      .get())
+  if (!inserted || inserted.customerTelegramChatId !== chatId)
+    throw new Error('Request submit failed')
 
-  const applicationsChatId = ctx.env.TELEGRAM_APPLICATIONS_CHAT_ID
-  const memberToken = ctx.env.TELEGRAM_MEMBER_BOT_TOKEN
-
-  if (applicationsChatId && memberToken) {
-    try {
-      const memberApi = new TelegramAPI(memberToken)
-      const cardText = formatRequestCard(inserted, 'pending')
-      const posted = await memberApi.sendMessage(applicationsChatId, cardText, {
-        parse_mode: 'HTML',
-        disable_web_page_preview: true,
-        reply_markup: requestCardReplyMarkup(inserted.id, 'pending'),
-      })
-
-      await database
-        .update(photoRequest)
-        .set({
-          groupChatId: String(applicationsChatId),
-          groupMessageId: String(posted.message_id),
-        })
-        .where(eq(photoRequest.id, inserted.id))
-
-      await saveMemberRoute(applicationsChatId, posted.message_id, {
-        customerChatId: chatId,
-        customerName,
-        customerUsername: customerTelegramUsername ?? undefined,
-        requestId: inserted.id,
-      })
-    } catch (error) {
-      console.error('Failed to post request card to requests group:', {
-        requestId: inserted.id,
-        error: error instanceof Error ? error.message : String(error),
-      })
-    }
-  } else {
-    console.warn(
-      'Skipping requests group card post: TELEGRAM_APPLICATIONS_CHAT_ID or TELEGRAM_MEMBER_BOT_TOKEN is not configured'
-    )
-  }
-
-  await clearCustomerSession(chatId)
+  await flushRequestNotifications(database, ctx.env)
   await ctx.reply(
     [
       `✅ <b>Request #${inserted.id} submitted</b>`,
@@ -240,6 +229,7 @@ async function submitRequest(
     ].join('\n'),
     { parse_mode: 'HTML', ...customerMainMenuMarkup() }
   )
+  await clearCustomerSession(chatId)
 }
 
 export async function handleFormStep(
@@ -262,6 +252,10 @@ export async function handleFormStep(
   }
 
   const draft: CustomerFormDraft = { ...(session.draft ?? {}) }
+  if (session.lastUpdateId === ctx.update.update_id) {
+    await promptStep(ctx, session.step, draft)
+    return
+  }
 
   if (text === CUSTOMER_STEP_BACK || text === 'Back') {
     const idx = FORM_ORDER.indexOf(session.step)
@@ -274,7 +268,11 @@ export async function handleFormStep(
       return
     }
     const prevStep = FORM_ORDER[idx - 1]
-    await setCustomerSession(chatId, { step: prevStep, draft })
+    await setCustomerSession(chatId, {
+      step: prevStep,
+      draft,
+      lastUpdateId: ctx.update.update_id,
+    })
     await promptStep(ctx, prevStep, draft)
     return
   }
@@ -287,7 +285,11 @@ export async function handleFormStep(
         return
       }
       draft.eventName = parsed.value
-      await setCustomerSession(chatId, { step: 'form_organization', draft })
+      await setCustomerSession(chatId, {
+        step: 'form_organization',
+        draft,
+        lastUpdateId: ctx.update.update_id,
+      })
       await promptStep(ctx, 'form_organization', draft)
       return
     }
@@ -299,7 +301,11 @@ export async function handleFormStep(
         return
       }
       draft.organization = parsed.value
-      await setCustomerSession(chatId, { step: 'form_event_date', draft })
+      await setCustomerSession(chatId, {
+        step: 'form_event_date',
+        draft,
+        lastUpdateId: ctx.update.update_id,
+      })
       await promptStep(ctx, 'form_event_date', draft)
       return
     }
@@ -311,7 +317,11 @@ export async function handleFormStep(
         return
       }
       draft.eventDateIso = parsed.value.iso
-      await setCustomerSession(chatId, { step: 'form_event_time', draft })
+      await setCustomerSession(chatId, {
+        step: 'form_event_time',
+        draft,
+        lastUpdateId: ctx.update.update_id,
+      })
       await promptStep(ctx, 'form_event_time', draft)
       return
     }
@@ -323,7 +333,11 @@ export async function handleFormStep(
         return
       }
       draft.eventTime = parsed.value
-      await setCustomerSession(chatId, { step: 'form_location', draft })
+      await setCustomerSession(chatId, {
+        step: 'form_location',
+        draft,
+        lastUpdateId: ctx.update.update_id,
+      })
       await promptStep(ctx, 'form_location', draft)
       return
     }
@@ -335,7 +349,11 @@ export async function handleFormStep(
         return
       }
       draft.location = parsed.value
-      await setCustomerSession(chatId, { step: 'form_photographers', draft })
+      await setCustomerSession(chatId, {
+        step: 'form_photographers',
+        draft,
+        lastUpdateId: ctx.update.update_id,
+      })
       await promptStep(ctx, 'form_photographers', draft)
       return
     }
@@ -347,7 +365,11 @@ export async function handleFormStep(
         return
       }
       draft.photographersNeeded = parsed.value
-      await setCustomerSession(chatId, { step: 'form_reward', draft })
+      await setCustomerSession(chatId, {
+        step: 'form_reward',
+        draft,
+        lastUpdateId: ctx.update.update_id,
+      })
       await promptStep(ctx, 'form_reward', draft)
       return
     }
@@ -359,14 +381,18 @@ export async function handleFormStep(
         return
       }
       draft.reward = parsed.value
-      await setCustomerSession(chatId, { step: 'form_confirm', draft })
+      await setCustomerSession(chatId, {
+        step: 'form_confirm',
+        draft,
+        lastUpdateId: ctx.update.update_id,
+      })
       await promptStep(ctx, 'form_confirm', draft)
       return
     }
 
     case 'form_confirm': {
       if (text === CUSTOMER_SUBMIT_REQUEST || text === 'Submit Request') {
-        await submitRequest(ctx, draft)
+        await submitRequest(ctx, draft, session)
         return
       }
       if (text === CUSTOMER_START_OVER || text === 'Start Over') {

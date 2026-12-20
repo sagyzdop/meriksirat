@@ -1,3 +1,4 @@
+import { REVIEW_LABELS } from '@/lib/albums/review-status'
 import { Link } from '@tanstack/react-router'
 import { MoreHorizontal } from 'lucide-react'
 import type { ColumnDef } from '@tanstack/react-table'
@@ -20,6 +21,7 @@ import type { OnBulkAction } from './album-table-types'
 
 interface AlbumColumnsOptions {
   onBulkAction?: OnBulkAction
+  authorUserId?: string
 }
 
 export function AlbumStorageCell({ album }: { album: AdminAlbumRow }) {
@@ -31,6 +33,7 @@ export function AlbumStorageCell({ album }: { album: AdminAlbumRow }) {
 
 export const createAlbumColumns = ({
   onBulkAction,
+  authorUserId,
 }: AlbumColumnsOptions = {}): ColumnDef<AdminAlbumRow>[] => [
   {
     id: 'select',
@@ -132,6 +135,26 @@ export const createAlbumColumns = ({
       </span>
     ),
   },
+  {
+    id: 'review',
+    header: () => <span>Review</span>,
+    cell: ({ row }) =>
+      row.original.reviewStatus
+        ? REVIEW_LABELS[row.original.reviewStatus]
+        : '—',
+    enableSorting: false,
+  },
+  ...(authorUserId
+    ? [
+        {
+          id: 'authorship',
+          header: () => <span>Authorship</span>,
+          cell: ({ row }: { row: { original: AdminAlbumRow } }) =>
+            row.original.ownerUserId === authorUserId ? 'Owner' : 'Co-author',
+          enableSorting: false,
+        },
+      ]
+    : []),
   {
     id: 'status',
     header: () => <span>Status</span>,

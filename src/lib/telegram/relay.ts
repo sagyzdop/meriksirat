@@ -1,6 +1,7 @@
 import { and, eq } from 'drizzle-orm'
 import { db } from '@/db'
-import { photoRequest } from '@/db/schema'
+import { photoRequest, user } from '@/db/schema'
+import { loadPermissions } from '@/lib/roles/server'
 import { readState, writeState } from '@/lib/app-state'
 import {
   formatTelegramHandle,
@@ -345,6 +346,15 @@ export async function relayCustomerMessageToGroup(params: {
   }
 
   const customerChatId = String(message.chat.id)
+  const progressKey = `relay-progress:customer:${customerChatId}:${message.message_id}`
+  const prior = await readState(progressKey)
+  if (prior) {
+    try {
+      return JSON.parse(prior) as RelayContentResult
+    } catch {
+      /* retry invalid legacy state */
+    }
+  }
   const customerName = formatTelegramUserName(message.from)
   const customerUsername = message.from?.username
 
@@ -376,6 +386,7 @@ export async function relayCustomerMessageToGroup(params: {
     for (const sentId of result.sentMessageIds) {
       await saveMemberRoute(env.TELEGRAM_APPLICATIONS_CHAT_ID, sentId, record)
     }
+    await writeState(progressKey, JSON.stringify(result), MSG_ROUTE_TTL_SECONDS)
   }
 
   return result
@@ -418,7 +429,34 @@ export async function handleApplicationsGroupReply(params: {
   memberApi: TelegramAPI
 }): Promise<boolean> {
   const { env, message, memberApi } = params
-  if (!message.reply_to_message || message.from?.is_bot) return false
+  if (
+    !message.reply_to_message ||
+    !message.from ||
+    message.from.is_bot ||
+    String(message.chat.id) !== String(env.TELEGRAM_APPLICATIONS_CHAT_ID)
+  )
+    return false
+  const database = db(env.meriksirat_d1)
+  const members = await database
+    .select({
+      id: user.id,
+      status: user.status,
+      bannedAt: user.bannedAt,
+      isMember: user.isMember,
+    })
+    .from(user)
+    .where(eq(user.telegramChatId, String(message.from.id)))
+    .limit(2)
+    .all()
+  const member = members[0]
+  if (
+    members.length !== 1 ||
+    !member.isMember ||
+    member.status !== 'Active' ||
+    member.bannedAt ||
+    !(await loadPermissions(database, member.id)).includes('canManageRequests')
+  )
+    return false
 
   const groupChatId = String(message.chat.id)
   const replyToId = message.reply_to_message.message_id
@@ -431,7 +469,7 @@ export async function handleApplicationsGroupReply(params: {
       String(replyToId)
     ))
 
-  if (!route) return false
+  if (!route || !/^\d+$/.test(route.customerChatId)) return false
 
   if (!env.TELEGRAM_CUSTOMER_BOT_TOKEN) {
     console.error(

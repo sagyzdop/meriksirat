@@ -10,6 +10,9 @@ export interface CronWorkerEnv {
   BETTER_AUTH_URL?: string
   CF_VERSION_METADATA?: { id: string }
   DEV?: string
+  REQUEST_SHARED_PREVIEW?: string
+  TELEGRAM_REQUEST_DRY_RUN?: string
+  TELEGRAM_APPLICATIONS_CHAT_ID?: string
 }
 
 export type CronStepFn = (
@@ -42,6 +45,10 @@ export const CRON_STEPS: Record<CronStepName, () => Promise<CronStepFn>> = {
     import('@/lib/buffer/switch-server').then((m) => m.runBufferSwitchStep),
   sendRequestDeadlineReminders: () =>
     import('@/lib/requests/cron').then((m) => m.sendRequestDeadlineReminders),
+  sendWeeklyReport: () =>
+    import('@/lib/requests/cron').then((m) => m.sendWeeklyReport),
+  deliverRequestNotifications: () =>
+    import('@/lib/requests/cron').then((m) => m.deliverRequestNotifications),
   reconcileAlbums: () =>
     import('@/lib/albums/reconcile-cron').then((m) => m.runAlbumReconcile),
   graduateFlamekeepers: () =>
@@ -56,8 +63,11 @@ export function isCronStepName(value: unknown): value is CronStepName {
   return typeof value === 'string' && Object.hasOwn(CRON_STEPS, value)
 }
 
-export function isDevCronTriggerAllowed(env: { DEV?: string }): boolean {
-  return env.DEV === 'true'
+export function isDevCronTriggerAllowed(env: {
+  DEV?: string
+  REQUEST_SHARED_PREVIEW?: string
+}): boolean {
+  return env.DEV === 'true' && env.REQUEST_SHARED_PREVIEW !== 'true'
 }
 
 export async function runCronStep(

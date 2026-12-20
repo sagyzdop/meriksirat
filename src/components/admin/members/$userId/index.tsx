@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { MemberRoles } from '@/components/admin/members/components/role-management'
 import { toast } from 'sonner'
 import { useAsyncAction } from '@/hooks/use-async-action'
 import { useRouter } from '@tanstack/react-router'
@@ -70,6 +71,8 @@ interface PageProps {
   albumsSearch: AlbumSearch
   albumsIsLoading?: boolean
   canBan?: boolean
+  canManageRoles?: boolean
+  canViewMemberStats?: boolean
   viewerId?: string
 }
 
@@ -80,6 +83,8 @@ export function Page({
   albumsSearch,
   albumsIsLoading = false,
   canBan = false,
+  canManageRoles = false,
+  canViewMemberStats = false,
   viewerId,
 }: PageProps) {
   const router = useRouter()
@@ -147,6 +152,11 @@ export function Page({
                 <DetailRow label="Role">
                   <RoleBadge role={user.role} />
                 </DetailRow>
+                {canManageRoles && (
+                  <DetailRow label="Assigned roles">
+                    <MemberRoles userId={user.id} />
+                  </DetailRow>
+                )}
                 <DetailRow label="Clearance Level">
                   {user.clearanceLevel ? (
                     <Badge variant="outline" className="font-mono text-warning">
@@ -210,6 +220,8 @@ export function Page({
 
         <TabsContent value="albums">
           <UserAlbumsTab
+            userId={user.id}
+            canViewMemberStats={canViewMemberStats}
             albums={albums}
             pagination={albumsPagination}
             search={albumsSearch}

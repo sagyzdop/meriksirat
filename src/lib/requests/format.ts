@@ -16,6 +16,7 @@ export interface RequestCardData {
   defaultDeadline: Date
   customerName: string
   customerTelegramUsername?: string | null
+  rejectionReason?: string | null
 }
 
 export interface RequestDraftData {
@@ -82,14 +83,13 @@ export function formatRequestCard(
     escapeHtml(req.location),
     escapeHtml(req.reward),
     '',
-    `<b>👥 Photographers: ${assignedNames.length}/${req.photographersNeeded}</b>`,
-    `Status: ${REQUEST_STATUS_LABELS[status]}`,
+    `<b>${status === 'pending' || status === 'taken' ? `${assignedNames.length}/${req.photographersNeeded} ` : ''}${REQUEST_STATUS_LABELS[status]}</b>`,
   ]
 
   if (assignedNames.length > 0) {
     lines.push(
       '',
-      'Assigned photographers:',
+      'Photographers:',
       ...assignedNames.map((name) => `• <i>${escapeHtml(name)}</i>`)
     )
   }
@@ -102,7 +102,7 @@ export function requestCardReplyMarkup(
   requestId: number,
   status: PhotoRequestStatus
 ): InlineKeyboardMarkup {
-  if (status === 'pending' || status === 'partially_taken') {
+  if (status === 'pending') {
     return {
       inline_keyboard: [
         [{ text: '📸 Take', callback_data: `take:${requestId}` }],
@@ -132,9 +132,11 @@ export function formatCustomerRequestDetail(
   if (assignedNames.length > 0) {
     lines.push(...assignedNames.map((name) => `• <i>${escapeHtml(name)}</i>`))
   } else {
-    lines.push('• <i>None assigned yet</i>')
+    lines.push('• <i>No photographers yet</i>')
   }
 
+  if (status === 'rejected' && req.rejectionReason)
+    lines.push('', `Reason: ${escapeHtml(req.rejectionReason)}`)
   lines.push(
     '',
     `⏳ Default deadline: ${escapeHtml(formatDate(req.defaultDeadline))}`

@@ -66,7 +66,7 @@ export const extendBookingFn = createServerFn({ method: 'POST' })
 
     if (parent.userId !== session.user.id) {
       const { checkAdminPermission } = await import('@/lib/admin/server')
-      await checkAdminPermission(headers, ['admin', 'manager'])
+      await checkAdminPermission(headers, ['canManageBookings'])
     }
 
     if (parent.status === 'cancelled' || parent.status === 'returned') {

@@ -3,6 +3,7 @@ import { UserError } from '@/lib/user-error'
 import { buildPageInfo } from '@/lib/pagination'
 import {
   AssignmentIdSchema,
+  ManageRequestSchema,
   ProposeSwapSchema,
   RequestFiltersSchema,
   RequestIdSchema,
@@ -57,11 +58,19 @@ async function requireMemberSession() {
     .limit(1)
     .then((rows) => rows[0])
 
-  if (!member || !member.isMember) {
+  const permissions = member
+    ? await (
+        await import('@/lib/roles/server')
+      ).loadPermissions(database, member.id)
+    : []
+  if (
+    !member ||
+    (!member.isMember && !permissions.includes('canManageRequests'))
+  ) {
     throw new UserError('Only club members can access photography requests.')
   }
 
-  return { userId: member.id, member, env, database, schema }
+  return { userId: member.id, member, env, database, schema, permissions }
 }
 
 function formatCustomerHandle(
@@ -197,6 +206,8 @@ export const getMyAssignmentsFn = createServerFn({ method: 'GET' }).handler(
       }
       const requestStatus = statusMod.derivePhotoRequestStatus({
         cancelledAt: request.cancelledAt,
+        completedAt: request.completedAt,
+        rejectedAt: request.rejectedAt,
         photographersNeeded: request.photographersNeeded,
         activeAssignmentCount: assignedEntry.handles.length,
       })
@@ -245,7 +256,10 @@ export const getMyAssignmentsFn = createServerFn({ method: 'GET' }).handler(
             : null,
       }
 
-      if (assignment.status === 'assigned' && !request.cancelledAt) {
+      if (
+        assignment.status === 'assigned' &&
+        statusMod.isRequestOpen(request)
+      ) {
         active.push(summary)
       } else {
         history.push(summary)
@@ -274,7 +288,9 @@ export const getMyAssignmentsFn = createServerFn({ method: 'GET' }).handler(
         and(
           eq(schema.requestAssignment.replacementToUserId, userId),
           eq(schema.requestAssignment.status, 'assigned'),
-          isNull(schema.photoRequest.cancelledAt)
+          isNull(schema.photoRequest.cancelledAt),
+          isNull(schema.photoRequest.completedAt),
+          isNull(schema.photoRequest.rejectedAt)
         )
       )
       .orderBy(desc(schema.requestAssignment.replacementRequestedAt))
@@ -338,7 +354,9 @@ export const getMyAssignmentsFn = createServerFn({ method: 'GET' }).handler(
         .where(
           and(
             eq(schema.requestAssignment.status, 'assigned'),
-            isNull(schema.photoRequest.cancelledAt)
+            isNull(schema.photoRequest.cancelledAt),
+            isNull(schema.photoRequest.completedAt),
+            isNull(schema.photoRequest.rejectedAt)
           )
         )
         .groupBy(schema.requestAssignment.photographerUserId),
@@ -369,9 +387,10 @@ export const getMyAssignmentsFn = createServerFn({ method: 'GET' }).handler(
 export const getAllRequestsFn = createServerFn({ method: 'GET' })
   .inputValidator(RequestFiltersSchema)
   .handler(async ({ data }): Promise<PaginatedRequestsResponse> => {
-    const { userId, member, database, schema } = await requireMemberSession()
+    const { userId, member, database, schema, permissions } =
+      await requireMemberSession()
     const [
-      { and, asc, eq, gte, inArray, lte },
+      { and, asc, eq, gte, inArray, isNull, lte },
       { formatUserDisplayName },
       cardSync,
       eligibilityMod,
@@ -490,6 +509,28 @@ export const getAllRequestsFn = createServerFn({ method: 'GET' })
       }
     }
 
+    const canManageRequests = permissions.includes('canManageRequests')
+    const albumRows =
+      canManageRequests && requestRows.length
+        ? await database
+            .select({
+              id: schema.album.id,
+              title: schema.album.title,
+              reviewStatus: schema.album.reviewStatus,
+              requestId: schema.album.requestId,
+            })
+            .from(schema.album)
+            .where(
+              and(
+                inArray(
+                  schema.album.requestId,
+                  requestRows.map((row) => row.id)
+                ),
+                isNull(schema.album.deletedAt)
+              )
+            )
+            .all()
+        : []
     const allSummaries: RequestSummary[] = requestRows.map((req) => {
       const assigned = assignedByRequest.get(req.id) ?? {
         photographers: [],
@@ -498,6 +539,8 @@ export const getAllRequestsFn = createServerFn({ method: 'GET' })
       }
       const status = statusMod.derivePhotoRequestStatus({
         cancelledAt: req.cancelledAt,
+        completedAt: req.completedAt,
+        rejectedAt: req.rejectedAt,
         photographersNeeded: req.photographersNeeded,
         activeAssignmentCount: assigned.photographers.length,
       })
@@ -518,11 +561,19 @@ export const getAllRequestsFn = createServerFn({ method: 'GET' })
         defaultDeadline: req.defaultDeadline.toISOString(),
         createdAt: req.createdAt.toISOString(),
         cancelledAt: req.cancelledAt ? req.cancelledAt.toISOString() : null,
+        rejectionReason: req.rejectionReason,
+        updatedAt: req.updatedAt.toISOString(),
+        linkedAlbums: albumRows
+          .filter((a) => a.requestId === req.id)
+          .map(({ id, title, reviewStatus }) => ({ id, title, reviewStatus })),
         customerName: req.customerName,
-        customerHandle: formatCustomerHandle(
-          req.customerName,
-          req.customerTelegramUsername
-        ),
+        customerHandle:
+          canManageRequests || assigned.myAssignmentId !== null
+            ? formatCustomerHandle(
+                req.customerName,
+                req.customerTelegramUsername
+              )
+            : '',
         assignedPhotographers: assigned.photographers,
         myAssignmentId: assigned.myAssignmentId,
         myPendingSwapTarget:
@@ -543,7 +594,10 @@ export const getAllRequestsFn = createServerFn({ method: 'GET' })
     return {
       data: pageSlice,
       pagination: buildPageInfo(filtered.length, data.page, data.limit),
-      canTakeRequests: eligibilityMod.isEligiblePhotographer(member),
+      canTakeRequests:
+        eligibilityMod.isEligiblePhotographer(member) &&
+        !!member.telegramChatId,
+      canManageRequests,
     }
   })
 
@@ -561,7 +615,7 @@ export const takeRequestFn = createServerFn({ method: 'POST' })
     }
     return {
       ...result,
-      message: `You took Request #${result.requestId} (${result.assignedCount}/${result.photographersNeeded}).`,
+      message: `Request taken (${result.assignedCount}/${result.photographersNeeded}).`,
     }
   })
 
@@ -610,4 +664,12 @@ export const respondSwapFn = createServerFn({ method: 'POST' })
       throw new UserError(result.message)
     }
     return result
+  })
+
+export const manageRequestFn = createServerFn({ method: 'POST' })
+  .inputValidator(ManageRequestSchema)
+  .handler(async ({ data }) => {
+    const { userId, env } = await requireMemberSession()
+    const { managePhotoRequest } = await import('./manage')
+    return managePhotoRequest(env, { ...data, actorId: userId })
   })

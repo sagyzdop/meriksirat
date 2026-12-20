@@ -193,17 +193,17 @@ export function Page({
 
   const description =
     pagination.total > 0
-      ? `Showing ${pagination.total} assignment${pagination.total === 1 ? '' : 's'}`
-      : 'No assignments found'
+      ? `Showing ${pagination.total} request${pagination.total === 1 ? '' : 's'}`
+      : 'No requests found'
 
   return (
     <PageContainer>
-      <PageHeader title="My Assignments" description={description} />
+      <PageHeader title="My Requests" description={description} />
 
       {error ? (
         <Card className="mb-6 border-destructive/50">
           <CardContent className="py-4 text-sm text-destructive">
-            {errorMessage(error, 'Failed to load assignments.')}
+            {errorMessage(error, 'Failed to load requests.')}
           </CardContent>
         </Card>
       ) : null}
@@ -244,7 +244,7 @@ export function Page({
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:flex-wrap sm:items-center">
             <SearchInput
-              placeholder="Search assignments, org..."
+              placeholder="Search requests, org..."
               value={filters.search}
               onChange={(value) =>
                 updateSearch({ search: value || undefined, page: 1 })
@@ -331,7 +331,7 @@ export function Page({
             <div className="rounded-md border px-4 py-16 text-center text-sm text-muted-foreground">
               {allAssignments.length === 0 ? (
                 <>
-                  You have no photography assignments yet. Browse{' '}
+                  You have no photography requests yet. Browse{' '}
                   <Link
                     to="/requests"
                     className="font-medium text-foreground underline underline-offset-4 hover:text-primary"
@@ -343,13 +343,15 @@ export function Page({
                   request card in the Telegram requests group to claim one.
                 </>
               ) : (
-                'No assignments match the current filters.'
+                'No requests match the current filters.'
               )}
             </div>
           ) : (
             pageItems.map((item) => {
               const isActive =
-                item.status === 'assigned' && item.requestStatus !== 'cancelled'
+                item.status === 'assigned' &&
+                (item.requestStatus === 'pending' ||
+                  item.requestStatus === 'taken')
               const isOverdue = isRequestDeadlineOverdue(
                 item.effectiveDeadline,
                 item.displayStatus
@@ -388,7 +390,7 @@ export function Page({
                           size="sm"
                           variant="outline"
                           className="h-7 px-2.5 text-xs"
-                          title="Offer this assignment to another member"
+                          title="Offer this request to another member"
                           onClick={() => {
                             setSwapTargetAssignment(item)
                             setSelectedCandidateId('')
@@ -416,8 +418,8 @@ export function Page({
                     customerHandle={item.customerHandle}
                     metaLine={
                       item.pendingSwapTarget
-                        ? `Assigned on ${formatDate(item.assignedAt)} · Swap offer pending with ${item.pendingSwapTarget.displayName} (${item.pendingSwapTarget.handle})`
-                        : `Assigned on ${formatDate(item.assignedAt)}`
+                        ? `Taken on ${formatDate(item.assignedAt)} · Swap offer pending with ${item.pendingSwapTarget.displayName} (${item.pendingSwapTarget.handle})`
+                        : `Taken on ${formatDate(item.assignedAt)}`
                     }
                     footer={
                       isActive ? (

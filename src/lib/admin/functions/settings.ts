@@ -7,6 +7,7 @@ import { UserError } from '@/lib/user-error'
  */
 export const UpdateSettingsSchema = z.object({
   globalBookingNote: z.string().optional(),
+  minimumAlbumsPerSemester: z.number().int().min(0).max(1000).optional(),
   birthdaysCalendarId: z.string().optional(),
   operatingHoursStart: z.number().min(0).max(1439).optional(),
   operatingHoursEnd: z.number().min(0).max(1439).optional(),
@@ -22,6 +23,7 @@ export const UpdateSettingsSchema = z.object({
 export interface SettingsData {
   id: string
   globalBookingNote: string | null
+  minimumAlbumsPerSemester: number
   birthdaysCalendarId: string | null
   operatingHoursStart: number | null
   operatingHoursEnd: number | null
@@ -44,7 +46,7 @@ export const getSettingsFn = createServerFn({ method: 'GET' }).handler(
     const { adminContext } = await import('../server')
     const { loadSettings } = await import('@/lib/booking/load-settings')
 
-    const { database } = await adminContext(['admin', 'manager'])
+    const { database } = await adminContext(['canManageSettings'])
 
     const settingsData = await loadSettings(database)
 
@@ -64,7 +66,9 @@ export const updateSettingsFn = createServerFn({ method: 'POST' })
     const { settings } = await import('@/db/schema')
     const { eq } = await import('drizzle-orm')
 
-    const { database } = await adminContext(['admin', 'manager'])
+    const { admin, database } = await adminContext(['canManageSettings'])
+    if (data.minimumAlbumsPerSemester !== undefined && admin.role !== 'admin')
+      throw new UserError('Only administrators can change album minimums')
 
     // Validate operating hours if both are provided
     if (
@@ -88,6 +92,7 @@ export const updateSettingsFn = createServerFn({ method: 'POST' })
         .insert(settings)
         .values({
           id: 'global',
+          minimumAlbumsPerSemester: data.minimumAlbumsPerSemester ?? 0,
           globalBookingNote: data.globalBookingNote ?? '',
           operatingHoursStart: data.operatingHoursStart ?? 0,
           operatingHoursEnd: data.operatingHoursEnd ?? 1439,
@@ -127,6 +132,7 @@ export const updateSettingsFn = createServerFn({ method: 'POST' })
       updateData.bufferLimitBytes = limitBytes
     }
     for (const key of [
+      'minimumAlbumsPerSemester',
       'bufferAlertPercent',
       'albumDeletionNoticeDays',
       'poolLowAlertPercent',

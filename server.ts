@@ -159,6 +159,7 @@ export default {
 }
 
 async function runScheduled(cron: string, env: Env): Promise<void> {
+  if (env.REQUEST_SHARED_PREVIEW === 'true') return
   const plan = planScheduledRun(cron)
   if (!plan) {
     console.warn(`[cron] no steps for schedule "${cron}"`)

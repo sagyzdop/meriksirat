@@ -59,7 +59,9 @@ export async function fetchMemberActiveAssignments(
       and(
         eq(requestAssignment.photographerUserId, userId),
         eq(requestAssignment.status, 'assigned'),
-        isNull(photoRequest.cancelledAt)
+        isNull(photoRequest.cancelledAt),
+        isNull(photoRequest.completedAt),
+        isNull(photoRequest.rejectedAt)
       )
     )
     .orderBy(asc(photoRequest.eventDate), asc(requestAssignment.id))
@@ -115,7 +117,9 @@ export async function fetchIncomingSwapOffers(d1: D1Database, userId: string) {
       and(
         eq(requestAssignment.replacementToUserId, userId),
         eq(requestAssignment.status, 'assigned'),
-        isNull(photoRequest.cancelledAt)
+        isNull(photoRequest.cancelledAt),
+        isNull(photoRequest.completedAt),
+        isNull(photoRequest.rejectedAt)
       )
     )
     .orderBy(desc(requestAssignment.replacementRequestedAt))
@@ -157,9 +161,9 @@ export function buildAssignmentsListMessage(
 
   if (active.length === 0) {
     lines.push(
-      '<b>📸 My Assignments</b>',
+      '<b>📸 My Requests</b>',
       '',
-      'You have no active photography assignments right now.'
+      'You have no active photography requests right now.'
     )
     return {
       text: lines.join('\n'),
@@ -172,7 +176,7 @@ export function buildAssignmentsListMessage(
   const slice = active.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE)
 
   lines.push(
-    `<b>📸 My Assignments</b> (${active.length} active, page ${safePage + 1}/${totalPages})`,
+    `<b>📸 My Requests</b> (${active.length} active, page ${safePage + 1}/${totalPages})`,
     ''
   )
 
@@ -209,7 +213,7 @@ export function buildAssignmentsListMessage(
     keyboard.push(navRow)
   }
 
-  lines.push('', 'Select an assignment to view details or swap photographer.')
+  lines.push('', 'Select a request to view details or swap photographer.')
   return {
     text: lines.join('\n'),
     replyMarkup: { inline_keyboard: keyboard },
@@ -253,7 +257,7 @@ export function buildAssignmentDetailMessage(
     ])
   }
   rows.push([
-    { text: '⬅️ Back to assignments', callback_data: `massign:list:${page}` },
+    { text: '⬅️ Back to requests', callback_data: `massign:list:${page}` },
   ])
 
   return {

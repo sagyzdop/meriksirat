@@ -1,3 +1,4 @@
+import { REVIEW_STATUSES, REVIEW_LABELS } from '@/lib/albums/review-status'
 import * as React from 'react'
 import {
   flexRender,
@@ -45,6 +46,7 @@ interface AlbumDataTableProps {
   albums: AdminAlbumRow[]
   pagination: PaginationMeta
   filters: AlbumTableFilters
+  authorUserId?: string
   isLoading?: boolean
   selectionResetToken?: number
   onBulkAction: OnBulkAction
@@ -55,6 +57,7 @@ export function AlbumDataTable({
   albums,
   pagination,
   filters,
+  authorUserId,
   isLoading = false,
   selectionResetToken = 0,
   onBulkAction,
@@ -65,8 +68,8 @@ export function AlbumDataTable({
   >({})
 
   const columns = React.useMemo(
-    () => createAlbumColumns({ onBulkAction }),
-    [onBulkAction]
+    () => createAlbumColumns({ onBulkAction, authorUserId }),
+    [onBulkAction, authorUserId]
   )
 
   const sorting = React.useMemo<SortingState>(
@@ -112,6 +115,7 @@ export function AlbumDataTable({
     pagination.limit,
     filters.search,
     filters.status,
+    filters.review,
     filters.storage,
     filters.startDate,
     filters.endDate,
@@ -136,6 +140,7 @@ export function AlbumDataTable({
   const isFiltered =
     !!filters.search ||
     isStatusFiltered ||
+    !!filters.review?.length ||
     !!filters.storage?.length ||
     !!filters.startDate ||
     !!filters.endDate
@@ -164,6 +169,22 @@ export function AlbumDataTable({
                 })
               }
             />
+            {authorUserId && (
+              <DataTableFacetedFilter
+                title="Review"
+                options={REVIEW_STATUSES.map((value) => ({
+                  value,
+                  label: REVIEW_LABELS[value],
+                }))}
+                selectedValues={filters.review ?? []}
+                onSelectionChange={(values) =>
+                  onFiltersChange({
+                    review: values as AlbumTableFilters['review'],
+                    page: 1,
+                  })
+                }
+              />
+            )}
             <DataTableFacetedFilter
               title="Storage"
               options={storageOptions}
@@ -198,6 +219,7 @@ export function AlbumDataTable({
                   onFiltersChange({
                     search: undefined,
                     status: undefined,
+                    ...(authorUserId ? { review: undefined } : {}),
                     storage: undefined,
                     startDate: undefined,
                     endDate: undefined,

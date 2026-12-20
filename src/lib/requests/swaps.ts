@@ -1,66 +1,66 @@
 import { and, eq, isNull, sql } from 'drizzle-orm'
 import { db } from '@/db'
 import { photoRequest, requestAssignment, user } from '@/db/schema'
-import { formatDate } from '@/lib/format'
-import { escapeHtml } from '@/lib/telegram/log-format'
 import {
   formatPhotographerHandle,
-  notifyCustomerMessage,
-  notifyMemberMessage,
-  syncRequestGroupCard,
   type RequestNotificationEnv,
 } from './card-sync'
-import {
-  isEligiblePhotographer,
-  normalizeTelegramUsername,
-} from './eligibility'
+import { normalizeTelegramUsername } from './eligibility'
+import { flushRequestNotifications } from './notifications'
+import { isRequestOpen } from './status'
 
 export type SwapActionResult =
   { ok: true; message: string } | { ok: false; message: string }
 
-async function findEligibleTargetMember(
+const unavailable = {
+  ok: false,
+  message: 'This swap is no longer available.',
+} as const
+
+const openRequest = sql`exists (
+  select 1 from photo_request r where r.id = ${requestAssignment.requestId}
+  and r.cancelled_at is null and r.completed_at is null and r.rejected_at is null
+)`
+
+function activeMember(userId: string) {
+  return sql`exists (
+    select 1 from user u where u.id = ${userId}
+      and u.is_member = 1 and u.status = 'Active' and u.banned_at is null
+      and u.telegram_chat_id is not null and u.telegram_chat_id <> ''
+      and (select count(*) from user linked where linked.telegram_chat_id = u.telegram_chat_id) = 1
+  )`
+}
+
+function notOnRequest(requestId: number, userId: string) {
+  return sql`not exists (
+    select 1 from request_assignment existing where existing.request_id = ${requestId}
+      and existing.photographer_user_id = ${userId} and existing.status = 'assigned'
+  )`
+}
+
+async function findTarget(
   d1: D1Database,
   lookup: { targetUserId?: string; targetUsername?: string }
 ) {
-  const database = db(d1)
-  if (lookup.targetUserId) {
-    return await database
-      .select({
-        id: user.id,
-        name: user.name,
-        firstName: user.firstName,
-        lastName: user.lastName,
-        telegramUsername: user.telegramUsername,
-        telegramChatId: user.telegramChatId,
-        isMember: user.isMember,
-        status: user.status,
-        bannedAt: user.bannedAt,
-      })
-      .from(user)
-      .where(eq(user.id, lookup.targetUserId))
-      .limit(1)
-      .then((rows) => rows[0])
-  }
-
-  const normalized = normalizeTelegramUsername(lookup.targetUsername ?? '')
-  if (!normalized) return undefined
-
-  return await database
+  const username = normalizeTelegramUsername(lookup.targetUsername ?? '')
+  if (!lookup.targetUserId && !username) return null
+  const rows = await db(d1)
     .select({
       id: user.id,
       name: user.name,
       firstName: user.firstName,
       lastName: user.lastName,
       telegramUsername: user.telegramUsername,
-      telegramChatId: user.telegramChatId,
-      isMember: user.isMember,
-      status: user.status,
-      bannedAt: user.bannedAt,
     })
     .from(user)
-    .where(sql`lower(ltrim(${user.telegramUsername}, '@')) = ${normalized}`)
-    .limit(1)
-    .then((rows) => rows[0])
+    .where(
+      lookup.targetUserId
+        ? eq(user.id, lookup.targetUserId)
+        : sql`lower(ltrim(${user.telegramUsername}, '@')) = ${username}`
+    )
+    .limit(2)
+    .all()
+  return rows.length === 1 ? rows[0] : null
 }
 
 export async function proposeAssignmentSwap(
@@ -74,174 +74,71 @@ export async function proposeAssignmentSwap(
 ): Promise<SwapActionResult> {
   const database = db(env.meriksirat_d1)
   const row = await database
-    .select({
-      assignment: requestAssignment,
-      request: photoRequest,
-      requesterName: user.name,
-      requesterFirstName: user.firstName,
-      requesterLastName: user.lastName,
-      requesterTelegramUsername: user.telegramUsername,
-    })
+    .select({ assignment: requestAssignment, request: photoRequest })
     .from(requestAssignment)
     .innerJoin(photoRequest, eq(requestAssignment.requestId, photoRequest.id))
-    .innerJoin(user, eq(requestAssignment.photographerUserId, user.id))
     .where(
       and(
         eq(requestAssignment.id, input.assignmentId),
         eq(requestAssignment.photographerUserId, input.requesterUserId)
       )
     )
-    .limit(1)
-    .then((rows) => rows[0])
-
-  if (!row) {
-    return { ok: false, message: 'Assignment not found.' }
-  }
-  if (row.assignment.status !== 'assigned') {
-    return { ok: false, message: 'Only active assignments can be swapped.' }
-  }
-  if (row.request.cancelledAt) {
-    return { ok: false, message: 'This request has been cancelled.' }
-  }
+    .get()
+  if (
+    !row ||
+    row.assignment.status !== 'assigned' ||
+    !isRequestOpen(row.request)
+  )
+    return unavailable
   if (row.assignment.replacementToUserId) {
     return {
       ok: false,
-      message:
-        'There is already a pending swap for this assignment. Cancel it first to propose someone else.',
+      message: 'Cancel the pending swap before offering another.',
     }
   }
-
-  const target = await findEligibleTargetMember(env.meriksirat_d1, {
-    targetUserId: input.targetUserId,
-    targetUsername: input.targetUsername,
-  })
-  if (!target) {
-    return {
-      ok: false,
-      message:
-        'Could not find a linked club member with that username. Make sure they have linked their Telegram account.',
-    }
+  const target = await findTarget(env.meriksirat_d1, input)
+  if (!target || target.id === input.requesterUserId) {
+    return { ok: false, message: 'Choose another active, linked club member.' }
   }
-  if (target.id === input.requesterUserId) {
-    return {
-      ok: false,
-      message: 'You cannot swap an assignment with yourself.',
-    }
-  }
-  if (!isEligiblePhotographer(target)) {
-    return {
-      ok: false,
-      message: 'The selected member is not an active, unbanned club member.',
-    }
-  }
-
-  const alreadyOnRequest = await database
-    .select({ id: requestAssignment.id })
-    .from(requestAssignment)
-    .where(
-      and(
-        eq(requestAssignment.requestId, row.request.id),
-        eq(requestAssignment.photographerUserId, target.id),
-        eq(requestAssignment.status, 'assigned')
-      )
-    )
-    .limit(1)
-    .then((rows) => rows[0])
-
-  if (alreadyOnRequest) {
-    return {
-      ok: false,
-      message: 'That member is already assigned to this request.',
-    }
-  }
-
-  const updated = await database
+  const changed = await database
     .update(requestAssignment)
     .set({
       replacementToUserId: target.id,
       replacementRequestedAt: new Date(),
+      workflowVersion: 1,
+      lastActionBy: input.requesterUserId,
+      lastSwapOutcome: 'offered',
     })
     .where(
       and(
         eq(requestAssignment.id, input.assignmentId),
         eq(requestAssignment.photographerUserId, input.requesterUserId),
         eq(requestAssignment.status, 'assigned'),
-        isNull(requestAssignment.replacementToUserId)
+        isNull(requestAssignment.replacementToUserId),
+        openRequest,
+        activeMember(input.requesterUserId),
+        activeMember(target.id),
+        notOnRequest(row.request.id, target.id)
       )
     )
     .returning({ id: requestAssignment.id })
     .get()
-
-  if (!updated) {
-    return {
-      ok: false,
-      message: 'Could not create swap request. Please refresh and try again.',
-    }
-  }
-
-  const requesterHandle = formatPhotographerHandle({
-    name: row.requesterName,
-    firstName: row.requesterFirstName,
-    lastName: row.requesterLastName,
-    telegramUsername: row.requesterTelegramUsername,
-  })
-  const targetHandle = formatPhotographerHandle(target)
-  const effectiveDeadline =
-    row.assignment.deadline ?? row.request.defaultDeadline
-
-  await notifyMemberMessage(
-    env,
-    target.telegramChatId,
-    [
-      `🔄 <b>Swap Request — Request #${row.request.id}</b>`,
-      '',
-      `${escapeHtml(requesterHandle)} wants to hand over their assignment to you:`,
-      '',
-      escapeHtml(row.request.eventName),
-      escapeHtml(row.request.organization),
-      `${escapeHtml(formatDate(row.request.eventDate))} | ${escapeHtml(row.request.eventTime)}`,
-      escapeHtml(row.request.location),
-      `⏳ Deadline: ${escapeHtml(formatDate(effectiveDeadline))}`,
-    ].join('\n'),
-    {
-      reply_markup: {
-        inline_keyboard: [
-          [
-            {
-              text: '✅ Accept Swap',
-              callback_data: `aswap:accept:${row.assignment.id}`,
-            },
-            {
-              text: '❌ Decline',
-              callback_data: `aswap:decline:${row.assignment.id}`,
-            },
-          ],
-        ],
-      },
-    }
-  )
-
+  if (!changed) return unavailable
+  await flushRequestNotifications(database, env)
   return {
     ok: true,
-    message: `Swap request sent to ${targetHandle}. They can accept or decline it in the bot or on the website.`,
+    message: `Swap offer sent to ${formatPhotographerHandle(target)}. They can accept or decline it in the bot or on the website.`,
   }
 }
 
 export async function cancelAssignmentSwap(
   env: RequestNotificationEnv,
-  input: {
-    assignmentId: number
-    requesterUserId: string
-  }
+  input: { assignmentId: number; requesterUserId: string }
 ): Promise<SwapActionResult> {
   const database = db(env.meriksirat_d1)
   const existing = await database
-    .select({
-      assignment: requestAssignment,
-      request: photoRequest,
-    })
+    .select({ targetId: requestAssignment.replacementToUserId })
     .from(requestAssignment)
-    .innerJoin(photoRequest, eq(requestAssignment.requestId, photoRequest.id))
     .where(
       and(
         eq(requestAssignment.id, input.assignmentId),
@@ -249,73 +146,43 @@ export async function cancelAssignmentSwap(
         eq(requestAssignment.status, 'assigned')
       )
     )
-    .limit(1)
-    .then((rows) => rows[0])
-
-  if (!existing || !existing.assignment.replacementToUserId) {
-    return { ok: false, message: 'No pending swap request to cancel.' }
-  }
-
-  const prevTargetId = existing.assignment.replacementToUserId
-  const updated = await database
+    .get()
+  if (!existing?.targetId) return unavailable
+  const changed = await database
     .update(requestAssignment)
     .set({
       replacementToUserId: null,
       replacementRequestedAt: null,
+      workflowVersion: 1,
+      lastActionBy: input.requesterUserId,
+      lastSwapOutcome: 'cancelled',
     })
     .where(
       and(
         eq(requestAssignment.id, input.assignmentId),
         eq(requestAssignment.photographerUserId, input.requesterUserId),
         eq(requestAssignment.status, 'assigned'),
-        eq(requestAssignment.replacementToUserId, prevTargetId)
+        eq(requestAssignment.replacementToUserId, existing.targetId),
+        openRequest,
+        activeMember(input.requesterUserId)
       )
     )
     .returning({ id: requestAssignment.id })
     .get()
-
-  if (!updated) {
-    return { ok: false, message: 'Swap request was already resolved.' }
-  }
-
-  const prevTarget = await database
-    .select({ telegramChatId: user.telegramChatId })
-    .from(user)
-    .where(eq(user.id, prevTargetId))
-    .limit(1)
-    .then((rows) => rows[0])
-
-  await notifyMemberMessage(
-    env,
-    prevTarget?.telegramChatId,
-    `The swap offer for <b>Request #${existing.request.id}</b> (${escapeHtml(existing.request.eventName)}) was cancelled.`
-  )
-
-  return { ok: true, message: 'Pending swap request cancelled.' }
+  if (!changed) return unavailable
+  await flushRequestNotifications(database, env)
+  return { ok: true, message: 'Pending swap offer cancelled.' }
 }
 
 export async function respondToAssignmentSwap(
   env: RequestNotificationEnv,
-  input: {
-    assignmentId: number
-    targetUserId: string
-    accept: boolean
-  }
+  input: { assignmentId: number; targetUserId: string; accept: boolean }
 ): Promise<SwapActionResult> {
   const database = db(env.meriksirat_d1)
   const row = await database
-    .select({
-      assignment: requestAssignment,
-      request: photoRequest,
-      requesterChatId: user.telegramChatId,
-      requesterName: user.name,
-      requesterFirstName: user.firstName,
-      requesterLastName: user.lastName,
-      requesterTelegramUsername: user.telegramUsername,
-    })
+    .select({ assignment: requestAssignment, request: photoRequest })
     .from(requestAssignment)
     .innerJoin(photoRequest, eq(requestAssignment.requestId, photoRequest.id))
-    .innerJoin(user, eq(requestAssignment.photographerUserId, user.id))
     .where(
       and(
         eq(requestAssignment.id, input.assignmentId),
@@ -323,194 +190,48 @@ export async function respondToAssignmentSwap(
         eq(requestAssignment.replacementToUserId, input.targetUserId)
       )
     )
-    .limit(1)
-    .then((rows) => rows[0])
-
-  if (!row) {
-    return {
-      ok: false,
-      message: 'This swap offer is no longer available.',
-    }
-  }
-
-  const target = await database
-    .select({
-      id: user.id,
-      name: user.name,
-      firstName: user.firstName,
-      lastName: user.lastName,
-      telegramUsername: user.telegramUsername,
-      telegramChatId: user.telegramChatId,
-      isMember: user.isMember,
-      status: user.status,
-      bannedAt: user.bannedAt,
-    })
-    .from(user)
-    .where(eq(user.id, input.targetUserId))
-    .limit(1)
-    .then((rows) => rows[0])
-
-  if (!target) {
-    return { ok: false, message: 'Member account not found.' }
-  }
-
-  const targetHandle = formatPhotographerHandle(target)
-
-  if (!input.accept) {
-    const cleared = await database
+    .get()
+  if (!row || !isRequestOpen(row.request)) return unavailable
+  try {
+    const changed = await database
       .update(requestAssignment)
       .set({
+        ...(input.accept ? { status: 'replaced' as const } : {}),
         replacementToUserId: null,
         replacementRequestedAt: null,
+        workflowVersion: 1,
+        lastActionBy: input.targetUserId,
+        lastSwapOutcome: input.accept ? 'accepted' : 'declined',
       })
       .where(
         and(
           eq(requestAssignment.id, input.assignmentId),
           eq(requestAssignment.status, 'assigned'),
-          eq(requestAssignment.replacementToUserId, input.targetUserId)
+          eq(requestAssignment.replacementToUserId, input.targetUserId),
+          openRequest,
+          activeMember(input.targetUserId),
+          ...(input.accept
+            ? [
+                activeMember(row.assignment.photographerUserId),
+                notOnRequest(row.request.id, input.targetUserId),
+              ]
+            : [])
         )
       )
       .returning({ id: requestAssignment.id })
       .get()
-
-    if (!cleared) {
-      return { ok: false, message: 'This swap offer is no longer available.' }
-    }
-
-    await notifyMemberMessage(
-      env,
-      row.requesterChatId,
-      `${escapeHtml(targetHandle)} declined your swap offer for <b>Request #${row.request.id}</b> (${escapeHtml(row.request.eventName)}).`
-    )
-
-    return { ok: true, message: 'Swap offer declined.' }
-  }
-
-  if (row.request.cancelledAt) {
-    return { ok: false, message: 'This request has been cancelled.' }
-  }
-  if (!isEligiblePhotographer(target)) {
-    return {
-      ok: false,
-      message: 'Only active, unbanned club members can accept an assignment.',
-    }
-  }
-
-  const alreadyOnRequest = await database
-    .select({ id: requestAssignment.id })
-    .from(requestAssignment)
-    .where(
-      and(
-        eq(requestAssignment.requestId, row.request.id),
-        eq(requestAssignment.photographerUserId, target.id),
-        eq(requestAssignment.status, 'assigned')
-      )
-    )
-    .limit(1)
-    .then((rows) => rows[0])
-
-  if (alreadyOnRequest) {
-    return {
-      ok: false,
-      message: 'You are already assigned to this request.',
-    }
-  }
-
-  const nowMs = Date.now()
-  const deadlineMs = row.assignment.deadline
-    ? row.assignment.deadline.getTime()
-    : null
-
-  try {
-    const [updateRes, insertRes] = await env.meriksirat_d1.batch([
-      env.meriksirat_d1
-        .prepare(
-          `UPDATE request_assignment
-           SET status = 'replaced',
-               replacement_to_user_id = NULL,
-               replacement_requested_at = NULL
-           WHERE id = ?
-             AND status = 'assigned'
-             AND replacement_to_user_id = ?`
-        )
-        .bind(input.assignmentId, target.id),
-      env.meriksirat_d1
-        .prepare(
-          `INSERT INTO request_assignment (request_id, photographer_user_id, status, deadline, assigned_at)
-           SELECT pr.id, ?, 'assigned', ?, ?
-           FROM photo_request pr
-           WHERE pr.id = ?
-             AND pr.cancelled_at IS NULL
-             AND EXISTS (
-               SELECT 1 FROM request_assignment old_ra
-               WHERE old_ra.id = ? AND old_ra.status = 'replaced'
-             )
-             AND (
-               SELECT COUNT(*)
-               FROM request_assignment ra
-               WHERE ra.request_id = pr.id AND ra.status = 'assigned'
-             ) < pr.photographers_needed`
-        )
-        .bind(target.id, deadlineMs, nowMs, row.request.id, input.assignmentId),
-    ])
-
-    const updatedCount = updateRes.meta?.changes ?? 0
-    const insertedCount = insertRes.meta?.changes ?? 0
-
-    if (updatedCount === 0 || insertedCount === 0) {
-      return {
-        ok: false,
-        message: 'Could not complete swap — the request or offer changed.',
-      }
-    }
+    if (!changed) return unavailable
   } catch (error) {
-    const msg = error instanceof Error ? error.message : String(error)
-    if (msg.includes('UNIQUE constraint failed')) {
-      return {
-        ok: false,
-        message: 'You are already assigned to this request.',
-      }
-    }
+    // The replacement and original slot update are atomic in the DB trigger.
+    const text = error instanceof Error ? error.message : ''
+    if (/constraint|swap/i.test(text)) return unavailable
     throw error
   }
-
-  await syncRequestGroupCard(env, row.request.id)
-
-  const requesterHandle = formatPhotographerHandle({
-    name: row.requesterName,
-    firstName: row.requesterFirstName,
-    lastName: row.requesterLastName,
-    telegramUsername: row.requesterTelegramUsername,
-  })
-  const effectiveDeadline =
-    row.assignment.deadline ?? row.request.defaultDeadline
-
-  await notifyMemberMessage(
-    env,
-    row.requesterChatId,
-    `✅ ${escapeHtml(targetHandle)} accepted your swap for <b>Request #${row.request.id}</b> (${escapeHtml(row.request.eventName)}). You are no longer assigned.`
-  )
-
-  await notifyMemberMessage(
-    env,
-    target.telegramChatId,
-    [
-      `✅ <b>Swap complete — Request #${row.request.id}</b>`,
-      '',
-      `You replaced ${escapeHtml(requesterHandle)} on <b>${escapeHtml(row.request.eventName)}</b>.`,
-      `📅 ${escapeHtml(formatDate(row.request.eventDate))} | ${escapeHtml(row.request.eventTime)}`,
-      `⏳ Deadline: ${escapeHtml(formatDate(effectiveDeadline))}`,
-    ].join('\n')
-  )
-
-  await notifyCustomerMessage(
-    env,
-    row.request.customerTelegramChatId,
-    `🔄 <b>Photographer update on Request #${row.request.id}</b>\n\n${escapeHtml(targetHandle)} has replaced ${escapeHtml(requesterHandle)} for <b>${escapeHtml(row.request.eventName)}</b>.`
-  )
-
+  await flushRequestNotifications(database, env)
   return {
     ok: true,
-    message: `Swap accepted! You are now assigned to Request #${row.request.id}.`,
+    message: input.accept
+      ? 'Swap accepted. You are now a photographer on the request.'
+      : 'Swap offer declined.',
   }
 }

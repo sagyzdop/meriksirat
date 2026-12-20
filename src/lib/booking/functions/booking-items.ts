@@ -38,7 +38,7 @@ async function assertBookingAccess(params: {
 
   if (bookingData.userId !== params.sessionUserId) {
     const { checkAdminPermission } = await import('@/lib/admin/server')
-    await checkAdminPermission(params.headers, ['admin', 'manager'])
+    await checkAdminPermission(params.headers, ['canManageBookings'])
   }
 
   // Items may only be added/cancelled while the booking has not been started.

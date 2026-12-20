@@ -13,7 +13,7 @@ import { replyKeyboard } from './server-utils'
 export const MENU_TEXT = '📋 Main Menu\n\nChoose an action below:'
 
 export const MAIN_MENU_BUTTONS = [
-  ['📋 My Bookings', '📸 My Assignments'],
+  ['📋 My Bookings', '📸 My Requests'],
   ['▶️ Start', '↩️ Return', '❌ Cancel'],
 ]
 

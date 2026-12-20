@@ -46,6 +46,8 @@ import { useAsyncAction } from '@/hooks/use-async-action'
 import { useBackNavigation } from '@/hooks/use-back-navigation'
 import { errorMessage } from '@/lib/utils'
 import { toast } from 'sonner'
+import { hasPermission } from '@/lib/roles/permissions'
+import { AlbumReviewPanel } from '@/components/albums/review-panel'
 
 interface AlbumPageProps {
   albumId: string
@@ -310,6 +312,15 @@ export function AlbumPage({ albumId, edit, authUser }: AlbumPageProps) {
         )}
       </div>
 
+      {authUser &&
+        (album.ownerUserId === authUser.id ||
+          hasPermission(authUser, 'canReviewAlbums') ||
+          hasPermission(authUser, 'canApprovePublication')) && (
+          <AlbumReviewPanel
+            albumId={album.id}
+            isOwner={album.ownerUserId === authUser.id && authUser.isMember}
+          />
+        )}
       {albumStorageWarning(album.eventDate, new Date()) && (
         <Alert className="mb-6">
           <TriangleAlert />

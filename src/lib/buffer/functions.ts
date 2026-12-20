@@ -11,7 +11,7 @@ export const getBufferUsageFn = createServerFn({ method: 'GET' }).handler(
     const { adminContext } = await import('@/lib/admin/server')
     const { getBufferOverview } = await import('./usage-server')
 
-    await adminContext(['admin', 'manager'])
+    await adminContext(['canManageAlbumStorage'])
 
     return getBufferOverview(DASHBOARD_MAX_AGE_MS)
   }

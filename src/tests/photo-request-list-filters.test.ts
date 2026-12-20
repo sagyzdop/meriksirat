@@ -44,7 +44,7 @@ const sampleRequests: RequestSummary[] = [
   },
   {
     id: 11,
-    status: 'partially_taken',
+    status: 'pending',
     eventName: 'Tech Hackathon',
     organization: 'ACM',
     eventDate: '2026-04-15T00:00:00.000Z',
@@ -89,8 +89,8 @@ const sampleAssignments: AssignmentSummary[] = [
     id: 1,
     requestId: 11,
     status: 'assigned',
-    requestStatus: 'partially_taken',
-    displayStatus: 'partially_taken',
+    requestStatus: 'pending',
+    displayStatus: 'pending',
     eventName: 'Tech Hackathon',
     organization: 'ACM',
     eventDate: '2026-04-15T00:00:00.000Z',
@@ -160,7 +160,7 @@ const sampleCandidates: SwapCandidate[] = [
 ]
 
 describe('request and assignment filters', () => {
-  it('hides cancelled and published requests by default and sorts by eventDate asc', () => {
+  it('hides cancelled and completed requests by default and sorts by eventDate asc', () => {
     const result = filterAndSortRequests(sampleRequests, {
       page: 1,
       limit: 20,
@@ -176,7 +176,7 @@ describe('request and assignment filters', () => {
     }
     expect(isRequestFilterActive(normalizeRequestFilters(defaults))).toBe(false)
     expect(DEFAULT_REQUEST_STATUS_FILTER).not.toContain('cancelled')
-    expect(DEFAULT_REQUEST_STATUS_FILTER).not.toContain('published')
+    expect(DEFAULT_REQUEST_STATUS_FILTER).not.toContain('completed')
   })
 
   it('includes cancelled requests when selected and matches search by #id or photographer handle', () => {
@@ -217,7 +217,7 @@ describe('request and assignment filters', () => {
     expect(activeOnly.map((a) => a.id)).toEqual([1])
 
     const withReplaced = filterAndSortAssignments(sampleAssignments, {
-      status: ['partially_taken', 'replaced'],
+      status: ['pending', 'replaced'],
       page: 1,
       limit: 20,
       sortBy: 'eventDate',
@@ -236,17 +236,13 @@ describe('request and assignment filters', () => {
       )
     ).toBe(false)
   })
-  it('formats merged slot counts for pending, partially_taken, and taken statuses', () => {
-    expect(formatRequestStatusBadgeLabel('pending', 0, 2)).toBe('0/2 pending')
-    expect(formatRequestStatusBadgeLabel('partially_taken', 1, 2)).toBe(
-      '1/2 taken'
-    )
-    expect(formatRequestStatusBadgeLabel('taken', 2, 2)).toBe('2/2 taken')
-    expect(formatRequestStatusBadgeLabel('submitted', 1, 1)).toBe('Submitted')
+  it('formats merged slot counts for pending, partial pending, and taken statuses', () => {
+    expect(formatRequestStatusBadgeLabel('pending', 0, 2)).toBe('0/2 Pending')
+    expect(formatRequestStatusBadgeLabel('pending', 1, 2)).toBe('1/2 Pending')
+    expect(formatRequestStatusBadgeLabel('taken', 2, 2)).toBe('2/2 Taken')
+    expect(formatRequestStatusBadgeLabel('completed', 1, 1)).toBe('Completed')
     expect(formatRequestStatusBadgeLabel('taken')).toBe('Taken')
-    expect(formatRequestStatusBadgeLabel('partially_taken')).toBe(
-      'Partially taken'
-    )
+    expect(formatRequestStatusBadgeLabel('pending')).toBe('Pending')
   })
 })
 

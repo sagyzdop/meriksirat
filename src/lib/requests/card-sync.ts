@@ -124,6 +124,11 @@ export interface RequestNotificationEnv {
   meriksirat_d1: D1Database
   TELEGRAM_MEMBER_BOT_TOKEN?: string
   TELEGRAM_CUSTOMER_BOT_TOKEN?: string
+  TELEGRAM_APPLICATIONS_CHAT_ID?: string
+  TELEGRAM_CLUB_CHANNEL_ID?: string
+  TELEGRAM_REQUEST_DRY_RUN?: string
+  REQUEST_SHARED_PREVIEW?: string
+  DEV?: string
 }
 
 export async function syncRequestGroupCard(
@@ -137,13 +142,18 @@ export async function syncRequestGroupCard(
   if (
     !request.groupChatId ||
     !request.groupMessageId ||
-    !env.TELEGRAM_MEMBER_BOT_TOKEN
+    !env.TELEGRAM_MEMBER_BOT_TOKEN ||
+    env.REQUEST_SHARED_PREVIEW === 'true' ||
+    env.TELEGRAM_REQUEST_DRY_RUN === 'true' ||
+    (env.DEV === 'true' && env.TELEGRAM_REQUEST_DRY_RUN !== 'false')
   ) {
     return loaded
   }
 
   const status = derivePhotoRequestStatus({
     cancelledAt: request.cancelledAt,
+    completedAt: request.completedAt,
+    rejectedAt: request.rejectedAt,
     photographersNeeded: request.photographersNeeded,
     activeAssignmentCount: assigned.length,
   })

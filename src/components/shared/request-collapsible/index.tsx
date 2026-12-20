@@ -149,15 +149,7 @@ export function isRequestDeadlineOverdue(
   deadlineIso: string,
   status: RequestBadgeStatus
 ): boolean {
-  if (
-    status === 'published' ||
-    status === 'cancelled' ||
-    status === 'replaced' ||
-    status === 'submitted' ||
-    status === 'quality_approved'
-  ) {
-    return false
-  }
+  if (status !== 'pending' && status !== 'taken') return false
   const time = Date.parse(deadlineIso)
   if (Number.isNaN(time)) return false
   return isPast(new Date(time))
@@ -180,10 +172,7 @@ export function RequestCollapsibleDetails({
   footer,
 }: RequestCollapsibleDetailsProps) {
   const showOpenSlots =
-    status !== 'cancelled' &&
-    status !== 'published' &&
-    status !== 'replaced' &&
-    photographers.length < photographersNeeded
+    status === 'pending' && photographers.length < photographersNeeded
   const openSlots = Math.max(0, photographersNeeded - photographers.length)
 
   const customerText =

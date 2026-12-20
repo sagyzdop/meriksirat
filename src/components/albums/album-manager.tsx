@@ -98,10 +98,11 @@ export function AlbumManager({
           albumId: album.id,
           title: values.title.trim(),
           description: values.description.trim() || '',
-          event: values.event.trim(),
-          eventDate: values.eventDate
-            ? toDateOnlyString(values.eventDate)
-            : undefined,
+          event: album.requestId ? undefined : values.event.trim(),
+          eventDate:
+            !album.requestId && values.eventDate
+              ? toDateOnlyString(values.eventDate)
+              : undefined,
         },
       })
       toast.success('Album updated')

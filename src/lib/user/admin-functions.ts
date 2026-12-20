@@ -22,7 +22,13 @@ export const getAdminUsersFn = createServerFn({ method: 'GET' })
     const { and, count, desc, asc, inArray, sql, eq } =
       await import('drizzle-orm')
 
-    const { database } = await adminContext(['admin', 'manager'])
+    const { database } = await adminContext([
+      'canViewMembers',
+      'canManageMembers',
+      'canManageClearance',
+    ])
+    const { countingAlbumAggregate } =
+      await import('@/lib/admin/album-stats-server')
 
     const conditions: (SQL | undefined)[] = [eq(user.isMember, true)]
 
@@ -52,7 +58,7 @@ export const getAdminUsersFn = createServerFn({ method: 'GET' })
       role: user.role,
       status: user.status,
       clearanceLevel: user.clearanceLevel,
-      albumCount: user.albumCount,
+      albumCount: countingAlbumAggregate(),
       createdAt: user.createdAt,
     }[data.sortBy]
 
@@ -74,7 +80,7 @@ export const getAdminUsersFn = createServerFn({ method: 'GET' })
         lastName: user.lastName,
         cancelledInStartWindowCount: user.cancelledInStartWindowCount,
         overdueCount: user.overdueCount,
-        albumCount: user.albumCount,
+        albumCount: countingAlbumAggregate(),
         flamekeeperState: flamekeeper.state,
         createdAt: user.createdAt,
         updatedAt: user.updatedAt,
@@ -114,8 +120,8 @@ export const updateUserAdminFn = createServerFn({ method: 'POST' })
     const { eq } = await import('drizzle-orm')
 
     const { admin: adminUser, database } = await adminContext([
-      'admin',
-      'manager',
+      'canManageClearance',
+      'canManageMembers',
     ])
 
     const targetUser = await database
@@ -133,22 +139,29 @@ export const updateUserAdminFn = createServerFn({ method: 'POST' })
       throw new UserError('User not found')
     }
 
-    if (data.role && ['admin', 'manager'].includes(data.role)) {
-      const { getAccessRules } = await import('@/lib/access/access-rules')
-      if (!getAccessRules(targetUser).canHoldStaffRole) {
-        throw new UserError(
-          'Only club members can be assigned the manager or admin role.'
-        )
-      }
-    }
-
-    if (data.role && ['admin', 'manager'].includes(data.role)) {
+    const { hasPermission } = await import('@/lib/roles/permissions')
+    if (data.role !== undefined) {
       if (adminUser.role !== 'admin') {
-        throw new UserError(
-          'Insufficient permissions to assign admin or manager roles. Only admins can assign these roles.'
-        )
+        throw new UserError('Only administrators may change system roles.')
       }
+      if (
+        !targetUser.isMember &&
+        (data.role === 'admin' || data.role === 'manager')
+      )
+        throw new UserError('Only club members can hold staff roles.')
     }
+    if (
+      (data.status !== undefined ||
+        data.firstName !== undefined ||
+        data.lastName !== undefined) &&
+      !hasPermission(adminUser, 'canManageMembers')
+    )
+      throw new UserError('Insufficient permissions')
+    if (
+      data.clearanceLevel !== undefined &&
+      !hasPermission(adminUser, 'canManageClearance')
+    )
+      throw new UserError('Insufficient permissions')
 
     const { userId, ...fields } = data
     if (Object.values(fields).every((value) => value === undefined)) {
@@ -200,7 +213,7 @@ export const bulkUpdateUserClearanceFn = createServerFn({ method: 'POST' })
     const { user } = await import('@/db/schema')
     const { inArray } = await import('drizzle-orm')
 
-    const { database } = await adminContext(['admin', 'manager'])
+    const { database } = await adminContext(['canManageClearance'])
 
     if (data.userIds.length === 0) {
       throw new UserError('No user IDs provided')
@@ -221,7 +234,13 @@ export const getAdminUserByIdFn = createServerFn({ method: 'GET' })
     const { user } = await import('@/db/schema')
     const { eq } = await import('drizzle-orm')
 
-    const { database } = await adminContext(['admin', 'manager'])
+    const { database } = await adminContext([
+      'canViewMembers',
+      'canManageMembers',
+      'canManageClearance',
+    ])
+    const { countingAlbumAggregate } =
+      await import('@/lib/admin/album-stats-server')
 
     const userData = await database
       .select({
@@ -241,7 +260,7 @@ export const getAdminUserByIdFn = createServerFn({ method: 'GET' })
         onboardingComplete: user.onboardingComplete,
         cancelledInStartWindowCount: user.cancelledInStartWindowCount,
         overdueCount: user.overdueCount,
-        albumCount: user.albumCount,
+        albumCount: countingAlbumAggregate(),
         bannedAt: user.bannedAt,
         banReason: user.banReason,
         createdAt: user.createdAt,
@@ -267,7 +286,7 @@ export const resetUserViolationCountersFn = createServerFn({ method: 'POST' })
     const { user } = await import('@/db/schema')
     const { eq } = await import('drizzle-orm')
 
-    const { database } = await adminContext(['admin', 'manager'])
+    const { database } = await adminContext(['canManageClearance'])
 
     const result = await database
       .update(user)

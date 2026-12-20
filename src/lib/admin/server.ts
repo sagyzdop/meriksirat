@@ -6,6 +6,8 @@ import { user } from '@/db/schema'
 import { eq } from 'drizzle-orm'
 import type { AdminUser } from './types'
 import { UserError } from '@/lib/user-error'
+import { hasPermission, type Permission } from '@/lib/roles/permissions'
+import { loadPermissions } from '@/lib/roles/server'
 
 /**
  * Centralized admin permission checking function
@@ -14,7 +16,7 @@ import { UserError } from '@/lib/user-error'
  */
 export async function checkAdminPermission(
   headers: Headers,
-  requiredRoles: ('admin' | 'manager')[]
+  requiredPermissions: (Permission | 'admin' | 'manager')[]
 ): Promise<AdminUser> {
   const session = await resolveSession(headers)
 
@@ -40,7 +42,7 @@ export async function checkAdminPermission(
     })
     .from(user)
     .where(eq(user.id, session.user.id))
-    .get()) as AdminUser | undefined
+    .get()) as Omit<AdminUser, 'permissions'> | undefined
 
   if (!userData) {
     console.warn(
@@ -49,24 +51,32 @@ export async function checkAdminPermission(
     throw new UserError('Unauthorized: User not found')
   }
 
-  const hasPermission = requiredRoles.includes(
-    userData.role as 'admin' | 'manager'
-  )
+  const permissions = await loadPermissions(database, userData.id)
+  const allowed =
+    userData.role === 'admin' ||
+    requiredPermissions.some((permission) =>
+      permission === 'manager'
+        ? userData.role === 'manager'
+        : permission !== 'admin' &&
+          hasPermission({ ...userData, permissions }, permission)
+    )
 
-  if (!hasPermission) {
+  if (!allowed) {
     // Log unauthorized access attempt for security auditing
     console.warn(
-      `Unauthorized admin access attempt by user ${userData.id} (${userData.email}) with role ${userData.role}. Required roles: ${requiredRoles.join(', ')}`
+      `Unauthorized admin access attempt by user ${userData.id} (${userData.email}) with role ${userData.role}. Required roles: ${requiredPermissions.join(', ')}`
     )
     throw new UserError('Insufficient permissions')
   }
 
-  return userData
+  return { ...userData, permissions }
 }
 
-export async function adminContext(requiredRoles: ('admin' | 'manager')[]) {
+export async function adminContext(
+  requiredPermissions: (Permission | 'admin' | 'manager')[]
+) {
   const headers = getRequestHeaders()
-  const admin = await checkAdminPermission(headers, requiredRoles)
+  const admin = await checkAdminPermission(headers, requiredPermissions)
   return {
     admin,
     headers,

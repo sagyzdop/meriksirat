@@ -28,9 +28,7 @@ describe('request formatters', () => {
   })
 
   it('formats requests group card matching the club template', () => {
-    const html = formatRequestCard(sampleRequest, 'partially_taken', [
-      '@delayrium',
-    ])
+    const html = formatRequestCard(sampleRequest, 'pending', ['@delayrium'])
     expect(html).toBe(
       [
         '<b>📸 New Request #42</b>',
@@ -43,10 +41,9 @@ describe('request formatters', () => {
         'Main Atrium',
         'Dinner &amp; certificates',
         '',
-        '<b>👥 Photographers: 1/2</b>',
-        'Status: 🟡 Partially assigned',
+        '<b>1/2 Pending</b>',
         '',
-        'Assigned photographers:',
+        'Photographers:',
         '• <i>@delayrium</i>',
         '',
         '<i>Reply to this card to message the client.</i>',
@@ -58,22 +55,19 @@ describe('request formatters', () => {
     expect(requestCardReplyMarkup(42, 'pending').inline_keyboard).toEqual([
       [{ text: '📸 Take', callback_data: 'take:42' }],
     ])
-    expect(
-      requestCardReplyMarkup(42, 'partially_taken').inline_keyboard
-    ).toEqual([[{ text: '📸 Take', callback_data: 'take:42' }]])
+    expect(requestCardReplyMarkup(42, 'completed').inline_keyboard).toEqual([])
+    expect(requestCardReplyMarkup(42, 'rejected').inline_keyboard).toEqual([])
     expect(requestCardReplyMarkup(42, 'taken').inline_keyboard).toEqual([])
     expect(requestCardReplyMarkup(42, 'cancelled').inline_keyboard).toEqual([])
   })
 
   it('formats customer request detail matching the club template', () => {
-    const detail = formatCustomerRequestDetail(
-      sampleRequest,
-      'partially_taken',
-      ['@delayrium']
-    )
+    const detail = formatCustomerRequestDetail(sampleRequest, 'pending', [
+      '@delayrium',
+    ])
     expect(detail).toBe(
       [
-        '<b>📸 Request #42</b> — 🟡 Partially assigned',
+        '<b>📸 Request #42</b> — Pending',
         '',
         'Winter &lt;Gala&gt; &amp; Awards',
         'Student Gov',

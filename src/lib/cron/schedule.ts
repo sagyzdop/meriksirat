@@ -18,6 +18,8 @@ export type CronStepName =
   | 'checkBufferUsage'
   | 'switchBuffer'
   | 'sendRequestDeadlineReminders'
+  | 'sendWeeklyReport'
+  | 'deliverRequestNotifications'
   | 'reconcileAlbums'
   | 'graduateFlamekeepers'
 
@@ -49,6 +51,8 @@ const GROUPS: Record<
       'checkBufferUsage',
       'switchBuffer',
       'sendRequestDeadlineReminders',
+      'sendWeeklyReport',
+      'deliverRequestNotifications',
       'reconcileAlbums',
     ],
     configuresBot: true,

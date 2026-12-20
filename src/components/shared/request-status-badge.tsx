@@ -24,35 +24,20 @@ export const requestStatusConfig: Record<
     color: 'bg-muted text-muted-foreground border-border',
     dot: 'bg-muted-foreground',
   },
-  partially_taken: {
-    label: 'Partially taken',
-    color: 'bg-warning-subtle text-warning border-warning',
-    dot: 'bg-warning',
-  },
   taken: {
     label: 'Taken',
     color: 'bg-success-subtle text-success border-success',
     dot: 'bg-success',
   },
-  submitted: {
-    label: 'Submitted',
-    color: 'bg-info-subtle text-info border-info',
-    dot: 'bg-info',
-  },
-  revision_required: {
-    label: 'Revision required',
-    color: 'bg-warning-subtle text-warning border-warning',
-    dot: 'bg-warning',
-  },
-  quality_approved: {
-    label: 'Quality approved',
-    color: 'bg-primary-subtle text-primary border-primary',
-    dot: 'bg-primary',
-  },
-  published: {
-    label: 'Published',
+  completed: {
+    label: 'Completed',
     color: 'bg-success-subtle text-success border-success',
     dot: 'bg-success',
+  },
+  rejected: {
+    label: 'Rejected',
+    color: 'bg-destructive-subtle text-destructive border-destructive',
+    dot: 'bg-destructive',
   },
   replaced: {
     label: 'Replaced',
@@ -83,10 +68,10 @@ export function formatRequestStatusBadgeLabel(
     photographersNeeded > 0
   if (hasSlots) {
     if (status === 'pending') {
-      return `${assignedCount}/${photographersNeeded} pending`
+      return `${assignedCount}/${photographersNeeded} Pending`
     }
-    if (status === 'partially_taken' || status === 'taken') {
-      return `${assignedCount}/${photographersNeeded} taken`
+    if (status === 'taken') {
+      return `${assignedCount}/${photographersNeeded} Taken`
     }
   }
   return getRequestStatusConfig(status).label
@@ -142,36 +127,18 @@ export function RequestStatusBadge({
     assignedCount,
     photographersNeeded
   )
-  const hasSlotFraction =
-    assignedCount !== undefined &&
-    photographersNeeded !== undefined &&
-    photographersNeeded > 0 &&
-    (status === 'pending' || status === 'partially_taken' || status === 'taken')
-
   return (
     <Badge
       variant="outline"
       className={cn(
-        'h-6 shrink-0 gap-1.5 rounded-full px-2.5 text-xs font-medium tabular-nums',
+        'h-6 shrink-0 rounded-full px-2.5 text-xs font-medium tabular-nums',
         config.color,
+        mobileDot && 'px-2 sm:px-2.5',
         className
       )}
       title={label}
     >
-      <span
-        className={cn('size-1.5 shrink-0 rounded-full', config.dot)}
-        aria-hidden="true"
-      />
-      {mobileDot && hasSlotFraction ? (
-        <>
-          <span className="sm:hidden">
-            {assignedCount}/{photographersNeeded}
-          </span>
-          <span className="hidden sm:inline">{label}</span>
-        </>
-      ) : (
-        <span className={cn(mobileDot && 'hidden sm:inline')}>{label}</span>
-      )}
+      <span>{label}</span>
     </Badge>
   )
 }

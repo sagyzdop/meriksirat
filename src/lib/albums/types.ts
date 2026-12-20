@@ -41,6 +41,7 @@ export const CreateAlbumSchema = z.object({
   title: z.string().min(1, 'Title is required').max(200),
   description: z.string().max(1000).optional().default(''),
   event: z.string().min(1, 'Event is required').max(200),
+  requestId: z.number().int().positive().optional(),
   eventDate: z.string().min(1, 'Event date is required'),
 })
 
@@ -188,6 +189,7 @@ export type AdminAlbumListFilters = z.infer<typeof AdminAlbumSearchSchema>
 export type AdminAlbumListInput = z.input<typeof AdminAlbumSearchSchema>
 
 export interface AdminAlbumRow {
+  reviewStatus?: import('./review-status').ReviewStatus
   id: string
   title: string
   description: string
@@ -224,6 +226,7 @@ export interface AlbumAuthorRow {
 }
 
 export interface AlbumDetail extends AlbumSummary {
+  requestId?: number | null
   photos: AlbumPhoto[]
   photoBytes: number
   access: AlbumAccessLevel

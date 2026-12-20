@@ -27,6 +27,7 @@ import type {
 import { AdminAlbumSearchSchema } from '@/lib/search-params'
 import { planDuplicateCheck } from './upload-dedupe'
 import { UserError } from '@/lib/user-error'
+import type { ReviewStatus } from './review-status'
 
 type Database = ReturnType<(typeof import('@/db'))['db']>
 
@@ -40,6 +41,15 @@ async function loadAlbum(database: Database, albumId: string) {
   const row = await loadAlbumOrNull(database, albumId)
   if (!row || row.deletedAt) throw new UserError('Album not found')
   return row
+}
+
+function assertReviewEditable(row: {
+  reviewStatus: ReviewStatus
+  publishedAt: Date | null
+}) {
+  if (row.reviewStatus === 'awaiting_review') {
+    throw new UserError('Album content is locked while under review.')
+  }
 }
 
 async function albumContext(albumId: string, allowed: AlbumAccessLevel[]) {
@@ -86,14 +96,15 @@ export const createAlbumFn = createServerFn({ method: 'POST' })
     const { getRequestHeaders } = await import('@tanstack/react-start/server')
     const { env } = await import('cloudflare:workers')
     const { db } = await import('@/db')
-    const { album, user } = await import('@/db/schema')
+    const { album, user, photoRequest, requestAssignment } =
+      await import('@/db/schema')
     const { getGoogleAccessToken } =
       await import('@/lib/google/google-calendar-auth')
     const { createDriveFolder, setAnyoneReader } =
       await import('@/lib/google/google-drive')
     const { getSessionUser } = await import('./server')
     const { newAlbumId, newShareToken } = await import('./ids')
-    const { sql, eq } = await import('drizzle-orm')
+    const { sql, eq, and, isNull } = await import('drizzle-orm')
 
     const headers = getRequestHeaders()
     const currentUser = await getSessionUser(headers)
@@ -112,6 +123,35 @@ export const createAlbumFn = createServerFn({ method: 'POST' })
       'Only club members can create albums'
     )
 
+    const database = db(env.meriksirat_d1 as D1Database)
+    const linked = data.requestId
+      ? await database
+          .select({
+            event: photoRequest.eventName,
+            eventDate: photoRequest.eventDate,
+          })
+          .from(photoRequest)
+          .innerJoin(
+            requestAssignment,
+            eq(requestAssignment.requestId, photoRequest.id)
+          )
+          .where(
+            and(
+              eq(photoRequest.id, data.requestId),
+              eq(requestAssignment.photographerUserId, currentUser.id),
+              eq(requestAssignment.status, 'assigned'),
+              isNull(photoRequest.rejectedAt),
+              isNull(photoRequest.cancelledAt)
+            )
+          )
+          .get()
+      : null
+    if (data.requestId && !linked) throw new UserError('Request is unavailable')
+    const { clubMidnight } = await import('@/lib/semesters')
+    const eventDate = linked?.eventDate ?? clubMidnight(data.eventDate)
+    if (!Number.isFinite(eventDate.getTime()))
+      throw new UserError('Event date is required')
+
     const accessToken = await getGoogleAccessToken()
     const monthFolder = await resolveMonthFolder(accessToken)
     const folder = await createDriveFolder(
@@ -124,7 +164,6 @@ export const createAlbumFn = createServerFn({ method: 'POST' })
     // Public folder: photos are served straight from Google's CDN.
     await setAnyoneReader(accessToken, folder.id)
 
-    const database = db(env.meriksirat_d1 as D1Database)
     const albumId = newAlbumId()
 
     await database.insert(album).values({
@@ -132,8 +171,12 @@ export const createAlbumFn = createServerFn({ method: 'POST' })
       ownerUserId: currentUser.id,
       title: data.title,
       description: data.description ?? '',
-      event: data.event,
-      eventDate: new Date(data.eventDate),
+      event: linked?.event ?? data.event,
+      eventDate,
+      requestId: data.requestId,
+      reviewStatus: 'draft',
+      listed: false,
+      countsTowardSemesterTotal: !!linked,
       driveFolderId: folder.id,
       editShareToken: newShareToken(),
     })
@@ -213,6 +256,8 @@ export const getPublicAlbumsFn = createServerFn({ method: 'GET' })
     }
 
     const database = db(env.meriksirat_d1 as D1Database)
+    const { album } = await import('@/db/schema')
+    const { and, eq } = await import('drizzle-orm')
 
     // The page is fully viewer-independent, so serve it from the short-lived
     // edge cache when possible (see server.ts). Heart counts change on every
@@ -225,6 +270,10 @@ export const getPublicAlbumsFn = createServerFn({ method: 'GET' })
 
     const page = await listAlbumsPaginated({
       database,
+      baseWhere: and(
+        eq(album.reviewStatus, 'approved'),
+        eq(album.listed, true)
+      ),
       ownershipWhere: () => undefined,
       ownershipOverride: 'co-author',
       query: data,
@@ -238,7 +287,7 @@ export const getAllAlbumsFn = createServerFn({ method: 'GET' })
   .handler(async ({ data }): Promise<AdminAlbumListResponse> => {
     const { adminContext } = await import('@/lib/admin/server')
     const { listAdminAlbums } = await import('./admin-list')
-    const { database } = await adminContext(['admin', 'manager'])
+    const { database } = await adminContext(['canViewAlbumsAdmin'])
     return listAdminAlbums(database, data)
   })
 
@@ -248,7 +297,7 @@ export const getAlbumAuthorsFn = createServerFn({ method: 'GET' })
     const { adminContext } = await import('@/lib/admin/server')
     const { album, albumMember, user } = await import('@/db/schema')
     const { asc, eq } = await import('drizzle-orm')
-    const { database } = await adminContext(['admin', 'manager'])
+    const { database } = await adminContext(['canViewAlbumsAdmin'])
 
     const row = await database
       .select({ ownerUserId: album.ownerUserId })
@@ -497,7 +546,7 @@ export const updateAlbumFn = createServerFn({ method: 'POST' })
   .validator(UpdateAlbumSchema)
   .handler(async ({ data }) => {
     const { album } = await import('@/db/schema')
-    const { eq } = await import('drizzle-orm')
+    const { and, eq, isNull } = await import('drizzle-orm')
     const { invalidatePublicAlbumList } = await import('./server')
     const { getGoogleAccessToken } =
       await import('@/lib/google/google-calendar-auth')
@@ -509,6 +558,7 @@ export const updateAlbumFn = createServerFn({ method: 'POST' })
       row,
       user: currentUser,
     } = await albumContext(data.albumId, ['owner', 'editor', 'manager'])
+    assertReviewEditable(row)
 
     // Keep the Drive folder name in sync with the album title.
     if (data.title !== undefined && data.title.trim() !== row.title) {
@@ -541,12 +591,21 @@ export const updateAlbumFn = createServerFn({ method: 'POST' })
       }
     }
 
+    if (
+      row.requestId &&
+      ((data.event !== undefined && data.event !== row.event) ||
+        (data.eventDate !== undefined &&
+          new Date(data.eventDate).getTime() !== row.eventDate.getTime()))
+    ) {
+      throw new UserError('Event name and date are locked to the request')
+    }
     const updates: Record<string, unknown> = {}
     if (data.title !== undefined) updates.title = data.title
     if (data.description !== undefined) updates.description = data.description
     if (data.event !== undefined) updates.event = data.event
     if (data.eventDate !== undefined) {
-      const eventDate = new Date(data.eventDate)
+      const { clubMidnight } = await import('@/lib/semesters')
+      const eventDate = clubMidnight(data.eventDate)
       if (!data.eventDate.trim() || Number.isNaN(eventDate.getTime())) {
         throw new UserError('Event date is required')
       }
@@ -555,10 +614,19 @@ export const updateAlbumFn = createServerFn({ method: 'POST' })
 
     if (Object.keys(updates).length > 0) {
       updates.updatedAt = new Date()
-      await database
+      const changed = await database
         .update(album)
         .set(updates)
-        .where(eq(album.id, data.albumId))
+        .where(
+          and(
+            eq(album.id, data.albumId),
+            eq(album.reviewStatus, row.reviewStatus),
+            isNull(album.deletedAt)
+          )
+        )
+        .returning({ id: album.id })
+      if (!changed.length)
+        throw new UserError('Album changed; refresh and try again')
       await invalidatePublicAlbumList()
     }
 
@@ -641,9 +709,15 @@ export const claimEditAccessFn = createServerFn({ method: 'POST' })
     }
 
     if (row.ownerUserId !== currentUser.id) {
+      assertReviewEditable(row)
       await database
         .insert(albumMember)
-        .values({ id: newId(12), albumId: row.id, userId: currentUser.id })
+        .values({
+          id: newId(12),
+          albumId: row.id,
+          userId: currentUser.id,
+          coAuthorApproved: false,
+        })
         .onConflictDoNothing()
 
       await database
@@ -710,6 +784,7 @@ export const createUploadSessionsFn = createServerFn({ method: 'POST' })
       'editor',
       'manager',
     ])
+    assertReviewEditable(row)
 
     const accessToken = await getGoogleAccessToken()
 
@@ -769,6 +844,7 @@ export const confirmPhotoUploadsFn = createServerFn({ method: 'POST' })
       'editor',
       'manager',
     ])
+    assertReviewEditable(row)
 
     const { confirmBufferUploads } = await import('@/lib/buffer/server')
     const results = await confirmBufferUploads(database, row, data.fileIds)
@@ -794,6 +870,7 @@ export const deletePhotoFn = createServerFn({ method: 'POST' })
       row,
       user: currentUser,
     } = await albumContext(data.albumId, ['owner', 'editor', 'manager'])
+    assertReviewEditable(row)
 
     // Only a file this album's own folders list can be deleted, and only with
     // the token of whoever the listing says owns it.
@@ -871,6 +948,7 @@ export const setCoverPhotoFn = createServerFn({ method: 'POST' })
       'editor',
       'manager',
     ])
+    assertReviewEditable(row)
 
     if (!(await findAlbumFile(database, row, data.fileId))) {
       throw new UserError('Photo not found in this album')
@@ -909,6 +987,7 @@ export const removeMemberFn = createServerFn({ method: 'POST' })
       throw new UserError('Insufficient permissions')
     }
 
+    assertReviewEditable(row)
     const removedUser = await database
       .select({
         firstName: user.firstName,
@@ -960,3 +1039,31 @@ export const removeMemberFn = createServerFn({ method: 'POST' })
 
     return { success: true }
   })
+
+export const listAlbumRequestOptionsFn = createServerFn({
+  method: 'GET',
+}).handler(async () => {
+  const { userContext } = await import('@/lib/auth/context')
+  const { database, session } = await userContext()
+  const { photoRequest, requestAssignment } = await import('@/db/schema')
+  const { and, desc, eq, isNull } = await import('drizzle-orm')
+  const rows = await database
+    .select({
+      id: photoRequest.id,
+      event: photoRequest.eventName,
+      eventDate: photoRequest.eventDate,
+    })
+    .from(requestAssignment)
+    .innerJoin(photoRequest, eq(photoRequest.id, requestAssignment.requestId))
+    .where(
+      and(
+        eq(requestAssignment.photographerUserId, session.user.id),
+        eq(requestAssignment.status, 'assigned'),
+        isNull(photoRequest.cancelledAt),
+        isNull(photoRequest.rejectedAt)
+      )
+    )
+    .orderBy(desc(photoRequest.eventDate))
+    .all()
+  return rows.map((row) => ({ ...row, eventDate: row.eventDate.toISOString() }))
+})

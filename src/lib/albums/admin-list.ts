@@ -1,3 +1,4 @@
+import { clubMidnight, customDateRange } from '@/lib/semesters'
 import {
   and,
   asc,
@@ -8,7 +9,7 @@ import {
   isNotNull,
   isNull,
   like,
-  lte,
+  lt,
   or,
   sql,
 } from 'drizzle-orm'
@@ -117,14 +118,15 @@ function filterConditions(
     if (parts.length) conditions.push(or(...parts)!)
   }
 
+  if (filters.review?.length)
+    conditions.push(inArray(album.reviewStatus, filters.review))
+
   if (filters.startDate) {
-    conditions.push(
-      gte(album.eventDate, new Date(`${filters.startDate}T00:00:00.000Z`))
-    )
+    conditions.push(gte(album.eventDate, clubMidnight(filters.startDate)))
   }
   if (filters.endDate) {
     conditions.push(
-      lte(album.eventDate, new Date(`${filters.endDate}T23:59:59.999Z`))
+      lt(album.eventDate, customDateRange(filters.endDate, filters.endDate).end)
     )
   }
 
@@ -168,6 +170,7 @@ export async function listAdminAlbums(
         photoCount: album.photoCount,
         photoBytes: album.photoBytes,
         createdAt: album.createdAt,
+        reviewStatus: album.reviewStatus,
         rescuedAt: album.rescuedAt,
         scheduledDeletionAt: album.scheduledDeletionAt,
         deletedAt: album.deletedAt,
@@ -236,6 +239,7 @@ export async function listAdminAlbums(
         ? row.scheduledDeletionAt.toISOString()
         : null,
       status: albumStatus({ ...row, volumes: own }),
+      reviewStatus: row.reviewStatus,
       storage,
     }
   })

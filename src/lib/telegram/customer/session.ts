@@ -12,6 +12,7 @@ export type CustomerSessionStep =
   | 'contact_nu_image'
 
 export interface CustomerFormDraft {
+  submissionKey?: string
   eventName?: string
   organization?: string
   eventDateIso?: string
@@ -27,6 +28,7 @@ export interface CustomerSessionData {
   contactRequestId?: number
   contactGroupMessageId?: number
   createdAt?: number
+  lastUpdateId?: number
 }
 
 const CUSTOMER_SESSION_PREFIX = 'customer-session'

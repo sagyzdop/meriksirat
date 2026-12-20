@@ -33,7 +33,7 @@ export const getBookingStatsFn = createServerFn({ method: 'GET' })
     const { booking } = await import('@/db/schema')
     const { and, gte, lte, sql } = await import('drizzle-orm')
 
-    const { database } = await adminContext(['admin', 'manager'])
+    const { database } = await adminContext(['canViewDashboard'])
 
     const { start, endOfRange } = resolveRange(data.startDate, data.endDate)
     const rows = await database
@@ -69,7 +69,7 @@ export const getAlbumStatsFn = createServerFn({ method: 'GET' })
     const { album } = await import('@/db/schema')
     const { and, gte, isNull, lte } = await import('drizzle-orm')
 
-    const { database } = await adminContext(['admin', 'manager'])
+    const { database } = await adminContext(['canViewDashboard'])
 
     const { start, endOfRange } = resolveRange(data.startDate, data.endDate)
     const rangeAlbums = await database
@@ -153,7 +153,7 @@ export const getMemberStatsFn = createServerFn({ method: 'GET' }).handler(
     const { user } = await import('@/db/schema')
     const { eq, gte, isNull, or, sql } = await import('drizzle-orm')
 
-    const { database } = await adminContext(['admin', 'manager'])
+    const { database } = await adminContext(['canViewDashboard'])
 
     const now = new Date()
     const monthStart = new Date(now.getFullYear(), now.getMonth(), 1)
@@ -207,7 +207,7 @@ export const getFlamekeeperStatsFn = createServerFn({ method: 'GET' }).handler(
       await import('@/lib/pool/server')
     const { isPoolLow, poolStats } = await import('@/lib/pool/placement')
 
-    const { database } = await adminContext(['admin', 'manager'])
+    const { database } = await adminContext(['canViewDashboard'])
 
     const [stateRows, fks, capBytes, alertPercent] = await Promise.all([
       database
@@ -262,7 +262,7 @@ export const getAdminDashboardAlertsFn = createServerFn({
   const { eq, and, gte, lte, gt, ne, or, isNull, sql } =
     await import('drizzle-orm')
 
-  const { database } = await adminContext(['admin', 'manager'])
+  const { database } = await adminContext(['canViewDashboard'])
 
   const now = new Date()
   const in15Minutes = new Date(now.getTime() + 15 * 60 * 1000)

@@ -10,11 +10,13 @@ import { adminDashboardQueries } from '@/lib/admin/dashboard-queries'
 import { Page } from '@/components/admin/members/$userId'
 import { LoadingOverlay } from '@/components/shared/loading-overlay'
 import type { AdminUserAlbumsFilters } from '@/lib/admin/dashboard-types'
+import { hasPermission } from '@/lib/roles/permissions'
 import { UserError } from '@/lib/user-error'
 
 const searchSchema = z.object({
   albumSearch: AdminAlbumFiltersShape.search,
   albumStatus: AdminAlbumFiltersShape.status,
+  albumReview: AdminAlbumFiltersShape.review,
   albumStorage: AdminAlbumFiltersShape.storage,
   albumStartDate: AdminAlbumFiltersShape.startDate,
   albumEndDate: AdminAlbumFiltersShape.endDate,
@@ -34,6 +36,7 @@ function userAlbumsFilters(
     userId,
     search: search.albumSearch,
     status: search.albumStatus,
+    review: search.albumReview,
     storage: search.albumStorage,
     startDate: search.albumStartDate,
     endDate: search.albumEndDate,
@@ -86,6 +89,8 @@ function RouteComponent() {
       <Page
         user={user}
         canBan={viewer.role === 'admin'}
+        canManageRoles={viewer.role === 'admin'}
+        canViewMemberStats={hasPermission(viewer, 'canViewMemberStats')}
         viewerId={viewer.id}
         albums={albumsResponse?.albums ?? []}
         albumsPagination={

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import type { Permission } from '@/lib/roles/permissions'
 
 // Admin user interface
 export interface AdminUser {
@@ -6,6 +7,7 @@ export interface AdminUser {
   name: string
   email: string
   role: 'user' | 'manager' | 'admin'
+  permissions: Permission[]
   clearanceLevel: number
   status: string
   firstName: string | null

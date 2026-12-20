@@ -17,6 +17,7 @@ export function emptyRequestsResponse(filters: {
       hasPrev: false,
     },
     canTakeRequests: false,
+    canManageRequests: false,
   }
 }
 

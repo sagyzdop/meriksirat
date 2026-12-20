@@ -142,6 +142,8 @@
     "vars": {
       "BETTER_AUTH_URL": "https://dev.nuimg.sagyzdop.com",
       "DEV": "true",
+      "REQUEST_SHARED_PREVIEW": "true",
+      "TELEGRAM_REQUEST_DRY_RUN": "true",
       "GOOGLE_MASTER_EMAIL": "nu_image@nu.edu.kz",
       "TELEGRAM_APPLICATIONS_CHAT_ID": "-5198955244",
       "TELEGRAM_MEMBER_BOT_USERNAME": "MerikSiratTestBot",

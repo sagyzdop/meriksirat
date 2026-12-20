@@ -89,6 +89,9 @@ export interface RequestSummary {
   defaultDeadline: string
   createdAt: string
   cancelledAt: string | null
+  rejectionReason?: string | null
+  updatedAt?: string
+  linkedAlbums?: { id: string; title: string; reviewStatus: string }[]
   customerName: string
   customerHandle: string
   assignedPhotographers: RequestAssignedPhotographer[]
@@ -126,6 +129,7 @@ export interface PaginatedRequestsResponse {
   data: RequestSummary[]
   pagination: PageInfo
   canTakeRequests: boolean
+  canManageRequests?: boolean
 }
 
 export const ASSIGNMENT_SORT_FIELDS = [
@@ -165,4 +169,12 @@ export const AssignmentIdSchema = z.object({
 export const RespondSwapSchema = z.object({
   assignmentId: z.number().int().positive(),
   accept: z.boolean(),
+})
+
+export const ManageRequestSchema = z.object({
+  requestId: z.number().int().positive(),
+  action: z.enum(['complete', 'reject', 'reopen']),
+  reason: z.string().trim().max(2000).optional(),
+  confirmIncompleteAlbums: z.boolean().optional(),
+  expectedUpdatedAt: z.string().datetime(),
 })
