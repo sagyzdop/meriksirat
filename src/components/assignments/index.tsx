@@ -9,9 +9,6 @@ import {
   Calendar,
   Check,
   ChevronRight,
-  Clock,
-  MapPin,
-  User,
   X,
 } from 'lucide-react'
 import { toast } from 'sonner'
@@ -25,8 +22,10 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from '@/components/ui/collapsible'
+import { Table, TableBody } from '@/components/ui/table'
 import { DataTableFacetedFilter } from '@/components/shared/data-table-faceted-filter'
 import { DateRangeFilter } from '@/components/shared/date-range-filter'
+import { DetailRow } from '@/components/shared/detail-row'
 import { LoadingOverlay } from '@/components/shared/loading-overlay'
 import { SearchInput } from '@/components/shared/search-input'
 import { ServerDataTablePagination } from '@/components/shared/data-table/server-data-table-pagination'
@@ -65,6 +64,7 @@ interface PageProps {
   incomingSwaps: IncomingSwapOffer[]
   swapCandidates: SwapCandidate[]
   filters: AssignmentFilters
+  currentUserId: string
   isLoading?: boolean
   error?: unknown
 }
@@ -94,6 +94,7 @@ export function Page({
   incomingSwaps,
   swapCandidates,
   filters,
+  currentUserId,
   isLoading = false,
   error,
 }: PageProps) {
@@ -243,7 +244,7 @@ export function Page({
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:flex-wrap sm:items-center">
             <SearchInput
-              placeholder="Search event, org, customer, #id..."
+              placeholder="Search assignments, org..."
               value={filters.search}
               onChange={(value) =>
                 updateSearch({ search: value || undefined, page: 1 })
@@ -353,13 +354,15 @@ export function Page({
                 item.effectiveDeadline,
                 item.displayStatus
               )
+              const subtitle = item.pendingSwapTarget
+                ? `${item.organization} · Swap pending with ${item.pendingSwapTarget.handle}`
+                : item.organization
 
               return (
                 <RequestCollapsibleRow
                   key={item.id}
-                  requestId={item.requestId}
                   eventName={item.eventName}
-                  organization={item.organization}
+                  organization={subtitle}
                   eventDate={item.eventDate}
                   eventTime={item.eventTime}
                   status={item.displayStatus}
@@ -405,38 +408,35 @@ export function Page({
                     reward={item.reward}
                     deadline={item.effectiveDeadline}
                     isDeadlineOverdue={isOverdue}
+                    status={item.displayStatus}
                     photographersNeeded={item.photographersNeeded}
-                    assignedPhotographers={item.assignedPhotographers}
+                    photographers={item.photographers}
+                    currentUserId={currentUserId}
                     customerName={item.customerName}
                     customerHandle={item.customerHandle}
-                    metaLine={`Assigned on ${formatDate(item.assignedAt)}`}
+                    metaLine={
+                      item.pendingSwapTarget
+                        ? `Assigned on ${formatDate(item.assignedAt)} · Swap offer pending with ${item.pendingSwapTarget.displayName} (${item.pendingSwapTarget.handle})`
+                        : `Assigned on ${formatDate(item.assignedAt)}`
+                    }
                     footer={
                       isActive ? (
                         item.pendingSwapTarget ? (
-                          <>
-                            <span className="text-xs text-muted-foreground">
-                              Swap offer pending with{' '}
-                              <span className="font-medium text-foreground">
-                                {item.pendingSwapTarget.displayName} (
-                                {item.pendingSwapTarget.handle})
-                              </span>
-                            </span>
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              className="w-full sm:ml-auto sm:w-auto"
-                              disabled={cancelSwapMutation.isPending}
-                              onClick={() => cancelSwapMutation.mutate(item.id)}
-                            >
-                              <X className="mr-1.5 h-3.5 w-3.5" />
-                              Cancel swap
-                            </Button>
-                          </>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="w-full sm:w-auto"
+                            disabled={cancelSwapMutation.isPending}
+                            onClick={() => cancelSwapMutation.mutate(item.id)}
+                          >
+                            <X className="mr-1.5 h-3.5 w-3.5" />
+                            Cancel swap
+                          </Button>
                         ) : (
                           <Button
                             size="sm"
                             variant="outline"
-                            className="w-full sm:ml-auto sm:w-auto"
+                            className="w-full sm:w-auto"
                             onClick={() => {
                               setSwapTargetAssignment(item)
                               setSelectedCandidateId('')
@@ -513,19 +513,14 @@ function IncomingSwapRow({
           className="group flex cursor-pointer items-center gap-2 px-4 py-3 transition-colors hover:bg-muted/50 sm:gap-3"
         >
           <div className="min-w-0 flex-1">
-            <div className="flex items-baseline gap-1.5">
-              <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
-                #{offer.requestId}
-              </span>
-              <span className="truncate font-medium">{offer.eventName}</span>
-            </div>
+            <div className="truncate font-medium">{offer.eventName}</div>
             <div className="truncate text-xs text-muted-foreground">
               Offered by {offer.requesterName} ({offer.requesterHandle}) ·{' '}
               {offer.organization}
             </div>
           </div>
 
-          <div className="ml-auto hidden shrink-0 items-center gap-1.5 rounded-md bg-muted px-2 py-1 text-xs tabular-nums sm:flex">
+          <div className="ml-auto hidden shrink-0 items-center gap-1.5 rounded-sm bg-muted px-2 py-1 text-xs tabular-nums sm:flex">
             <Calendar className="h-3 w-3 shrink-0 text-muted-foreground" />
             <span className="text-muted-foreground">
               {formatDate(offer.eventDate)}
@@ -564,47 +559,29 @@ function IncomingSwapRow({
       </CollapsibleTrigger>
       <CollapsibleContent>
         <div className="space-y-3 border-t px-4 py-3.5 text-sm">
-          <div className="grid gap-2.5 rounded-md border bg-card px-3 py-2.5 sm:grid-cols-2">
-            <div className="flex items-start gap-2">
-              <Calendar className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
-              <div>
-                <span className="text-xs text-muted-foreground">
-                  Event date
-                </span>
-                <div className="font-medium tabular-nums">
+          <div className="overflow-hidden rounded-md border bg-popover">
+            <Table>
+              <TableBody>
+                <DetailRow label="Schedule" valueClassName="tabular-nums">
                   {formatDate(offer.eventDate)} · {offer.eventTime}
-                </div>
-              </div>
-            </div>
-            <div className="flex items-start gap-2">
-              <Clock className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
-              <div>
-                <span className="text-xs text-muted-foreground">
-                  Album deadline
-                </span>
-                <div className="font-medium tabular-nums">
+                </DetailRow>
+                <DetailRow
+                  label="Location"
+                  valueClassName="whitespace-normal break-words"
+                >
+                  {offer.location}
+                </DetailRow>
+                <DetailRow label="Album Deadline" valueClassName="tabular-nums">
                   {formatDate(offer.effectiveDeadline)}
-                </div>
-              </div>
-            </div>
-            <div className="flex items-start gap-2">
-              <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
-              <div>
-                <span className="text-xs text-muted-foreground">Location</span>
-                <div>{offer.location}</div>
-              </div>
-            </div>
-            <div className="flex items-start gap-2">
-              <User className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
-              <div>
-                <span className="text-xs text-muted-foreground">
-                  Offered by
-                </span>
-                <div>
+                </DetailRow>
+                <DetailRow
+                  label="Offered by"
+                  valueClassName="whitespace-normal break-words"
+                >
                   {offer.requesterName} ({offer.requesterHandle})
-                </div>
-              </div>
-            </div>
+                </DetailRow>
+              </TableBody>
+            </Table>
           </div>
           <div className="flex flex-wrap justify-end gap-2">
             <Button

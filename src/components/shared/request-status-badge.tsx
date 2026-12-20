@@ -21,57 +21,48 @@ export const requestStatusConfig: Record<
 > = {
   pending: {
     label: 'Pending',
-    color:
-      'bg-slate-50 text-slate-700 border-slate-200 dark:bg-slate-900/50 dark:text-slate-300 dark:border-slate-700',
-    dot: 'bg-slate-400',
+    color: 'bg-muted text-muted-foreground border-border',
+    dot: 'bg-muted-foreground',
   },
   partially_taken: {
-    label: 'Partially assigned',
-    color:
-      'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800',
-    dot: 'bg-amber-500',
+    label: 'Partially taken',
+    color: 'bg-warning-subtle text-warning border-warning',
+    dot: 'bg-warning',
   },
   taken: {
-    label: 'Assigned',
-    color:
-      'bg-green-50 text-green-700 border-green-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800',
-    dot: 'bg-emerald-500',
+    label: 'Taken',
+    color: 'bg-success-subtle text-success border-success',
+    dot: 'bg-success',
   },
   submitted: {
     label: 'Submitted',
-    color:
-      'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/50 dark:text-blue-300 dark:border-blue-800',
-    dot: 'bg-blue-500',
+    color: 'bg-info-subtle text-info border-info',
+    dot: 'bg-info',
   },
   revision_required: {
     label: 'Revision required',
-    color:
-      'bg-orange-50 text-orange-700 border-orange-200 dark:bg-orange-950/50 dark:text-orange-300 dark:border-orange-800',
-    dot: 'bg-orange-500',
+    color: 'bg-warning-subtle text-warning border-warning',
+    dot: 'bg-warning',
   },
   quality_approved: {
     label: 'Quality approved',
-    color:
-      'bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-950/50 dark:text-purple-300 dark:border-purple-800',
-    dot: 'bg-purple-500',
+    color: 'bg-primary-subtle text-primary border-primary',
+    dot: 'bg-primary',
   },
   published: {
     label: 'Published',
-    color:
-      'bg-teal-50 text-teal-700 border-teal-200 dark:bg-teal-950/50 dark:text-teal-300 dark:border-teal-800',
-    dot: 'bg-teal-500',
+    color: 'bg-success-subtle text-success border-success',
+    dot: 'bg-success',
   },
   replaced: {
     label: 'Replaced',
-    color:
-      'bg-slate-50 text-slate-700 border-slate-200 dark:bg-slate-900/50 dark:text-slate-300 dark:border-slate-700',
-    dot: 'bg-slate-400',
+    color: 'bg-muted text-muted-foreground border-border',
+    dot: 'bg-muted-foreground',
   },
   cancelled: {
     label: 'Cancelled',
-    color:
-      'bg-red-50 text-red-700 border-red-200 dark:bg-red-950/50 dark:text-red-300 dark:border-red-800',
-    dot: 'bg-red-500',
+    color: 'bg-destructive-subtle text-destructive border-destructive',
+    dot: 'bg-destructive',
   },
 }
 
@@ -81,6 +72,26 @@ export function getRequestStatusConfig(
   return requestStatusConfig[status] ?? requestStatusConfig.pending
 }
 
+export function formatRequestStatusBadgeLabel(
+  status: RequestBadgeStatus,
+  assignedCount?: number,
+  photographersNeeded?: number
+): string {
+  const hasSlots =
+    assignedCount !== undefined &&
+    photographersNeeded !== undefined &&
+    photographersNeeded > 0
+  if (hasSlots) {
+    if (status === 'pending') {
+      return `${assignedCount}/${photographersNeeded} pending`
+    }
+    if (status === 'partially_taken' || status === 'taken') {
+      return `${assignedCount}/${photographersNeeded} taken`
+    }
+  }
+  return getRequestStatusConfig(status).label
+}
+
 function makeDotIcon(dotClass: string) {
   return function StatusDotIcon({ className }: { className?: string }) {
     return (
@@ -88,7 +99,7 @@ function makeDotIcon(dotClass: string) {
         className={cn('inline-flex items-center justify-center', className)}
         aria-hidden="true"
       >
-        <span className={cn('size-2 rounded-full', dotClass)} />
+        <span className={cn('size-1.5 rounded-full', dotClass)} />
       </span>
     )
   }
@@ -112,34 +123,55 @@ export const ASSIGNMENT_STATUS_FILTER_OPTIONS = ASSIGNMENT_DISPLAY_STATUSES.map(
 
 interface RequestStatusBadgeProps {
   status: RequestBadgeStatus
+  assignedCount?: number
+  photographersNeeded?: number
   mobileDot?: boolean
   className?: string
 }
 
 export function RequestStatusBadge({
   status,
+  assignedCount,
+  photographersNeeded,
   mobileDot = false,
   className,
 }: RequestStatusBadgeProps) {
   const config = getRequestStatusConfig(status)
+  const label = formatRequestStatusBadgeLabel(
+    status,
+    assignedCount,
+    photographersNeeded
+  )
+  const hasSlotFraction =
+    assignedCount !== undefined &&
+    photographersNeeded !== undefined &&
+    photographersNeeded > 0 &&
+    (status === 'pending' || status === 'partially_taken' || status === 'taken')
 
   return (
     <Badge
       variant="outline"
       className={cn(
-        'h-6 shrink-0 gap-1.5 rounded-full px-2.5 text-xs font-medium',
+        'h-6 shrink-0 gap-1.5 rounded-full px-2.5 text-xs font-medium tabular-nums',
         config.color,
         className
       )}
-      title={config.label}
+      title={label}
     >
       <span
-        className={cn('size-2 shrink-0 rounded-full', config.dot)}
+        className={cn('size-1.5 shrink-0 rounded-full', config.dot)}
         aria-hidden="true"
       />
-      <span className={cn(mobileDot && 'hidden sm:inline')}>
-        {config.label}
-      </span>
+      {mobileDot && hasSlotFraction ? (
+        <>
+          <span className="sm:hidden">
+            {assignedCount}/{photographersNeeded}
+          </span>
+          <span className="hidden sm:inline">{label}</span>
+        </>
+      ) : (
+        <span className={cn(mobileDot && 'hidden sm:inline')}>{label}</span>
+      )}
     </Badge>
   )
 }

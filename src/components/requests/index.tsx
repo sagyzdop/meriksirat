@@ -1,14 +1,7 @@
 import * as React from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
-import {
-  ArrowDown,
-  ArrowUp,
-  ArrowUpDown,
-  Camera,
-  ClipboardList,
-  X,
-} from 'lucide-react'
+import { ArrowDown, ArrowUp, ArrowUpDown, ClipboardList, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { PageContainer } from '@/components/layout/page-container'
 import { PageHeader } from '@/components/layout/page-header'
@@ -150,7 +143,7 @@ export function Page({
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:flex-wrap sm:items-center">
             <SearchInput
-              placeholder="Search event, org, customer, #id..."
+              placeholder="Search requests, org..."
               value={filters.search}
               onChange={(value) =>
                 updateSearch({ search: value || undefined, page: 1 })
@@ -247,14 +240,10 @@ export function Page({
                 item.defaultDeadline,
                 item.status
               )
-              const photographerLabels = item.assignedPhotographers.map((p) =>
-                p.userId === currentUserId ? `${p.handle} (You)` : p.handle
-              )
 
               return (
                 <RequestCollapsibleRow
                   key={item.id}
-                  requestId={item.id}
                   eventName={item.eventName}
                   organization={item.organization}
                   eventDate={item.eventDate}
@@ -272,8 +261,7 @@ export function Page({
                         disabled={takeMutation.isPending}
                         onClick={() => setTakeTarget(item)}
                       >
-                        <Camera className="h-3.5 w-3.5" />
-                        <span className="hidden sm:inline">Take</span>
+                        Take
                       </Button>
                     ) : isMine ? (
                       <Badge variant="secondary" className="h-6 text-xs">
@@ -289,8 +277,10 @@ export function Page({
                     reward={item.reward}
                     deadline={item.defaultDeadline}
                     isDeadlineOverdue={isOverdue}
+                    status={item.status}
                     photographersNeeded={item.photographersNeeded}
-                    assignedPhotographers={photographerLabels}
+                    photographers={item.assignedPhotographers}
+                    currentUserId={currentUserId}
                     customerName={item.customerName}
                     customerHandle={item.customerHandle}
                     metaLine={`Submitted on ${formatDate(item.createdAt)}${
@@ -300,34 +290,29 @@ export function Page({
                     }`}
                     footer={
                       <>
-                        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                          {isMine && (
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              className="w-full sm:w-auto"
-                              asChild
-                            >
-                              <Link to="/assignments">
-                                <ClipboardList className="mr-1.5 h-3.5 w-3.5" />
-                                Manage in My Assignments
-                              </Link>
-                            </Button>
-                          )}
-                        </div>
-                        <div className="flex flex-col gap-2 sm:ml-auto sm:flex-row sm:items-center">
-                          {canTake && (
-                            <Button
-                              size="sm"
-                              className="w-full sm:w-auto"
-                              disabled={takeMutation.isPending}
-                              onClick={() => setTakeTarget(item)}
-                            >
-                              <Camera className="mr-1.5 h-3.5 w-3.5" />
-                              Take request
-                            </Button>
-                          )}
-                        </div>
+                        {isMine && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="w-full sm:w-auto"
+                            asChild
+                          >
+                            <Link to="/assignments">
+                              <ClipboardList className="mr-1.5 h-3.5 w-3.5" />
+                              Manage in My Assignments
+                            </Link>
+                          </Button>
+                        )}
+                        {canTake && (
+                          <Button
+                            size="sm"
+                            className="w-full sm:w-auto"
+                            disabled={takeMutation.isPending}
+                            onClick={() => setTakeTarget(item)}
+                          >
+                            Take request
+                          </Button>
+                        )}
                       </>
                     }
                   />
@@ -356,7 +341,9 @@ export function Page({
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Take Request #{takeTarget?.id}?</AlertDialogTitle>
+            <AlertDialogTitle>
+              Take &ldquo;{takeTarget?.eventName}&rdquo;?
+            </AlertDialogTitle>
             <AlertDialogDescription>
               {takeTarget
                 ? `You will be assigned as a photographer for ${takeTarget.eventName} (${formatDate(takeTarget.eventDate)} · ${takeTarget.eventTime}). Default album deadline is ${formatDate(takeTarget.defaultDeadline)}.`

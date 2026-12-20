@@ -26,6 +26,7 @@ export interface AssignmentSummary {
   photographersNeeded: number
   assignedPhotographers: string[]
   assignedUserIds: string[]
+  photographers: RequestAssignedPhotographer[]
   customerName: string
   customerHandle: string
   pendingSwapTarget: {
@@ -72,6 +73,7 @@ export interface RequestAssignedPhotographer {
   userId: string
   displayName: string
   handle: string
+  image: string | null
 }
 
 export interface RequestSummary {
