@@ -65,7 +65,7 @@ export async function managePhotoRequest(
     .update(photoRequest)
     .set({
       ...updates,
-      workflowVersion: 1,
+      workflowVersion: sql`${photoRequest.workflowVersion} + 1`,
       lastActorId: actor.id,
       updatedAt: now,
     })

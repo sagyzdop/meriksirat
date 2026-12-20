@@ -1,4 +1,4 @@
-import { and, desc, eq, isNull } from 'drizzle-orm'
+import { and, desc, eq, isNull, sql } from 'drizzle-orm'
 import { db } from '@/db'
 import { photoRequest } from '@/db/schema'
 import { loadAssignedHandlesByRequestIds } from '@/lib/requests/card-sync'
@@ -209,7 +209,7 @@ async function cancelOwnedRequest(
       cancelledAt: new Date(),
       cancelledBy: 'customer',
       lastActorId: chatId,
-      workflowVersion: 1,
+      workflowVersion: sql`${photoRequest.workflowVersion} + 1`,
     })
     .where(
       and(

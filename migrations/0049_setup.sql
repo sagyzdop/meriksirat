@@ -96,7 +96,7 @@ END;
 --> statement-breakpoint
 CREATE TRIGGER photo_request_close_slots
 AFTER UPDATE OF completed_at, rejected_at, cancelled_at ON photo_request
-WHEN NEW.workflow_version = 1 AND (NEW.completed_at IS NOT NULL OR NEW.rejected_at IS NOT NULL OR NEW.cancelled_at IS NOT NULL)
+WHEN NEW.workflow_version > OLD.workflow_version AND (NEW.completed_at IS NOT NULL OR NEW.rejected_at IS NOT NULL OR NEW.cancelled_at IS NOT NULL)
 BEGIN
   UPDATE request_assignment SET replacement_to_user_id = NULL, replacement_requested_at = NULL,
     last_swap_outcome = NULL
@@ -107,7 +107,7 @@ END;
 --> statement-breakpoint
 CREATE TRIGGER request_assignment_accept_guard
 BEFORE UPDATE OF status ON request_assignment
-WHEN OLD.status = 'assigned' AND NEW.status = 'replaced' AND NEW.workflow_version = 1 AND OLD.replacement_to_user_id IS NOT NULL
+WHEN OLD.status = 'assigned' AND NEW.status = 'replaced' AND NEW.workflow_version > OLD.workflow_version AND NEW.last_swap_outcome='accepted' AND OLD.replacement_to_user_id IS NOT NULL
   AND NOT EXISTS (
     SELECT 1 FROM photo_request r
     JOIN user sender ON sender.id = OLD.photographer_user_id
@@ -127,7 +127,7 @@ END;
 --> statement-breakpoint
 CREATE TRIGGER request_assignment_apply_swap
 AFTER UPDATE OF status ON request_assignment
-WHEN OLD.status = 'assigned' AND NEW.status = 'replaced' AND NEW.workflow_version = 1 AND OLD.replacement_to_user_id IS NOT NULL
+WHEN OLD.status = 'assigned' AND NEW.status = 'replaced' AND NEW.workflow_version > OLD.workflow_version AND NEW.last_swap_outcome='accepted' AND OLD.replacement_to_user_id IS NOT NULL
 BEGIN
   INSERT INTO request_assignment (request_id, photographer_user_id, status, deadline, assigned_at, workflow_version, reminder_generation)
   VALUES (OLD.request_id, OLD.replacement_to_user_id, 'assigned', OLD.deadline,
@@ -144,7 +144,7 @@ END;
 --> statement-breakpoint
 CREATE TRIGGER request_assignment_swap_offer_audit
 AFTER UPDATE OF replacement_to_user_id ON request_assignment
-WHEN NEW.workflow_version=1 AND NEW.last_swap_outcome='offered'
+WHEN NEW.workflow_version > OLD.workflow_version AND NEW.last_swap_outcome='offered'
   AND NEW.replacement_to_user_id IS NOT NULL AND NEW.replacement_to_user_id IS NOT OLD.replacement_to_user_id
 BEGIN
   INSERT INTO request_action VALUES (lower(hex(randomblob(16))),NEW.request_id,'swap_offer',
@@ -158,7 +158,7 @@ END;
 --> statement-breakpoint
 CREATE TRIGGER request_assignment_swap_resolve_audit
 AFTER UPDATE OF replacement_to_user_id ON request_assignment
-WHEN NEW.workflow_version=1 AND NEW.last_swap_outcome IN ('cancelled','declined')
+WHEN NEW.workflow_version > OLD.workflow_version AND NEW.last_swap_outcome IN ('cancelled','declined')
   AND OLD.replacement_to_user_id IS NOT NULL AND NEW.replacement_to_user_id IS NULL
 BEGIN
   INSERT INTO request_action VALUES (lower(hex(randomblob(16))),NEW.request_id,'swap_'||NEW.last_swap_outcome,
@@ -190,7 +190,7 @@ END;
 --> statement-breakpoint
 CREATE TRIGGER photo_request_closed_audit
 AFTER UPDATE OF completed_at,rejected_at,cancelled_at ON photo_request
-WHEN NEW.workflow_version=1 AND
+WHEN NEW.workflow_version > OLD.workflow_version AND
   (NEW.completed_at IS NOT OLD.completed_at OR NEW.rejected_at IS NOT OLD.rejected_at OR NEW.cancelled_at IS NOT OLD.cancelled_at)
 BEGIN
   INSERT INTO request_action VALUES (lower(hex(randomblob(16))),NEW.id,

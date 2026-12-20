@@ -105,7 +105,7 @@ export async function proposeAssignmentSwap(
     .set({
       replacementToUserId: target.id,
       replacementRequestedAt: new Date(),
-      workflowVersion: 1,
+      workflowVersion: sql`${requestAssignment.workflowVersion} + 1`,
       lastActionBy: input.requesterUserId,
       lastSwapOutcome: 'offered',
     })
@@ -153,7 +153,7 @@ export async function cancelAssignmentSwap(
     .set({
       replacementToUserId: null,
       replacementRequestedAt: null,
-      workflowVersion: 1,
+      workflowVersion: sql`${requestAssignment.workflowVersion} + 1`,
       lastActionBy: input.requesterUserId,
       lastSwapOutcome: 'cancelled',
     })
@@ -199,7 +199,7 @@ export async function respondToAssignmentSwap(
         ...(input.accept ? { status: 'replaced' as const } : {}),
         replacementToUserId: null,
         replacementRequestedAt: null,
-        workflowVersion: 1,
+        workflowVersion: sql`${requestAssignment.workflowVersion} + 1`,
         lastActionBy: input.targetUserId,
         lastSwapOutcome: input.accept ? 'accepted' : 'declined',
       })
