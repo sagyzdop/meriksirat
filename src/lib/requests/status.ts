@@ -55,8 +55,8 @@ export const DEFAULT_ASSIGNMENT_STATUS_FILTER = [
 
 export const REQUEST_STATUS_TEXT_LABELS: Record<PhotoRequestStatus, string> = {
   pending: 'Pending',
-  partially_taken: 'Partially assigned',
-  taken: 'Assigned',
+  partially_taken: 'Partially taken',
+  taken: 'Taken',
   submitted: 'Submitted',
   revision_required: 'Revision required',
   quality_approved: 'Quality approved',
@@ -68,8 +68,8 @@ export const ASSIGNMENT_STATUS_TEXT_LABELS: Record<
   AssignmentDisplayStatus,
   string
 > = {
-  partially_taken: 'Partially assigned',
-  taken: 'Assigned',
+  partially_taken: 'Partially taken',
+  taken: 'Taken',
   submitted: 'Submitted',
   revision_required: 'Revision required',
   quality_approved: 'Quality approved',

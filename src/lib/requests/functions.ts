@@ -106,7 +106,11 @@ export const getMyAssignmentsFn = createServerFn({ method: 'GET' }).handler(
     const requestIds = [...new Set(rows.map((r) => r.request.id))]
     const assignedByRequest = new Map<
       number,
-      { handles: string[]; userIds: string[] }
+      {
+        handles: string[]
+        userIds: string[]
+        photographers: RequestAssignedPhotographer[]
+      }
     >()
     if (requestIds.length > 0) {
       const assignedRows = await database
@@ -117,6 +121,7 @@ export const getMyAssignmentsFn = createServerFn({ method: 'GET' }).handler(
           firstName: schema.user.firstName,
           lastName: schema.user.lastName,
           telegramUsername: schema.user.telegramUsername,
+          image: schema.user.image,
         })
         .from(schema.requestAssignment)
         .innerJoin(
@@ -138,9 +143,17 @@ export const getMyAssignmentsFn = createServerFn({ method: 'GET' }).handler(
         const entry = assignedByRequest.get(assignedRow.requestId) ?? {
           handles: [],
           userIds: [],
+          photographers: [],
         }
-        entry.handles.push(cardSync.formatPhotographerHandle(assignedRow))
+        const handle = cardSync.formatPhotographerHandle(assignedRow)
+        entry.handles.push(handle)
         entry.userIds.push(assignedRow.userId)
+        entry.photographers.push({
+          userId: assignedRow.userId,
+          displayName: formatUserDisplayName(assignedRow),
+          handle,
+          image: assignedRow.image,
+        })
         assignedByRequest.set(assignedRow.requestId, entry)
       }
     }
@@ -180,6 +193,7 @@ export const getMyAssignmentsFn = createServerFn({ method: 'GET' }).handler(
       const assignedEntry = assignedByRequest.get(request.id) ?? {
         handles: [],
         userIds: [],
+        photographers: [],
       }
       const requestStatus = statusMod.derivePhotoRequestStatus({
         cancelledAt: request.cancelledAt,
@@ -212,6 +226,7 @@ export const getMyAssignmentsFn = createServerFn({ method: 'GET' }).handler(
         photographersNeeded: request.photographersNeeded,
         assignedPhotographers: assignedEntry.handles,
         assignedUserIds: assignedEntry.userIds,
+        photographers: assignedEntry.photographers,
         customerName: request.customerName,
         customerHandle: formatCustomerHandle(
           request.customerName,
@@ -415,6 +430,7 @@ export const getAllRequestsFn = createServerFn({ method: 'GET' })
           firstName: schema.user.firstName,
           lastName: schema.user.lastName,
           telegramUsername: schema.user.telegramUsername,
+          image: schema.user.image,
         })
         .from(schema.requestAssignment)
         .innerJoin(
@@ -437,6 +453,7 @@ export const getAllRequestsFn = createServerFn({ method: 'GET' })
           userId: row.userId,
           displayName: formatUserDisplayName(row),
           handle: cardSync.formatPhotographerHandle(row),
+          image: row.image,
         })
         if (row.userId === userId) {
           entry.myAssignmentId = row.assignmentId

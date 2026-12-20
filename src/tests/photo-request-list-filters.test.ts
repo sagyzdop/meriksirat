@@ -13,6 +13,7 @@ import {
   DEFAULT_REQUEST_STATUS_FILTER,
   getAssignmentDisplayStatus,
 } from '@/lib/requests/status'
+import { formatRequestStatusBadgeLabel } from '@/components/shared/request-status-badge'
 import type {
   AssignmentFilters,
   AssignmentSummary,
@@ -57,7 +58,7 @@ const sampleRequests: RequestSummary[] = [
     customerName: 'Timur',
     customerHandle: '@timur_acm',
     assignedPhotographers: [
-      { userId: 'u1', displayName: 'Alikhan', handle: '@alikhan' },
+      { userId: 'u1', displayName: 'Alikhan', handle: '@alikhan', image: null },
     ],
     myAssignmentId: 5,
     myPendingSwapTarget: null,
@@ -101,6 +102,9 @@ const sampleAssignments: AssignmentSummary[] = [
     photographersNeeded: 2,
     assignedPhotographers: ['@alikhan'],
     assignedUserIds: ['u1'],
+    photographers: [
+      { userId: 'u1', displayName: 'Alikhan', handle: '@alikhan', image: null },
+    ],
     customerName: 'Timur',
     customerHandle: '@timur_acm',
     pendingSwapTarget: null,
@@ -122,6 +126,9 @@ const sampleAssignments: AssignmentSummary[] = [
     photographersNeeded: 1,
     assignedPhotographers: ['@bekzat'],
     assignedUserIds: ['u2'],
+    photographers: [
+      { userId: 'u2', displayName: 'Bekzat', handle: '@bekzat', image: null },
+    ],
     customerName: 'Madina',
     customerHandle: '@madina',
     pendingSwapTarget: null,
@@ -228,6 +235,18 @@ describe('request and assignment filters', () => {
         normalizeAssignmentFilters(defaultAssignmentFilters)
       )
     ).toBe(false)
+  })
+  it('formats merged slot counts for pending, partially_taken, and taken statuses', () => {
+    expect(formatRequestStatusBadgeLabel('pending', 0, 2)).toBe('0/2 pending')
+    expect(formatRequestStatusBadgeLabel('partially_taken', 1, 2)).toBe(
+      '1/2 taken'
+    )
+    expect(formatRequestStatusBadgeLabel('taken', 2, 2)).toBe('2/2 taken')
+    expect(formatRequestStatusBadgeLabel('submitted', 1, 1)).toBe('Submitted')
+    expect(formatRequestStatusBadgeLabel('taken')).toBe('Taken')
+    expect(formatRequestStatusBadgeLabel('partially_taken')).toBe(
+      'Partially taken'
+    )
   })
 })
 

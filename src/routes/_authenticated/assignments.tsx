@@ -34,6 +34,7 @@ export const Route = createFileRoute('/_authenticated/assignments')({
 function RouteComponent() {
   const search = Route.useSearch()
   const filters = normalizeAssignmentFilters(search)
+  const { user } = Route.useRouteContext()
   const { data, isFetching, error } = useQuery(assignmentQueries.mine())
   const isRouterPending = useRouterState({
     select: (state) => state.status === 'pending',
@@ -46,6 +47,7 @@ function RouteComponent() {
       incomingSwaps={data?.incomingSwaps ?? []}
       swapCandidates={data?.swapCandidates ?? []}
       filters={filters}
+      currentUserId={user.id}
       isLoading={isRouterPending || isFetching}
       error={error}
     />
