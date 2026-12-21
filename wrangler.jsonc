@@ -140,7 +140,7 @@
    */
   "previews": {
     "vars": {
-      "BETTER_AUTH_URL": "https://dev.nuimg.sagyzdop.com",
+      "BETTER_AUTH_URL": "https://freeezxes-requests-64.nuimg.sagyzdop.com",
       "DEV": "true",
       "REQUEST_SHARED_PREVIEW": "true",
       "TELEGRAM_REQUEST_DRY_RUN": "true",
