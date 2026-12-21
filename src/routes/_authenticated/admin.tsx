@@ -13,7 +13,15 @@ export const Route = createFileRoute('/_authenticated/admin')({
       ['/admin/bookings', ['canManageBookings']],
       ['/admin/members/birthdays', ['canManageBirthdays']],
       ['/admin/members/violations', ['canViewMembers', 'canManageClearance']],
-      ['/admin/members', ['canViewMembers', 'canViewMemberStats']],
+      [
+        '/admin/members',
+        [
+          'canViewMembers',
+          'canViewMemberStats',
+          'canManageMembers',
+          'canManageClearance',
+        ],
+      ],
       ['/admin/flamekeepers', ['canViewFlamekeepers']],
       [
         '/admin/albums',

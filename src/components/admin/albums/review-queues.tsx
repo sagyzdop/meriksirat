@@ -1,26 +1,39 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import {
-  ArrowUpRight,
-  Calendar,
-  CheckCircle2,
-  ClipboardCheck,
-  Copy,
-  Send,
-  Users,
-} from 'lucide-react'
+import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
 import {
   getReviewQueueFn,
   transitionReviewFn,
 } from '@/lib/albums/review-functions'
 import type { ReviewAction } from '@/lib/albums/review-status'
 import { errorMessage } from '@/lib/utils'
-import { toast } from 'sonner'
+
+type Queue = 'review' | 'publication' | 'approved'
+type QueueAlbum = Awaited<ReturnType<typeof getReviewQueueFn>>[number]
 
 const dateFormatter = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'Asia/Almaty',
@@ -29,45 +42,115 @@ const dateFormatter = new Intl.DateTimeFormat('en-GB', {
   year: 'numeric',
 })
 
-export function ReviewQueue({
+const EMPTY_QUEUE: Record<Queue, string> = {
+  review: 'No albums awaiting review.',
+  approved: 'No approved albums.',
+  publication: 'No albums ready for publication.',
+}
+
+function AlbumFlags({ album }: { album: QueueAlbum }) {
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <Badge variant="outline">{album.listed ? 'Listed' : 'Unlisted'}</Badge>
+      <span className="text-xs text-muted-foreground">
+        {album.countsTowardSemesterTotal ? 'Counts' : 'Does not count'}
+      </span>
+    </div>
+  )
+}
+
+function AlbumLink({ album }: { album: QueueAlbum }) {
+  return (
+    <Link
+      to="/albums/$albumId"
+      params={{ albumId: album.id }}
+      className="font-medium hover:underline"
+    >
+      {album.title}
+    </Link>
+  )
+}
+
+function postText(album: QueueAlbum) {
+  return [
+    album.title,
+    album.description,
+    `by ${album.authors.map((author) => (author.telegramUsername ? '@' + author.telegramUsername : author.name)).join(', ')}`,
+    `${typeof window === 'undefined' ? '' : window.location.origin}/albums/${album.id}`,
+  ]
+    .filter(Boolean)
+    .join('\n\n')
+}
+
+function QueueAction({ album, queue }: { album: QueueAlbum; queue: Queue }) {
+  const [open, setOpen] = useState(false)
+  if (queue !== 'publication' && !album.canDecide)
+    return (
+      <span
+        className="text-xs text-muted-foreground"
+        title="Another reviewer must review this album"
+      >
+        Own album
+      </span>
+    )
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button size="sm" variant="outline">
+          {queue === 'review'
+            ? 'Review'
+            : queue === 'approved'
+              ? 'Edit review'
+              : 'Prepare post'}
+        </Button>
+      </DialogTrigger>
+      {open && (
+        <AlbumReviewDialog
+          album={album}
+          queue={queue}
+          onClose={() => setOpen(false)}
+        />
+      )}
+    </Dialog>
+  )
+}
+
+function AlbumReviewDialog({
+  album,
   queue,
+  onClose,
 }: {
-  queue: 'review' | 'publication' | 'approved'
+  album: QueueAlbum
+  queue: Queue
+  onClose: () => void
 }) {
   const queryClient = useQueryClient()
-  const {
-    data: albums = [],
-    isPending,
-    isError,
-    refetch,
-  } = useQuery({
-    queryKey: ['albums', 'review-queue', queue],
-    queryFn: () => getReviewQueueFn({ data: { queue } }),
-  })
-  const [deadlines, setDeadlines] = useState<Record<string, string>>({})
-  const [feedback, setFeedback] = useState<Record<string, string>>({})
-  const [confirmed, setConfirmed] = useState<Record<string, boolean>>({})
-  const [busy, setBusy] = useState<string | null>(null)
-  const review = queue !== 'publication'
+  const publication = queue === 'publication'
   const approved = queue === 'approved'
-  const [listed, setListed] = useState<Record<string, boolean>>({})
-  const [counting, setCounting] = useState<Record<string, boolean>>({})
-  async function transition(
-    albumId: string,
-    action: ReviewAction | 'settings'
-  ) {
-    setBusy(albumId)
+  const hasCoAuthors = album.authors.length > 1
+  const [revisionMode, setRevisionMode] = useState(false)
+  const requestChangesButton = useRef<HTMLButtonElement>(null)
+  const [feedback, setFeedback] = useState('')
+  const [deadline, setDeadline] = useState('')
+  const [listed, setListed] = useState(approved ? album.listed : true)
+  const [counting, setCounting] = useState(album.countsTowardSemesterTotal)
+  const [confirmed, setConfirmed] = useState(!hasCoAuthors)
+  const [busy, setBusy] = useState(false)
+
+  async function transition(action: ReviewAction | 'settings') {
+    setBusy(true)
     try {
       await transitionReviewFn({
         data: {
-          albumId,
+          albumId: album.id,
           action,
-          feedback: feedback[albumId],
+          feedback,
           revisionDeadline:
-            action === 'revision' ? deadlines[albumId] || undefined : undefined,
-          confirmedAuthors: confirmed[albumId],
-          listed: listed[albumId] ?? (action === 'approve' ? true : undefined),
-          countsTowardSemesterTotal: counting[albumId],
+            action === 'revision' ? deadline || undefined : undefined,
+          confirmedAuthors: confirmed,
+          listed,
+          countsTowardSemesterTotal: counting,
         },
       })
       await queryClient.invalidateQueries({ queryKey: ['albums'] })
@@ -80,324 +163,325 @@ export function ReviewQueue({
               ? 'Album settings saved'
               : 'Marked as posted locally'
       )
+      onClose()
     } catch (error) {
       toast.error(errorMessage(error, 'Could not update review status'))
     } finally {
-      setBusy(null)
+      setBusy(false)
     }
   }
-  const postText = (album: (typeof albums)[number]) =>
-    [
-      album.title,
-      album.description,
-      `by ${album.authors.map((author) => (author.telegramUsername ? '@' + author.telegramUsername : author.name)).join(', ')}`,
-      `${typeof window === 'undefined' ? '' : window.location.origin}/albums/${album.id}`,
-    ]
-      .filter(Boolean)
-      .join('\n\n')
-  const Icon = review ? ClipboardCheck : Send
+
   return (
-    <section className="space-y-4">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex items-start gap-3">
-          <div className="mt-0.5 flex size-10 shrink-0 items-center justify-center rounded-lg border bg-card text-primary">
-            <Icon className="size-5" />
+    <DialogContent
+      className="max-h-[calc(100dvh-2rem)] overflow-y-auto"
+      showCloseButton={!busy}
+      onEscapeKeyDown={(event) => busy && event.preventDefault()}
+      onInteractOutside={(event) => busy && event.preventDefault()}
+    >
+      <DialogHeader>
+        <DialogTitle>
+          {publication
+            ? 'Prepare publication'
+            : revisionMode
+              ? 'Request changes'
+              : approved
+                ? 'Edit review'
+                : 'Review album'}
+        </DialogTitle>
+        <DialogDescription>{album.title}</DialogDescription>
+      </DialogHeader>
+      {publication ? (
+        <>
+          <div className="space-y-2">
+            <Label htmlFor="channel-post">Channel post</Label>
+            <Textarea
+              id="channel-post"
+              readOnly
+              value={postText(album)}
+              className="min-h-36 max-h-60 resize-y"
+            />
           </div>
-          <div>
-            <h2 className="text-xl font-semibold tracking-tight">
-              {approved
-                ? 'Approved albums'
-                : review
-                  ? 'Review queue'
-                  : 'Publication queue'}
-            </h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {approved
-                ? 'Manage listing and semester credits for approved albums.'
-                : review
-                  ? 'Check submitted albums before passing them to publication.'
-                  : 'Copy the approved channel post and mark it posted locally.'}
-            </p>
-          </div>
-        </div>
-        {!isPending && !isError && (
-          <Badge variant="outline" className="h-auto px-3 py-1.5 tabular-nums">
-            {albums.length}{' '}
-            {approved
-              ? 'approved'
-              : review
-                ? 'awaiting review'
-                : 'ready to publish'}
-          </Badge>
-        )}
-      </header>
-      {isPending && (
-        <div
-          role="status"
-          className="rounded-xl border bg-card p-6 text-sm text-muted-foreground"
-        >
-          Loading albums…
-        </div>
-      )}
-      {isError && (
-        <div
-          role="alert"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-5 text-sm"
-        >
-          Could not load queue.{' '}
-          <Button variant="outline" onClick={() => refetch()}>
-            Retry
-          </Button>
-        </div>
-      )}
-      {!isPending && !isError && albums.length === 0 && (
-        <div className="flex items-center gap-4 rounded-xl border border-dashed bg-card p-6">
-          <CheckCircle2 className="size-8 shrink-0 text-muted-foreground" />
-          <div>
-            <p className="font-medium">You're all caught up</p>
-            <p className="text-sm text-muted-foreground">
-              No albums{' '}
-              {approved
-                ? 'approved yet'
-                : review
-                  ? 'waiting for review'
-                  : 'ready for publication'}
-              .
-            </p>
-          </div>
-        </div>
-      )}
-      {albums.map((album) => (
-        <article
-          key={album.id}
-          className="overflow-hidden rounded-xl border bg-card"
-        >
-          <div className="flex flex-wrap items-start justify-between gap-3 border-b p-4 sm:p-5">
-            <div className="flex min-w-0 flex-1 items-start gap-3">
-              <div className="min-w-0 flex-1">
-                <Link
-                  to="/albums/$albumId"
-                  params={{ albumId: album.id }}
-                  className="break-words text-base font-semibold hover:underline sm:text-lg"
-                >
-                  {album.title}
-                </Link>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  {album.event}
-                </p>
-                <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-                  <span className="flex items-center gap-1.5">
-                    <Calendar className="size-3.5 shrink-0" />
-                    {dateFormatter.format(new Date(album.eventDate))}
-                  </span>
-                  <span className="flex items-start gap-1.5">
-                    <Users className="mt-0.5 size-3.5 shrink-0" />
-                    {album.authors.map((author) => author.name).join(', ')}
-                  </span>
-                </div>
-              </div>
-            </div>
-            <Badge
+          <DialogFooter>
+            <Button
               variant="outline"
-              className={
-                review && !approved
-                  ? 'border-warning/30 bg-warning-subtle text-warning'
-                  : 'border-success/30 bg-success-subtle text-success'
-              }
+              disabled={busy}
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(postText(album))
+                  toast.success('Channel post copied')
+                } catch {
+                  toast.error('Could not copy post')
+                }
+              }}
             >
-              {review && !approved ? 'Awaiting review' : 'Approved'}
-            </Badge>
-          </div>
-          <div className="space-y-4 p-4 sm:p-5">
-            {review ? (
+              Copy channel post
+            </Button>
+            <Button disabled={busy} onClick={() => transition('publish')}>
+              {busy ? 'Saving…' : 'Mark as posted locally'}
+            </Button>
+          </DialogFooter>
+        </>
+      ) : (
+        <>
+          <div className="space-y-4">
+            <div className="space-y-1 text-sm">
+              {album.description && (
+                <p className="whitespace-pre-wrap break-words text-muted-foreground">
+                  {album.description}
+                </p>
+              )}
+              <Link
+                to="/albums/$albumId"
+                params={{ albumId: album.id }}
+                className="font-medium text-primary hover:underline"
+              >
+                Open album
+              </Link>
+            </div>
+            {revisionMode ? (
               <>
-                {album.description && (
-                  <p className="whitespace-pre-wrap break-words text-sm text-muted-foreground">
-                    {album.description}
-                  </p>
-                )}
-                <Link
-                  to="/albums/$albumId"
-                  params={{ albumId: album.id }}
-                  className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline"
-                >
-                  Open album <ArrowUpRight className="size-4" />
-                </Link>
                 <div className="space-y-2">
-                  <label
-                    htmlFor={`feedback-${album.id}`}
-                    className="block text-sm font-medium"
-                  >
-                    Revision feedback
-                  </label>
+                  <Label htmlFor="review-feedback">Revision feedback</Label>
                   <Textarea
-                    id={`feedback-${album.id}`}
+                    id="review-feedback"
                     maxLength={2000}
                     placeholder="Describe what needs to be corrected…"
-                    value={feedback[album.id] ?? ''}
-                    onChange={(e) =>
-                      setFeedback((previous) => ({
-                        ...previous,
-                        [album.id]: e.target.value,
-                      }))
-                    }
-                    disabled={busy !== null}
-                    className="min-h-20 bg-background"
+                    value={feedback}
+                    onChange={(event) => setFeedback(event.target.value)}
+                    disabled={busy}
+                    className="min-h-20"
+                    autoFocus
                   />
-                  <p className="flex justify-between gap-2 text-xs text-muted-foreground">
-                    <span>Required only when requesting changes.</span>
-                    <span className="tabular-nums">
-                      {(feedback[album.id] ?? '').length}/2000
-                    </span>
-                  </p>
                 </div>
                 {album.requestId && (
                   <div className="space-y-2">
-                    <label
-                      htmlFor={`deadline-${album.id}`}
-                      className="block text-sm font-medium"
-                    >
+                    <Label htmlFor="revision-deadline">
                       Revision deadline (Almaty)
-                    </label>
+                    </Label>
                     <Input
-                      id={`deadline-${album.id}`}
+                      id="revision-deadline"
                       type="date"
-                      value={deadlines[album.id] ?? ''}
-                      onChange={(event) =>
-                        setDeadlines((previous) => ({
-                          ...previous,
-                          [album.id]: event.target.value,
-                        }))
-                      }
-                      disabled={!album.canDecide || busy !== null}
+                      value={deadline}
+                      onChange={(event) => setDeadline(event.target.value)}
+                      disabled={busy}
                     />
                     <p className="text-xs text-muted-foreground">
-                      When requesting changes, leave blank to retain an upcoming
-                      deadline or extend an elapsed deadline by three days.
+                      Optional. Keeps an upcoming deadline or adds three days if
+                      it has passed.
                     </p>
                   </div>
                 )}
-                <div className="space-y-3">
-                  <label className="flex items-center gap-2 text-sm">
-                    <input
-                      type="checkbox"
-                      className="size-4 accent-primary"
-                      checked={
-                        !(listed[album.id] ?? (approved ? album.listed : true))
-                      }
-                      onChange={(e) =>
-                        setListed((previous) => ({
-                          ...previous,
-                          [album.id]: !e.target.checked,
-                        }))
-                      }
-                      disabled={!album.canDecide || busy !== null}
-                    />{' '}
-                    Keep unlisted
-                  </label>
-                  <label className="flex items-center gap-2 text-sm">
-                    <input
-                      type="checkbox"
-                      className="size-4 accent-primary"
-                      checked={
-                        counting[album.id] ?? album.countsTowardSemesterTotal
-                      }
-                      onChange={(e) =>
-                        setCounting((previous) => ({
-                          ...previous,
-                          [album.id]: e.target.checked,
-                        }))
-                      }
-                      disabled={!album.canDecide || busy !== null}
-                    />{' '}
+              </>
+            ) : (
+              <div className="space-y-3">
+                <div className="flex items-center gap-2">
+                  <Checkbox
+                    id="review-unlisted"
+                    checked={!listed}
+                    onCheckedChange={(checked) => setListed(checked !== true)}
+                    disabled={busy}
+                  />
+                  <Label htmlFor="review-unlisted">Keep unlisted</Label>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Checkbox
+                    id="review-counting"
+                    checked={counting}
+                    onCheckedChange={(checked) => setCounting(checked === true)}
+                    disabled={busy}
+                  />
+                  <Label htmlFor="review-counting">
                     Counts toward semester total
-                  </label>
-                  <label className="flex items-center gap-2 text-sm">
-                    <input
-                      type="checkbox"
-                      className="size-4 accent-primary"
-                      checked={confirmed[album.id] ?? false}
-                      onChange={(e) =>
-                        setConfirmed((previous) => ({
-                          ...previous,
-                          [album.id]: e.target.checked,
-                        }))
-                      }
-                      disabled={!album.canDecide || busy !== null}
-                    />{' '}
-                    I have confirmed all co-authors
-                  </label>
-                  {!album.canDecide && (
-                    <p className="text-sm text-muted-foreground">
-                      An album author cannot review their own album.
+                  </Label>
+                </div>
+                {hasCoAuthors && (
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2">
+                      <Checkbox
+                        id="review-coauthors"
+                        checked={confirmed}
+                        onCheckedChange={(checked) =>
+                          setConfirmed(checked === true)
+                        }
+                        disabled={busy}
+                      />
+                      <Label htmlFor="review-coauthors">
+                        {approved
+                          ? 'Confirm co-authors'
+                          : 'I have confirmed all co-authors'}
+                      </Label>
+                    </div>
+                    <p className="pl-6 text-xs text-muted-foreground">
+                      {album.authors
+                        .slice(1)
+                        .map((author) => author.name)
+                        .join(', ')}
                     </p>
-                  )}
-                </div>
-                <div className="flex flex-wrap justify-end gap-2">
-                  <Button
-                    variant="outline"
-                    onClick={() => transition(album.id, 'revision')}
-                    disabled={
-                      !album.canDecide ||
-                      busy !== null ||
-                      !feedback[album.id]?.trim()
-                    }
-                  >
-                    Request changes
-                  </Button>
-                  <Button
-                    onClick={() =>
-                      transition(album.id, approved ? 'settings' : 'approve')
-                    }
-                    disabled={
-                      !album.canDecide ||
-                      busy !== null ||
-                      (!approved && !confirmed[album.id])
-                    }
-                  >
-                    {busy === album.id
-                      ? 'Saving…'
-                      : approved
-                        ? 'Save settings'
-                        : 'Approve album'}
-                  </Button>
-                </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+          <DialogFooter>
+            {revisionMode ? (
+              <>
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    setRevisionMode(false)
+                    requestAnimationFrame(() =>
+                      requestChangesButton.current?.focus()
+                    )
+                  }}
+                  disabled={busy}
+                >
+                  Back
+                </Button>
+                <Button
+                  onClick={() => transition('revision')}
+                  disabled={busy || !feedback.trim()}
+                >
+                  {busy ? 'Saving…' : 'Request changes'}
+                </Button>
               </>
             ) : (
               <>
-                <div className="space-y-2">
-                  <h3 className="text-sm font-semibold">Channel post</h3>
-                  <div className="whitespace-pre-wrap break-words rounded-lg border bg-background p-4 text-sm">
-                    {postText(album)}
-                  </div>
-                </div>
-                <div className="flex flex-wrap justify-end gap-2">
-                  <Button
-                    variant="outline"
-                    onClick={async () => {
-                      try {
-                        await navigator.clipboard.writeText(postText(album))
-                        toast.success('Channel post copied')
-                      } catch {
-                        toast.error('Could not copy post')
-                      }
-                    }}
-                  >
-                    <Copy /> Copy channel post
-                  </Button>
-                  <Button
-                    disabled={busy !== null}
-                    onClick={() => transition(album.id, 'publish')}
-                  >
-                    <Send />{' '}
-                    {busy === album.id ? 'Saving…' : 'Mark as posted locally'}
-                  </Button>
-                </div>
+                <Button
+                  variant="outline"
+                  ref={requestChangesButton}
+                  onClick={() => setRevisionMode(true)}
+                  disabled={busy}
+                >
+                  Request changes
+                </Button>
+                <Button
+                  onClick={() => transition(approved ? 'settings' : 'approve')}
+                  disabled={busy || (!approved && !confirmed)}
+                >
+                  {busy
+                    ? 'Saving…'
+                    : approved
+                      ? 'Save settings'
+                      : 'Approve album'}
+                </Button>
               </>
             )}
-          </div>
-        </article>
-      ))}
-    </section>
+          </DialogFooter>
+        </>
+      )}
+    </DialogContent>
+  )
+}
+
+export function ReviewQueue({ queue }: { queue: Queue }) {
+  const {
+    data: albums = [],
+    isPending,
+    isError,
+    refetch,
+  } = useQuery({
+    queryKey: ['albums', 'review-queue', queue],
+    queryFn: () => getReviewQueueFn({ data: { queue } }),
+  })
+
+  return (
+    <div className="relative min-w-0 overflow-x-auto rounded-md border">
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Album</TableHead>
+            <TableHead className="hidden md:table-cell">Event date</TableHead>
+            <TableHead className="hidden lg:table-cell">Authors</TableHead>
+            {queue === 'approved' && (
+              <TableHead className="hidden sm:table-cell">
+                Visibility / semester
+              </TableHead>
+            )}
+            <TableHead className="text-right">
+              <span className="sr-only">Actions</span>
+            </TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {isPending || isError || !albums.length ? (
+            <TableRow>
+              <TableCell
+                colSpan={queue === 'approved' ? 5 : 4}
+                className="h-24 text-center"
+              >
+                {isPending ? (
+                  <span role="status" className="text-muted-foreground">
+                    Loading albums…
+                  </span>
+                ) : isError ? (
+                  <div
+                    role="alert"
+                    className="flex flex-wrap items-center justify-center gap-2"
+                  >
+                    Could not load albums.
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => refetch()}
+                    >
+                      Retry
+                    </Button>
+                  </div>
+                ) : (
+                  <span className="text-muted-foreground">
+                    {EMPTY_QUEUE[queue]}
+                  </span>
+                )}
+              </TableCell>
+            </TableRow>
+          ) : (
+            albums.map((album) => {
+              const date = dateFormatter.format(new Date(album.eventDate))
+              const authors = album.authors
+                .map((author) => author.name)
+                .join(', ')
+              return (
+                <TableRow key={album.id}>
+                  <TableCell className="max-w-[18rem] min-w-0 whitespace-normal">
+                    <div className="space-y-1 break-words">
+                      <AlbumLink album={album} />
+                      {album.event &&
+                        album.event.trim() !== album.title.trim() && (
+                          <p className="text-xs text-muted-foreground">
+                            {album.event}
+                          </p>
+                        )}
+                      <p className="text-xs text-muted-foreground md:hidden">
+                        {date}
+                      </p>
+                      <p className="text-xs text-muted-foreground lg:hidden">
+                        {authors}
+                      </p>
+                      {queue === 'approved' && (
+                        <div className="sm:hidden">
+                          <AlbumFlags album={album} />
+                        </div>
+                      )}
+                    </div>
+                  </TableCell>
+                  <TableCell className="hidden md:table-cell">{date}</TableCell>
+                  <TableCell className="hidden max-w-[15rem] whitespace-normal lg:table-cell">
+                    {authors}
+                  </TableCell>
+                  {queue === 'approved' && (
+                    <TableCell className="hidden whitespace-normal sm:table-cell">
+                      <AlbumFlags album={album} />
+                    </TableCell>
+                  )}
+                  <TableCell className="text-right">
+                    <QueueAction album={album} queue={queue} />
+                  </TableCell>
+                </TableRow>
+              )
+            })
+          )}
+        </TableBody>
+      </Table>
+    </div>
   )
 }

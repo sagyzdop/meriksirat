@@ -1,4 +1,7 @@
-import { AdminTabs, memberTabs } from '@/components/shared/admin-tabs'
+import {
+  MemberAdminTabs,
+  type MemberTabAccess,
+} from '@/components/shared/admin-tabs'
 import { PageContainer } from '@/components/layout/page-container'
 import { PageHeader } from '@/components/layout/page-header'
 import { ViolationsTable } from './components/violations-table'
@@ -10,6 +13,7 @@ import type {
 import type { PaginationMeta } from '@/lib/pagination'
 
 interface PageProps {
+  tabAccess: MemberTabAccess
   users: ViolationRow[]
   pagination: PaginationMeta
   filters: ViolationsFilters
@@ -18,6 +22,7 @@ interface PageProps {
 }
 
 export function Page({
+  tabAccess,
   users,
   pagination,
   filters,
@@ -30,7 +35,7 @@ export function Page({
         title="Violations"
         description="Members with auto-cancelled or overdue bookings"
       />
-      <AdminTabs tabs={memberTabs} />
+      <MemberAdminTabs active="violations" access={tabAccess} />
       <ViolationsTable
         users={users}
         pagination={pagination}

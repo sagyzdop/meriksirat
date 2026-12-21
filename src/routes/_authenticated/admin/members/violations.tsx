@@ -1,3 +1,4 @@
+import { memberTabAccess } from '@/components/shared/admin-tabs'
 import { createFileRoute } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
 import { z } from 'zod'
@@ -59,6 +60,7 @@ export const Route = createFileRoute(
 
 function RouteComponent() {
   const search = Route.useSearch()
+  const { adminUser } = Route.useRouteContext()
   const filters = violationsFilters(search)
   const { data, isFetching } = useQuery(
     adminDashboardQueries.violations(filters)
@@ -66,6 +68,7 @@ function RouteComponent() {
 
   return (
     <Page
+      tabAccess={memberTabAccess(adminUser)}
       users={data?.users ?? []}
       pagination={
         data?.pagination ?? {

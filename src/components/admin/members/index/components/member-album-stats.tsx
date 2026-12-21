@@ -1,11 +1,19 @@
 import { useId, useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
-import { Download, Images } from 'lucide-react'
-import { Badge } from '@/components/ui/badge'
+import { Download } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Checkbox } from '@/components/ui/checkbox'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import { UserAvatar } from '@/components/shared/user-avatar'
 import {
   Table,
   TableBody,
@@ -24,7 +32,7 @@ import {
 } from '@/lib/admin/album-stats'
 import type { AlbumStatsFilter } from '@/lib/admin/album-stats'
 import { getMemberAlbumStatsFn } from '@/lib/admin/album-stats-functions'
-import { cn, errorMessage } from '@/lib/utils'
+import { errorMessage } from '@/lib/utils'
 import { StatusBadge } from '@/components/admin/members/components/user-badges'
 
 const dateFormatter = new Intl.DateTimeFormat('en-GB', {
@@ -44,29 +52,32 @@ export function SemesterPicker({
   custom?: boolean
 }) {
   const id = useId()
-  const selectClass =
-    'border-input bg-background h-9 w-full rounded-md border px-3 text-sm focus-visible:outline-2 focus-visible:outline-ring'
   return (
     <div className="flex flex-wrap items-end gap-3">
       <div className="space-y-1.5">
         <Label htmlFor={`${id}-semester`}>Semester</Label>
-        <select
-          id={`${id}-semester`}
-          className={selectClass}
+        <Select
           value={filter.semester}
-          onChange={(e) =>
+          onValueChange={(value) =>
             onChange({
               ...filter,
-              semester: e.target.value as AlbumStatsFilter['semester'],
+              semester: value as AlbumStatsFilter['semester'],
             })
           }
         >
-          {['Spring', 'Summer', 'Fall', ...(custom ? ['Custom'] : [])].map(
-            (value) => (
-              <option key={value}>{value}</option>
-            )
-          )}
-        </select>
+          <SelectTrigger id={`${id}-semester`}>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {['Spring', 'Summer', 'Fall', ...(custom ? ['Custom'] : [])].map(
+              (value) => (
+                <SelectItem key={value} value={value}>
+                  {value}
+                </SelectItem>
+              )
+            )}
+          </SelectContent>
+        </Select>
       </div>
       {filter.semester === 'Custom' ? (
         <>
@@ -131,26 +142,6 @@ export function useMemberAlbumStats(
   return { ...query, valid }
 }
 
-function SummaryMetric({
-  label,
-  value,
-  detail,
-}: {
-  label: string
-  value: number | string
-  detail?: string
-}) {
-  return (
-    <div className="min-w-0 space-y-1 p-4 sm:p-5">
-      <p className="text-sm text-muted-foreground">{label}</p>
-      <p className="text-3xl font-semibold tracking-tight tabular-nums">
-        {value}
-      </p>
-      {detail && <p className="text-xs text-muted-foreground">{detail}</p>}
-    </div>
-  )
-}
-
 export function MemberAlbumStats({
   canViewMembers,
 }: {
@@ -186,245 +177,160 @@ export function MemberAlbumStats({
 
   return (
     <section className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-xl font-semibold tracking-tight">
-            Semester album activity
-          </h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Counting album credits by member, including co-authors.
-          </p>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="flex flex-wrap items-end gap-3">
+          <SemesterPicker filter={filter} onChange={updateFilter} />
+          <div className="space-y-1.5">
+            <Label htmlFor="album-member-status">Member status</Label>
+            <Select
+              value={filter.status}
+              onValueChange={(value) =>
+                updateFilter({
+                  ...filter,
+                  status: value as AlbumStatsFilter['status'],
+                })
+              }
+            >
+              <SelectTrigger id="album-member-status">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {MEMBER_STATUSES.map((value) => (
+                  <SelectItem key={value} value={value}>
+                    {value}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="flex h-9 items-center gap-2">
+            <Checkbox
+              id="below-minimum"
+              checked={belowMinimum && minimumApplies}
+              disabled={!minimumApplies || isFetching}
+              onCheckedChange={(checked) => setBelowMinimum(checked === true)}
+            />
+            <Label htmlFor="below-minimum">Below minimum</Label>
+          </div>
         </div>
         <Button
           variant="outline"
           disabled={!data || isFetching || !valid}
           onClick={download}
         >
-          <Download /> Export CSV
+          <Download className="size-4" /> Export CSV
         </Button>
       </div>
-      <div className="space-y-4 rounded-xl border bg-card p-4">
-        <div className="flex flex-wrap items-end gap-3">
-          <SemesterPicker filter={filter} onChange={updateFilter} />
-          <div className="space-y-1.5">
-            <Label htmlFor="album-member-status">Member status</Label>
-            <select
-              id="album-member-status"
-              className="border-input bg-background h-9 rounded-md border px-3 text-sm focus-visible:outline-2 focus-visible:outline-ring"
-              value={filter.status}
-              onChange={(e) =>
-                updateFilter({
-                  ...filter,
-                  status: e.target.value as AlbumStatsFilter['status'],
-                })
-              }
-            >
-              {MEMBER_STATUSES.map((value) => (
-                <option key={value}>{value}</option>
-              ))}
-            </select>
-          </div>
-          <label
-            className={cn(
-              'flex h-9 cursor-pointer items-center gap-2 rounded-md border bg-background px-3 text-sm',
-              (!minimumApplies || isFetching) && 'opacity-50'
-            )}
-          >
-            <input
-              type="checkbox"
-              className="size-4 accent-primary focus-visible:outline-2 focus-visible:outline-ring"
-              checked={belowMinimum && minimumApplies}
-              disabled={!minimumApplies || isFetching}
-              onChange={(e) => setBelowMinimum(e.target.checked)}
-            />
-            Below minimum
-          </label>
-        </div>
-        {range && (
-          <div className="flex flex-wrap justify-between gap-2 border-t pt-3 text-xs text-muted-foreground">
-            <span>
-              {dateFormatter.format(range.start)} –{' '}
-              {dateFormatter.format(new Date(range.end.getTime() - 1))} · Almaty
-              time
-            </span>
-            <span>
-              {minimumApplies
-                ? `Semester target: ${minimum} albums/member`
-                : 'No minimum applies to this date range'}
-            </span>
-          </div>
-        )}
-      </div>
+      {range && (
+        <p className="text-sm text-muted-foreground">
+          {dateFormatter.format(range.start)} –{' '}
+          {dateFormatter.format(new Date(range.end.getTime() - 1))} · Almaty
+          time
+          {minimumApplies
+            ? ` · Minimum: ${minimum} albums per member`
+            : ' · No minimum for this range'}
+        </p>
+      )}
       {!valid ? (
         <p
           role="status"
-          className="rounded-xl border p-5 text-sm text-muted-foreground"
+          className="py-8 text-center text-sm text-muted-foreground"
         >
           Choose a valid date range.
         </p>
       ) : error ? (
         <div
           role="alert"
-          className="flex items-center justify-between gap-3 rounded-xl border p-5 text-sm text-destructive"
+          className="flex items-center gap-3 text-sm text-destructive"
         >
           {errorMessage(error, 'Failed to load album statistics')}{' '}
-          <Button variant="outline" onClick={() => refetch()}>
+          <Button variant="outline" size="sm" onClick={() => refetch()}>
             Retry
           </Button>
         </div>
       ) : isFetching ? (
         <p
           role="status"
-          className="rounded-xl border bg-card p-5 text-sm text-muted-foreground"
+          className="py-8 text-center text-sm text-muted-foreground"
         >
           Loading album statistics…
         </p>
-      ) : (
-        data && (
-          <>
-            <div className="grid divide-y overflow-hidden rounded-xl border bg-card sm:grid-cols-3 sm:divide-x sm:divide-y-0">
-              <SummaryMetric label="Members in range" value={allRows.length} />
-              <SummaryMetric
-                label="Counting album credits"
-                value={totalCredits}
-                detail="One credit per author per album"
-              />
-              <SummaryMetric
-                label={
-                  minimumApplies
-                    ? 'Members meeting minimum'
-                    : 'Members with album credits'
-                }
-                value={
-                  minimumApplies
-                    ? `${met} / ${allRows.length}`
-                    : allRows.filter((row) => row.albumCount > 0).length
-                }
-                detail={
-                  minimumApplies
-                    ? `${allRows.length - met} below the target`
-                    : undefined
-                }
-              />
-            </div>
-            <div className="overflow-hidden rounded-xl border bg-background">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b p-4">
-                <h3 className="font-semibold">Member activity</h3>
-                <span className="text-sm tabular-nums text-muted-foreground">
-                  Showing {rows.length} of {allRows.length} members
-                </span>
-              </div>
-              <div className="overflow-x-auto">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead className="min-w-48">Member</TableHead>
-                      <TableHead>Status</TableHead>
-                      <TableHead className="min-w-36">
-                        Counting albums
-                      </TableHead>
-                      <TableHead className="min-w-32">
-                        Last event date
-                      </TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {rows.map((row) => (
-                      <TableRow key={row.id}>
-                        <TableCell>
-                          <div className="flex items-center gap-3">
-                            <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold">
-                              {row.name
-                                .trim()
-                                .split(/\s+/)
-                                .slice(0, 2)
-                                .map((name) => name[0])
-                                .join('')
-                                .toUpperCase()}
-                            </div>
-                            <div className="min-w-0">
-                              {canViewMembers ? (
-                                <Link
-                                  className="font-medium hover:underline"
-                                  to="/admin/members/$userId"
-                                  params={{ userId: row.id }}
-                                >
-                                  {row.name}
-                                </Link>
-                              ) : (
-                                <span className="font-medium">{row.name}</span>
-                              )}
-                              <p className="text-xs text-muted-foreground">
-                                {row.email}
-                              </p>
-                            </div>
-                          </div>
-                        </TableCell>
-                        <TableCell>
-                          <StatusBadge status={row.status} />
-                        </TableCell>
-                        <TableCell>
-                          <div className="space-y-1.5 py-1">
-                            <div className="flex items-center gap-2">
-                              <span className="font-semibold tabular-nums">
-                                {row.albumCount}
-                                {minimumApplies ? ' / ' + minimum : ''}
-                              </span>
-                              {minimumApplies && row.albumCount >= minimum && (
-                                <Badge
-                                  variant="outline"
-                                  className="border-success/30 bg-success-subtle text-success"
-                                >
-                                  Met
-                                </Badge>
-                              )}
-                            </div>
-                            {minimumApplies && (
-                              <div
-                                aria-hidden="true"
-                                className="h-1.5 w-28 overflow-hidden rounded-full bg-muted"
-                              >
-                                <div
-                                  className={cn(
-                                    'h-full rounded-full',
-                                    row.albumCount >= minimum
-                                      ? 'bg-success'
-                                      : 'bg-primary'
-                                  )}
-                                  style={{
-                                    width: `${Math.min(100, (row.albumCount / minimum) * 100)}%`,
-                                  }}
-                                />
-                              </div>
-                            )}
-                          </div>
-                        </TableCell>
-                        <TableCell className="text-sm text-muted-foreground">
-                          {row.lastEventDate
-                            ? dateFormatter.format(new Date(row.lastEventDate))
-                            : '—'}
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                    {!rows.length && (
-                      <TableRow>
-                        <TableCell
-                          colSpan={4}
-                          className="h-32 text-center text-muted-foreground"
-                        >
-                          <div className="flex flex-col items-center justify-center gap-2">
-                            <Images className="size-6" /> No matching members
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    )}
-                  </TableBody>
-                </Table>
-              </div>
-            </div>
-          </>
-        )
-      )}
+      ) : data ? (
+        <>
+          <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
+            <span>
+              {rows.length} of {allRows.length} members
+            </span>
+            <span>{totalCredits} counting album credits</span>
+            {minimumApplies && (
+              <span>
+                {met} of {allRows.length} met minimum
+              </span>
+            )}
+          </div>
+          <div className="rounded-md border">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="min-w-48">Member</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead>Counting albums</TableHead>
+                  <TableHead>Last event date</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {rows.map((row) => (
+                  <TableRow key={row.id}>
+                    <TableCell>
+                      <div className="flex items-center gap-3">
+                        <UserAvatar name={row.name} className="size-8" />
+                        <div className="flex flex-col">
+                          {canViewMembers ? (
+                            <Link
+                              className="font-medium hover:underline"
+                              to="/admin/members/$userId"
+                              params={{ userId: row.id }}
+                            >
+                              {row.name}
+                            </Link>
+                          ) : (
+                            <span className="font-medium">{row.name}</span>
+                          )}
+                          <span className="text-sm text-muted-foreground">
+                            {row.email}
+                          </span>
+                        </div>
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <StatusBadge status={row.status} />
+                    </TableCell>
+                    <TableCell className="tabular-nums">
+                      {row.albumCount}
+                      {minimumApplies ? ` / ${minimum}` : ''}
+                    </TableCell>
+                    <TableCell className="text-sm text-muted-foreground">
+                      {row.lastEventDate
+                        ? dateFormatter.format(new Date(row.lastEventDate))
+                        : '—'}
+                    </TableCell>
+                  </TableRow>
+                ))}
+                {!rows.length && (
+                  <TableRow>
+                    <TableCell
+                      colSpan={4}
+                      className="h-24 text-center text-muted-foreground"
+                    >
+                      No matching members
+                    </TableCell>
+                  </TableRow>
+                )}
+              </TableBody>
+            </Table>
+          </div>
+        </>
+      ) : null}
     </section>
   )
 }

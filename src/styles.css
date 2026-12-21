@@ -170,10 +170,10 @@ code {
   --destructive: #ef5347;
   --destructive-foreground: #ffffff;
   --destructive-subtle: #ef534729;
-  --success: #2f7d4e;
-  --success-subtle: #2f7d4e1a;
-  --warning: #b87314;
-  --warning-subtle: #b873141a;
+  --success: #74b98f;
+  --success-subtle: #74b98f1a;
+  --warning: #e4ae60;
+  --warning-subtle: #e4ae601a;
   --info: #2d68b8;
   --info-subtle: #2d68b81a;
   --border: #3a3832;

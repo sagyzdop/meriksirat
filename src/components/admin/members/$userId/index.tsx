@@ -129,6 +129,7 @@ export function Page({
         <TabsList variant="line">
           <TabsTrigger value="details">Details</TabsTrigger>
           <TabsTrigger value="albums">Albums</TabsTrigger>
+          {canManageRoles && <TabsTrigger value="roles">Roles</TabsTrigger>}
           <TabsTrigger value="violations">Violations</TabsTrigger>
         </TabsList>
 
@@ -152,11 +153,6 @@ export function Page({
                 <DetailRow label="Role">
                   <RoleBadge role={user.role} />
                 </DetailRow>
-                {canManageRoles && (
-                  <DetailRow label="Assigned roles">
-                    <MemberRoles userId={user.id} />
-                  </DetailRow>
-                )}
                 <DetailRow label="Clearance Level">
                   {user.clearanceLevel ? (
                     <Badge variant="outline" className="font-mono text-warning">
@@ -229,6 +225,11 @@ export function Page({
           />
         </TabsContent>
 
+        {canManageRoles && (
+          <TabsContent value="roles">
+            <MemberRoles userId={user.id} />
+          </TabsContent>
+        )}
         <TabsContent value="violations" className="space-y-4">
           <div className="relative rounded-md border overflow-x-auto">
             <Table>

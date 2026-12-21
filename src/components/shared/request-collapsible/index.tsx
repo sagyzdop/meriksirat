@@ -1,8 +1,7 @@
 import * as React from 'react'
 import { isPast } from 'date-fns'
-import { Calendar, ChevronRight, Plus } from 'lucide-react'
+import { ChevronRight } from 'lucide-react'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
-import { Badge } from '@/components/ui/badge'
 import {
   Collapsible,
   CollapsibleContent,
@@ -62,21 +61,13 @@ export function RequestCollapsibleRow({
   className,
 }: RequestCollapsibleRowProps) {
   return (
-    <Collapsible
-      className={cn(
-        'rounded-md border bg-card transition-shadow',
-        'data-[state=open]:ring-2 data-[state=open]:ring-primary/40',
-        className
-      )}
-    >
-      <CollapsibleTrigger asChild>
-        <div
-          role="button"
-          tabIndex={0}
-          className="group flex cursor-pointer items-center gap-2 px-4 py-3 transition-colors hover:bg-muted/50 sm:gap-3"
-        >
+    <Collapsible className={cn('border-b last:border-b-0', className)}>
+      <div className="flex items-center gap-2 pr-3">
+        <CollapsibleTrigger className="group flex min-w-0 flex-1 cursor-pointer items-center gap-2 px-3 py-3 text-left transition-colors hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-ring sm:gap-3">
           <div className="min-w-0 flex-1">
-            <div className="truncate font-medium">{eventName}</div>
+            <div className="truncate font-medium group-data-[state=open]:whitespace-normal group-data-[state=open]:break-words">
+              {eventName}
+            </div>
             <div className="flex items-center gap-1.5 truncate text-xs text-muted-foreground">
               <span className="truncate">{organization}</span>
               <span className="shrink-0 sm:hidden">·</span>
@@ -88,11 +79,9 @@ export function RequestCollapsibleRow({
 
           <div
             className={cn(
-              'ml-auto hidden shrink-0 items-center gap-1.5 rounded-sm bg-muted px-2 py-1 text-xs tabular-nums sm:flex',
-              isOverdue && 'bg-destructive-subtle'
+              'ml-auto hidden shrink-0 items-center gap-1.5 text-xs tabular-nums sm:flex'
             )}
           >
-            <Calendar className="h-3 w-3 shrink-0 text-muted-foreground" />
             <span className="text-muted-foreground">
               {formatDate(eventDate)}
             </span>
@@ -110,19 +99,10 @@ export function RequestCollapsibleRow({
             mobileDot
           />
 
-          {quickAction && (
-            <div
-              className="shrink-0"
-              onClick={(event) => event.stopPropagation()}
-              onKeyDown={(event) => event.stopPropagation()}
-            >
-              {quickAction}
-            </div>
-          )}
-
           <ChevronRight className="w-4 shrink-0 transition-transform group-data-[state=open]:rotate-90" />
-        </div>
-      </CollapsibleTrigger>
+        </CollapsibleTrigger>
+        {quickAction && <div className="shrink-0">{quickAction}</div>}
+      </div>
       <CollapsibleContent>{children}</CollapsibleContent>
     </Collapsible>
   )
@@ -182,7 +162,7 @@ export function RequestCollapsibleDetails({
 
   return (
     <div className="space-y-3 border-t px-4 py-4">
-      <div className="overflow-hidden rounded-md border bg-popover">
+      <div className="overflow-hidden">
         <Table>
           <TableBody>
             <DetailRow label="Schedule" valueClassName="tabular-nums">
@@ -235,7 +215,7 @@ export function RequestCollapsibleDetails({
             return (
               <div
                 key={photographer.userId}
-                className="flex items-center gap-2.5 rounded-md border bg-popover px-3 py-2 text-sm"
+                className="flex items-center gap-2.5 py-1 text-sm"
               >
                 <Avatar className="size-6 shrink-0">
                   <AvatarImage
@@ -261,19 +241,17 @@ export function RequestCollapsibleDetails({
                     </span>
                   )}
                 </div>
-                <Badge
-                  variant={isYou ? 'secondary' : 'outline'}
-                  className="shrink-0 text-xs"
-                >
-                  {isYou ? 'You' : 'Photographer'}
-                </Badge>
+                {isYou && (
+                  <span className="shrink-0 text-xs text-muted-foreground">
+                    You
+                  </span>
+                )}
               </div>
             )
           })}
 
           {showOpenSlots && (
-            <div className="flex items-center gap-2 rounded-md border border-dashed bg-muted/40 px-3 py-2 text-sm text-muted-foreground">
-              <Plus className="size-3.5 shrink-0" aria-hidden="true" />
+            <div className="py-1 text-sm text-muted-foreground">
               <span>
                 {openSlots === 1
                   ? '1 open photographer slot'

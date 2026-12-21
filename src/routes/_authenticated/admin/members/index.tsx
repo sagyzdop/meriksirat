@@ -1,3 +1,4 @@
+import { memberTabAccess } from '@/components/shared/admin-tabs'
 import { hasPermission } from '@/lib/roles/permissions'
 import { createFileRoute, useRouterState } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
@@ -7,6 +8,7 @@ import { numberArrayParam, stringArrayParam } from '@/lib/search-params'
 import { z } from 'zod'
 
 const searchSchema = z.object({
+  tab: z.enum(['members', 'albums', 'roles']).optional(),
   role: stringArrayParam(z.enum(['user', 'manager', 'admin'])),
   status: stringArrayParam(z.enum(['Active', 'Inactive', 'Alumni'])),
   clearanceLevel: numberArrayParam(),
@@ -31,8 +33,9 @@ const searchSchema = z.object({
 export const Route = createFileRoute('/_authenticated/admin/members/')({
   component: RouteComponent,
   validateSearch: searchSchema,
-  loaderDeps: ({ search }) => ({ search }),
+  loaderDeps: ({ search: { tab, ...search } }) => ({ search, tab }),
   loader: async ({ deps, context }) => {
+    if (deps.tab && deps.tab !== 'members') return
     if (
       !hasPermission(context.adminUser, 'canViewMembers') &&
       !hasPermission(context.adminUser, 'canManageClearance') &&
@@ -50,8 +53,17 @@ export const Route = createFileRoute('/_authenticated/admin/members/')({
 })
 
 function RouteComponent() {
-  const search = Route.useSearch()
+  const { tab: requestedTab, ...search } = Route.useSearch()
   const { adminUser } = Route.useRouteContext()
+  const tabAccess = memberTabAccess(adminUser)
+  const tab =
+    requestedTab && tabAccess[requestedTab]
+      ? requestedTab
+      : tabAccess.members
+        ? 'members'
+        : tabAccess.albums
+          ? 'albums'
+          : 'roles'
   const canViewMembers =
     hasPermission(adminUser, 'canViewMembers') ||
     hasPermission(adminUser, 'canManageClearance') ||
@@ -59,7 +71,7 @@ function RouteComponent() {
   const canViewMemberStats = hasPermission(adminUser, 'canViewMemberStats')
   const { data, isFetching } = useQuery({
     ...usersQueries.adminList(search),
-    enabled: canViewMembers,
+    enabled: canViewMembers && tab === 'members',
   })
   const isRouterPending = useRouterState({
     select: (state) => state.status === 'pending',
@@ -67,6 +79,8 @@ function RouteComponent() {
 
   return (
     <Page
+      tab={tab}
+      tabAccess={tabAccess}
       users={data?.users ?? []}
       pagination={
         data?.pagination ?? {

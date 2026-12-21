@@ -1,20 +1,10 @@
 import * as React from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
-import {
-  ArrowDown,
-  ArrowLeftRight,
-  ArrowUp,
-  ArrowUpDown,
-  Calendar,
-  Check,
-  ChevronRight,
-  X,
-} from 'lucide-react'
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronRight, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { PageContainer } from '@/components/layout/page-container'
 import { PageHeader } from '@/components/layout/page-header'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import {
@@ -53,7 +43,7 @@ import type {
   IncomingSwapOffer,
   SwapCandidate,
 } from '@/lib/requests/types'
-import { cn, errorMessage } from '@/lib/utils'
+import { errorMessage } from '@/lib/utils'
 import { SwapDialog } from './components/swap-dialog'
 
 const TOOLBAR_BUTTON_CLASS = 'h-8 w-full border-dashed sm:w-auto'
@@ -210,13 +200,8 @@ export function Page({
 
       {incomingSwaps.length > 0 && (
         <div className="mb-6 space-y-2.5">
-          <div className="flex items-center gap-2">
-            <h2 className="text-sm font-semibold">Incoming swap offers</h2>
-            <Badge variant="secondary" className="h-5 px-1.5 text-xs">
-              {incomingSwaps.length}
-            </Badge>
-          </div>
-          <div className="space-y-2">
+          <h2 className="text-sm font-semibold">Incoming swap offers</h2>
+          <div className="overflow-hidden rounded-md border">
             {incomingSwaps.map((offer) => (
               <IncomingSwapRow
                 key={offer.assignmentId}
@@ -324,11 +309,11 @@ export function Page({
           </div>
         </div>
 
-        <div className="relative space-y-3">
+        <div className="relative overflow-hidden rounded-md border">
           {isLoading && <LoadingOverlay />}
 
           {!isLoading && pageItems.length === 0 ? (
-            <div className="rounded-md border px-4 py-16 text-center text-sm text-muted-foreground">
+            <div className="px-4 py-16 text-center text-sm text-muted-foreground">
               {allAssignments.length === 0 ? (
                 <>
                   You have no photography requests yet. Browse{' '}
@@ -379,25 +364,25 @@ export function Page({
                           variant="outline"
                           className="h-7 px-2.5 text-xs"
                           disabled={cancelSwapMutation.isPending}
+                          aria-label="Cancel swap"
                           title={`Swap pending with ${item.pendingSwapTarget.displayName} (${item.pendingSwapTarget.handle})`}
                           onClick={() => cancelSwapMutation.mutate(item.id)}
                         >
-                          <X className="h-3.5 w-3.5" />
-                          <span className="hidden sm:inline">Cancel swap</span>
+                          Cancel swap
                         </Button>
                       ) : (
                         <Button
                           size="sm"
                           variant="outline"
                           className="h-7 px-2.5 text-xs"
+                          aria-label="Swap photographer"
                           title="Offer this request to another member"
                           onClick={() => {
                             setSwapTargetAssignment(item)
                             setSelectedCandidateId('')
                           }}
                         >
-                          <ArrowLeftRight className="h-3.5 w-3.5" />
-                          <span className="hidden sm:inline">Swap</span>
+                          Swap
                         </Button>
                       )
                     ) : undefined
@@ -420,35 +405,6 @@ export function Page({
                       item.pendingSwapTarget
                         ? `Taken on ${formatDate(item.assignedAt)} · Swap offer pending with ${item.pendingSwapTarget.displayName} (${item.pendingSwapTarget.handle})`
                         : `Taken on ${formatDate(item.assignedAt)}`
-                    }
-                    footer={
-                      isActive ? (
-                        item.pendingSwapTarget ? (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            className="w-full sm:w-auto"
-                            disabled={cancelSwapMutation.isPending}
-                            onClick={() => cancelSwapMutation.mutate(item.id)}
-                          >
-                            <X className="mr-1.5 h-3.5 w-3.5" />
-                            Cancel swap
-                          </Button>
-                        ) : (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            className="w-full sm:w-auto"
-                            onClick={() => {
-                              setSwapTargetAssignment(item)
-                              setSelectedCandidateId('')
-                            }}
-                          >
-                            <ArrowLeftRight className="mr-1.5 h-3.5 w-3.5" />
-                            Swap photographer
-                          </Button>
-                        )
-                      ) : undefined
                     }
                   />
                 </RequestCollapsibleRow>
@@ -502,66 +458,51 @@ function IncomingSwapRow({
   onDecline: () => void
 }) {
   return (
-    <Collapsible
-      className={cn(
-        'rounded-md border border-primary/40 bg-card transition-shadow',
-        'data-[state=open]:ring-2 data-[state=open]:ring-primary/40'
-      )}
-    >
-      <CollapsibleTrigger asChild>
-        <div
-          role="button"
-          tabIndex={0}
-          className="group flex cursor-pointer items-center gap-2 px-4 py-3 transition-colors hover:bg-muted/50 sm:gap-3"
-        >
+    <Collapsible className="border-b last:border-b-0">
+      <div className="flex items-center gap-2 pr-3">
+        <CollapsibleTrigger className="group flex min-w-0 flex-1 items-center gap-2 px-3 py-3 text-left transition-colors hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-ring sm:gap-3">
           <div className="min-w-0 flex-1">
-            <div className="truncate font-medium">{offer.eventName}</div>
+            <div className="truncate font-medium group-data-[state=open]:whitespace-normal group-data-[state=open]:break-words">
+              {offer.eventName}
+            </div>
             <div className="truncate text-xs text-muted-foreground">
               Offered by {offer.requesterName} ({offer.requesterHandle}) ·{' '}
               {offer.organization}
             </div>
           </div>
-
-          <div className="ml-auto hidden shrink-0 items-center gap-1.5 rounded-sm bg-muted px-2 py-1 text-xs tabular-nums sm:flex">
-            <Calendar className="h-3 w-3 shrink-0 text-muted-foreground" />
+          <div className="ml-auto hidden shrink-0 items-center gap-1.5 text-xs tabular-nums sm:flex">
             <span className="text-muted-foreground">
               {formatDate(offer.eventDate)}
             </span>
             <span className="font-medium">{offer.eventTime}</span>
           </div>
-
-          <div
-            className="flex shrink-0 items-center gap-1.5"
-            onClick={(event) => event.stopPropagation()}
-            onKeyDown={(event) => event.stopPropagation()}
-          >
-            <Button
-              size="sm"
-              className="h-7 px-2.5 text-xs"
-              disabled={isPending}
-              onClick={onAccept}
-            >
-              <Check className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Accept</span>
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              className="h-7 px-2.5 text-xs"
-              disabled={isPending}
-              onClick={onDecline}
-            >
-              <X className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Decline</span>
-            </Button>
-          </div>
-
           <ChevronRight className="w-4 shrink-0 transition-transform group-data-[state=open]:rotate-90" />
+        </CollapsibleTrigger>
+        <div className="flex shrink-0 items-center gap-1.5">
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-7 px-2.5 text-xs"
+            disabled={isPending}
+            aria-label="Decline swap"
+            onClick={onDecline}
+          >
+            Decline
+          </Button>
+          <Button
+            size="sm"
+            className="h-7 px-2.5 text-xs"
+            disabled={isPending}
+            aria-label="Accept swap"
+            onClick={onAccept}
+          >
+            Accept
+          </Button>
         </div>
-      </CollapsibleTrigger>
+      </div>
       <CollapsibleContent>
         <div className="space-y-3 border-t px-4 py-3.5 text-sm">
-          <div className="overflow-hidden rounded-md border bg-popover">
+          <div className="overflow-hidden">
             <Table>
               <TableBody>
                 <DetailRow label="Schedule" valueClassName="tabular-nums">
@@ -584,19 +525,6 @@ function IncomingSwapRow({
                 </DetailRow>
               </TableBody>
             </Table>
-          </div>
-          <div className="flex flex-wrap justify-end gap-2">
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={isPending}
-              onClick={onDecline}
-            >
-              Decline
-            </Button>
-            <Button size="sm" disabled={isPending} onClick={onAccept}>
-              Accept swap
-            </Button>
           </div>
         </div>
       </CollapsibleContent>

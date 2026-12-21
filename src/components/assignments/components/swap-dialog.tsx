@@ -217,7 +217,7 @@ export function SwapDialog({
 
                     {member.alreadyAssigned ? (
                       <Badge variant="secondary" className="shrink-0 text-xs">
-                        Assigned
+                        Taken
                       </Badge>
                     ) : (
                       <span className="shrink-0 text-xs tabular-nums text-muted-foreground">

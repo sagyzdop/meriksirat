@@ -1,5 +1,6 @@
 import { Link, useLocation } from '@tanstack/react-router'
 import type { LinkProps } from '@tanstack/react-router'
+import { hasPermission, type Permission } from '@/lib/roles/permissions'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 
 export interface AdminTab {
@@ -32,6 +33,75 @@ export function AdminTabs({ tabs }: { tabs: AdminTab[] }) {
             <Link to={tab.to}>{tab.label}</Link>
           </TabsTrigger>
         ))}
+      </TabsList>
+    </Tabs>
+  )
+}
+
+export type MemberTab =
+  'members' | 'albums' | 'roles' | 'birthdays' | 'violations'
+
+export function memberTabAccess(user: {
+  role?: string | null
+  permissions?: readonly Permission[]
+}) {
+  return {
+    members:
+      hasPermission(user, 'canViewMembers') ||
+      hasPermission(user, 'canManageClearance') ||
+      hasPermission(user, 'canManageMembers'),
+    albums: hasPermission(user, 'canViewMemberStats'),
+    roles: user.role === 'admin',
+    birthdays: hasPermission(user, 'canManageBirthdays'),
+    violations:
+      hasPermission(user, 'canViewMembers') ||
+      hasPermission(user, 'canManageClearance'),
+  }
+}
+
+export type MemberTabAccess = ReturnType<typeof memberTabAccess>
+
+export function MemberAdminTabs({
+  active,
+  access,
+}: {
+  active: MemberTab
+  access: MemberTabAccess
+}) {
+  return (
+    <Tabs value={active} className="mb-6">
+      <TabsList variant="line" className="max-w-full overflow-x-auto">
+        {access.members && (
+          <TabsTrigger value="members" asChild>
+            <Link to="/admin/members" search={{ tab: 'members' }}>
+              Members
+            </Link>
+          </TabsTrigger>
+        )}
+        {access.albums && (
+          <TabsTrigger value="albums" asChild>
+            <Link to="/admin/members" search={{ tab: 'albums' }}>
+              Albums
+            </Link>
+          </TabsTrigger>
+        )}
+        {access.roles && (
+          <TabsTrigger value="roles" asChild>
+            <Link to="/admin/members" search={{ tab: 'roles' }}>
+              Roles
+            </Link>
+          </TabsTrigger>
+        )}
+        {access.birthdays && (
+          <TabsTrigger value="birthdays" asChild>
+            <Link to="/admin/members/birthdays">Birthdays</Link>
+          </TabsTrigger>
+        )}
+        {access.violations && (
+          <TabsTrigger value="violations" asChild>
+            <Link to="/admin/members/violations">Violations</Link>
+          </TabsTrigger>
+        )}
       </TabsList>
     </Tabs>
   )

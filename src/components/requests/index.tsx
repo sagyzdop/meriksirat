@@ -263,11 +263,11 @@ export function Page({
           </div>
         </div>
 
-        <div className="relative space-y-3">
+        <div className="relative overflow-hidden rounded-md border">
           {isLoading && <LoadingOverlay />}
 
           {!isLoading && requests.length === 0 ? (
-            <div className="rounded-md border py-16 text-center text-sm text-muted-foreground">
+            <div className="py-16 text-center text-sm text-muted-foreground">
               No photography requests match the current filters.
             </div>
           ) : (
@@ -369,16 +369,6 @@ export function Page({
                               Reopen
                             </Button>
                           )}
-                        {canTake && (
-                          <Button
-                            size="sm"
-                            className="w-full sm:w-auto"
-                            disabled={takeMutation.isPending}
-                            onClick={() => setTakeTarget(item)}
-                          >
-                            Take request
-                          </Button>
-                        )}
                       </>
                     }
                   />

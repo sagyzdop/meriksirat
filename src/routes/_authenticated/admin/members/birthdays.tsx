@@ -1,3 +1,4 @@
+import { memberTabAccess } from '@/components/shared/admin-tabs'
 import { createFileRoute, useRouterState } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
 import { Page } from '@/components/admin/members/birthdays/index'
@@ -44,6 +45,7 @@ export const Route = createFileRoute('/_authenticated/admin/members/birthdays')(
 
 function RouteComponent() {
   const search = Route.useSearch()
+  const { adminUser } = Route.useRouteContext()
   const { data, isFetching } = useQuery(birthdayQueries.adminList(search))
   const isRouterPending = useRouterState({
     select: (state) => state.status === 'pending',
@@ -51,6 +53,7 @@ function RouteComponent() {
 
   return (
     <Page
+      tabAccess={memberTabAccess(adminUser)}
       birthdays={data?.birthdays ?? []}
       pagination={
         data?.pagination ?? {

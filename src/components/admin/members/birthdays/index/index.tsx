@@ -1,4 +1,7 @@
-import { AdminTabs, memberTabs } from '@/components/shared/admin-tabs'
+import {
+  MemberAdminTabs,
+  type MemberTabAccess,
+} from '@/components/shared/admin-tabs'
 import { useRouter } from '@tanstack/react-router'
 import { toast } from 'sonner'
 import { RefreshCw } from 'lucide-react'
@@ -12,6 +15,7 @@ import type { BirthdayListFilters, BirthdayUser } from '@/lib/birthdays/types'
 import type { PaginationMeta } from '@/lib/pagination'
 
 interface PageProps {
+  tabAccess: MemberTabAccess
   birthdays: BirthdayUser[]
   pagination: PaginationMeta
   filters: BirthdayListFilters
@@ -19,6 +23,7 @@ interface PageProps {
 }
 
 export function Page({
+  tabAccess,
   birthdays,
   pagination,
   filters,
@@ -55,7 +60,7 @@ export function Page({
           </Button>
         }
       />
-      <AdminTabs tabs={memberTabs} />
+      <MemberAdminTabs active="birthdays" access={tabAccess} />
       <BirthdayDataTable
         data={birthdays}
         pagination={pagination}

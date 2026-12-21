@@ -42,16 +42,18 @@ function RouteComponent() {
   return (
     <Tabs
       defaultValue={canManage ? 'all' : canReview ? 'review' : 'publication'}
-      className="space-y-3"
+      className="gap-4 min-w-0"
     >
-      <TabsList className="max-w-full overflow-x-auto">
-        {canManage && <TabsTrigger value="all">All albums</TabsTrigger>}
-        {canReview && <TabsTrigger value="review">Review queue</TabsTrigger>}
-        {canReview && <TabsTrigger value="approved">Approved</TabsTrigger>}
-        {canPublish && (
-          <TabsTrigger value="publication">Publication</TabsTrigger>
-        )}
-      </TabsList>
+      <div className="overflow-x-auto">
+        <TabsList variant="line">
+          {canManage && <TabsTrigger value="all">All albums</TabsTrigger>}
+          {canReview && <TabsTrigger value="review">Review queue</TabsTrigger>}
+          {canReview && <TabsTrigger value="approved">Approved</TabsTrigger>}
+          {canPublish && (
+            <TabsTrigger value="publication">Publication</TabsTrigger>
+          )}
+        </TabsList>
+      </div>
       {canReview && (
         <TabsContent value="review">
           <ReviewQueue queue="review" />

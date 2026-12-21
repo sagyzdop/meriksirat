@@ -14,6 +14,13 @@ import { useQuery } from '@tanstack/react-query'
 import { listAlbumRequestOptionsFn } from '@/lib/albums/functions'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { formatDate } from '@/lib/format'
 import { useAsyncAction } from '@/hooks/use-async-action'
 import { createAlbumFn } from '@/lib/albums'
@@ -114,22 +121,31 @@ export function CreateAlbumDialog({
           {forRequest && (
             <div className="space-y-2">
               <Label htmlFor="album-request">Request</Label>
-              <select
-                id="album-request"
-                className="w-full rounded-md border bg-background px-3 py-2 text-sm"
+              <Select
                 value={requestId}
-                onChange={(event) => selectRequest(event.target.value)}
+                onValueChange={selectRequest}
+                disabled={loadingRequests || requests.length === 0}
                 required
               >
-                <option value="">
-                  {loadingRequests ? 'Loading requests…' : 'Select a request'}
-                </option>
-                {requests.map((request) => (
-                  <option key={request.id} value={request.id}>
-                    {request.event} ({formatDate(request.eventDate)})
-                  </option>
-                ))}
-              </select>
+                <SelectTrigger id="album-request" className="w-full">
+                  <SelectValue
+                    placeholder={
+                      loadingRequests
+                        ? 'Loading requests…'
+                        : requests.length === 0
+                          ? 'No available requests'
+                          : 'Select a request'
+                    }
+                  />
+                </SelectTrigger>
+                <SelectContent>
+                  {requests.map((request) => (
+                    <SelectItem key={request.id} value={String(request.id)}>
+                      {request.event} ({formatDate(request.eventDate)})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
           )}
           <AlbumFormFields

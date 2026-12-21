@@ -15,7 +15,7 @@ import { DataTableColumnHeader } from '@/components/shared/data-table/data-table
 import { AlbumStatusBadge } from '@/components/albums/album-status-badge'
 import { AlbumStorageBadge } from '@/components/albums/album-storage-badge'
 import { Badge } from '@/components/ui/badge'
-import { formatBytes, formatUtcDate } from '@/lib/format'
+import { formatBytes, formatDate, formatUtcDate } from '@/lib/format'
 import type { AdminAlbumRow } from '@/lib/albums/types'
 import type { OnBulkAction } from './album-table-types'
 
@@ -101,7 +101,7 @@ export const createAlbumColumns = ({
     header: ({ column }) => (
       <DataTableColumnHeader column={column} title="Event date" />
     ),
-    cell: ({ row }) => formatUtcDate(row.original.eventDate),
+    cell: ({ row }) => formatDate(row.original.eventDate),
   },
   {
     id: 'owner',

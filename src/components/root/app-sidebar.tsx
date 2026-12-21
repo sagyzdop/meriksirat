@@ -200,11 +200,26 @@ export function AppSidebar({
     ],
     '/admin/settings': ['canManageSettings'],
   }
-  const adminItems = data.navAdmin.filter((item) =>
-    pagePermissions[item.url]?.some((permission) =>
-      hasPermission(userData, permission)
+  const adminItems = data.navAdmin
+    .filter((item) =>
+      pagePermissions[item.url]?.some((permission) =>
+        hasPermission(userData, permission)
+      )
     )
-  )
+    .map((item) => {
+      const birthdayOnly =
+        item.url === '/admin/members' &&
+        hasPermission(userData, 'canManageBirthdays') &&
+        !(
+          [
+            'canViewMembers',
+            'canViewMemberStats',
+            'canManageMembers',
+            'canManageClearance',
+          ] as const
+        ).some((permission) => hasPermission(userData, permission))
+      return birthdayOnly ? { ...item, url: '/admin/members/birthdays' } : item
+    })
 
   const canUseAlbums =
     (userData.clearanceLevel ?? 0) >= ALBUM_CREATE_MIN_CLEARANCE

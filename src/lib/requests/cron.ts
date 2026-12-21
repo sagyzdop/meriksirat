@@ -9,10 +9,6 @@ import {
   semesterAt,
   semesterRange,
 } from '@/lib/semesters'
-import {
-  getMemberAlbumStats,
-  readAlbumMinimum,
-} from '@/lib/admin/album-stats-server'
 import { addDateDays, weeklyReportKey } from './reminder-time'
 import { dueDeadlineReminders, type DeadlineReminderKind } from './reminders'
 import {
@@ -184,6 +180,9 @@ export async function queueWeeklyReport(
     ORDER BY u.id LIMIT ${capped.remaining()}`)
   if (!recipients.length) return 0
   const semester = semesterAt(now)
+  const { getMemberAlbumStats, readAlbumMinimum } = await import(
+    '@/lib/admin/album-stats-server'
+  )
   const members = await getMemberAlbumStats(
     database,
     semesterRange(semester.year, semester.semester),
