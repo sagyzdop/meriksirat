@@ -155,9 +155,7 @@ export function MemberAlbumStats({
   const minimumApplies = albumMinimumApplies(filter, minimum)
   const allRows = data?.rows ?? []
   const rows = filterBelowMinimum(allRows, filter, minimum, belowMinimum)
-  const totalCredits = allRows.reduce((sum, row) => sum + row.albumCount, 0)
-  const met = allRows.filter((row) => row.albumCount >= minimum).length
-  const range = valid ? albumStatsRange(filter) : null
+  const showStatus = filter.status === 'All'
   const updateFilter = (next: AlbumStatsFilter) => {
     setFilter(next)
     setBelowMinimum(false)
@@ -203,15 +201,17 @@ export function MemberAlbumStats({
               </SelectContent>
             </Select>
           </div>
-          <div className="flex h-9 items-center gap-2">
-            <Checkbox
-              id="below-minimum"
-              checked={belowMinimum && minimumApplies}
-              disabled={!minimumApplies || isFetching}
-              onCheckedChange={(checked) => setBelowMinimum(checked === true)}
-            />
-            <Label htmlFor="below-minimum">Below minimum</Label>
-          </div>
+          {minimumApplies && (
+            <div className="flex h-9 items-center gap-2">
+              <Checkbox
+                id="below-minimum"
+                checked={belowMinimum}
+                disabled={isFetching}
+                onCheckedChange={(checked) => setBelowMinimum(checked === true)}
+              />
+              <Label htmlFor="below-minimum">Below minimum</Label>
+            </div>
+          )}
         </div>
         <Button
           variant="outline"
@@ -221,16 +221,6 @@ export function MemberAlbumStats({
           <Download className="size-4" /> Export CSV
         </Button>
       </div>
-      {range && (
-        <p className="text-sm text-muted-foreground">
-          {dateFormatter.format(range.start)} –{' '}
-          {dateFormatter.format(new Date(range.end.getTime() - 1))} · Almaty
-          time
-          {minimumApplies
-            ? ` · Minimum: ${minimum} albums per member`
-            : ' · No minimum for this range'}
-        </p>
-      )}
       {!valid ? (
         <p
           role="status"
@@ -256,80 +246,90 @@ export function MemberAlbumStats({
           Loading album statistics…
         </p>
       ) : data ? (
-        <>
-          <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
-            <span>
-              {rows.length} of {allRows.length} members
-            </span>
-            <span>{totalCredits} counting album credits</span>
-            {minimumApplies && (
-              <span>
-                {met} of {allRows.length} met minimum
-              </span>
-            )}
-          </div>
-          <div className="rounded-md border">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="min-w-48">Member</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Counting albums</TableHead>
-                  <TableHead>Last event date</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {rows.map((row) => (
-                  <TableRow key={row.id}>
-                    <TableCell>
-                      <div className="flex items-center gap-3">
-                        <UserAvatar name={row.name} className="size-8" />
-                        <div className="flex flex-col">
-                          {canViewMembers ? (
-                            <Link
-                              className="font-medium hover:underline"
-                              to="/admin/members/$userId"
-                              params={{ userId: row.id }}
-                            >
-                              {row.name}
-                            </Link>
-                          ) : (
-                            <span className="font-medium">{row.name}</span>
-                          )}
-                          <span className="text-sm text-muted-foreground">
-                            {row.email}
+        <div className="min-w-0 rounded-md border">
+          <Table className="table-fixed sm:table-auto">
+            <TableHeader>
+              <TableRow>
+                <TableHead className="w-1/2 sm:w-auto">Member</TableHead>
+                {showStatus && (
+                  <TableHead className="hidden md:table-cell">Status</TableHead>
+                )}
+                <TableHead className="w-[18%] whitespace-normal text-right sm:w-auto">
+                  Albums
+                </TableHead>
+                <TableHead className="w-[32%] whitespace-normal sm:w-auto">
+                  Last counted
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {rows.map((row) => (
+                <TableRow key={row.id}>
+                  <TableCell className="whitespace-normal">
+                    <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+                      <UserAvatar
+                        name={row.name}
+                        className="hidden size-8 shrink-0 sm:block"
+                      />
+                      <div className="flex min-w-0 flex-col gap-0.5 [overflow-wrap:anywhere]">
+                        {canViewMembers ? (
+                          <Link
+                            className="font-medium hover:underline"
+                            to="/admin/members/$userId"
+                            params={{ userId: row.id }}
+                          >
+                            {row.name}
+                          </Link>
+                        ) : (
+                          <span className="font-medium">{row.name}</span>
+                        )}
+                        <span className="text-xs text-muted-foreground sm:text-sm">
+                          {row.email}
+                        </span>
+                        {showStatus && (
+                          <span className="md:hidden">
+                            <StatusBadge status={row.status} />
                           </span>
-                        </div>
+                        )}
                       </div>
-                    </TableCell>
-                    <TableCell>
+                    </div>
+                  </TableCell>
+                  {showStatus && (
+                    <TableCell className="hidden md:table-cell">
                       <StatusBadge status={row.status} />
                     </TableCell>
-                    <TableCell className="tabular-nums">
-                      {row.albumCount}
-                      {minimumApplies ? ` / ${minimum}` : ''}
-                    </TableCell>
-                    <TableCell className="text-sm text-muted-foreground">
-                      {row.lastEventDate
-                        ? dateFormatter.format(new Date(row.lastEventDate))
-                        : '—'}
-                    </TableCell>
-                  </TableRow>
-                ))}
-                {!rows.length && (
-                  <TableRow>
-                    <TableCell
-                      colSpan={4}
-                      className="h-24 text-center text-muted-foreground"
-                    >
-                      No matching members
-                    </TableCell>
-                  </TableRow>
-                )}
-              </TableBody>
-            </Table>
-          </div>
-        </>
+                  )}
+                  <TableCell
+                    className="whitespace-normal text-right tabular-nums [overflow-wrap:anywhere]"
+                    title={
+                      minimumApplies
+                        ? `${row.albumCount} of ${minimum} required albums`
+                        : undefined
+                    }
+                  >
+                    {row.albumCount}
+                    {minimumApplies ? ` / ${minimum}` : ''}
+                  </TableCell>
+                  <TableCell className="whitespace-normal text-sm text-muted-foreground">
+                    {row.lastEventDate
+                      ? dateFormatter.format(new Date(row.lastEventDate))
+                      : '—'}
+                  </TableCell>
+                </TableRow>
+              ))}
+              {!rows.length && (
+                <TableRow>
+                  <TableCell
+                    colSpan={showStatus ? 4 : 3}
+                    className="h-24 text-center text-muted-foreground"
+                  >
+                    No matching members
+                  </TableCell>
+                </TableRow>
+              )}
+            </TableBody>
+          </Table>
+        </div>
       ) : null}
     </section>
   )
