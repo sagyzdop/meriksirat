@@ -8,7 +8,9 @@ import {
   FLAMEKEEPER_STATUSES,
 } from '@/components/admin/flamekeepers/types'
 import { flamekeeperQueries } from '@/lib/flamekeeper/queries'
+import { hasPermission } from '@/lib/roles'
 import { stringArrayParam } from '@/lib/search-params'
+import { UserError } from '@/lib/user-error'
 
 const searchSchema = z.object({
   search: z.string().optional(),
@@ -20,6 +22,11 @@ const searchSchema = z.object({
 })
 
 export const Route = createFileRoute('/_authenticated/admin/flamekeepers/')({
+  beforeLoad: ({ context }) => {
+    if (!hasPermission(context.adminUser, 'canManageStorage')) {
+      throw new UserError('Page not found')
+    }
+  },
   component: RouteComponent,
   validateSearch: searchSchema,
   loaderDeps: ({ search }) => ({ search: search.search }),

@@ -17,7 +17,7 @@ export const Route = createFileRoute('/_authenticated/become-flamekeeper')({
     const { user } = context
     const rules = getAccessRules({
       isMember: user.isMember,
-      role: (user.role as 'user' | 'manager' | 'admin' | null) ?? null,
+      role: (user.role as 'user' | 'admin' | null) ?? null,
       email: user.email,
       flamekeeperState: user.flamekeeperState ?? null,
     })

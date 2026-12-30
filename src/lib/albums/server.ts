@@ -5,12 +5,19 @@ import { and, eq } from 'drizzle-orm'
 import { readState, writeState } from '@/lib/app-state'
 import type { AlbumAccessLevel } from './types'
 import { UserError } from '@/lib/user-error'
+import {
+  hasPermission,
+  type Permission,
+  type SystemRole,
+} from '@/lib/roles/permissions'
+import { loadUserRolesAndPermissions } from '@/lib/roles/server'
 
 export interface SessionUser {
   id: string
   email: string
   name: string
-  role: 'user' | 'manager' | 'admin'
+  role: SystemRole
+  permissions: Permission[]
   clearanceLevel: number
 }
 
@@ -19,24 +26,6 @@ export async function getSessionUser(
 ): Promise<SessionUser | null> {
   const session = await resolveSession(headers)
   if (!session?.user) return null
-
-  const su = session.user as {
-    id: string
-    email: string
-    name: string
-    role?: string
-    clearanceLevel?: number
-  }
-
-  if (su.role !== undefined && su.clearanceLevel !== undefined) {
-    return {
-      id: su.id,
-      email: su.email ?? '',
-      name: su.name ?? su.email ?? 'Unknown',
-      role: (su.role as SessionUser['role']) ?? 'user',
-      clearanceLevel: su.clearanceLevel,
-    }
-  }
 
   const { env } = await import('cloudflare:workers')
   const database = db(env.meriksirat_d1 as D1Database)
@@ -54,17 +43,20 @@ export async function getSessionUser(
 
   if (!dbUser) return null
 
+  const { permissions } = await loadUserRolesAndPermissions(database, dbUser.id)
+
   return {
     id: dbUser.id,
     email: dbUser.email,
     name: dbUser.name,
-    role: (dbUser.role as SessionUser['role']) ?? 'user',
+    role: dbUser.role === 'admin' ? 'admin' : 'user',
+    permissions,
     clearanceLevel: dbUser.clearanceLevel ?? 1,
   }
 }
 
 export function isManagerRole(user: SessionUser): boolean {
-  return user.role === 'admin' || user.role === 'manager'
+  return hasPermission(user, 'canManageAlbums')
 }
 
 export interface AlbumRow {

@@ -1,6 +1,7 @@
 import * as React from 'react'
 import {
   Info,
+  KeyRound,
   Layers,
   Camera,
   Flame,
@@ -28,6 +29,15 @@ import {
 import { authClient } from '@/lib/auth/auth-client'
 import { ALBUM_CREATE_MIN_CLEARANCE } from '@/lib/albums'
 import { EQUIPMENT_MIN_CLEARANCE } from '@/lib/equipment'
+import {
+  canAccessDashboard,
+  canAccessSettings,
+  hasAnyPermission,
+  hasPermission,
+  isAdmin,
+  type Permission,
+  type PermissionSubject,
+} from '@/lib/roles'
 import { Link, useRouter } from '@tanstack/react-router'
 import { NavMain } from './nav-main'
 import { NavUser } from './nav-user'
@@ -100,36 +110,54 @@ const data = {
       title: 'Admin Dashboard',
       url: '/admin/dashboard',
       icon: ShieldCheck,
+      allow: (subject: PermissionSubject) => canAccessDashboard(subject),
     },
     {
       title: 'Club Members',
       url: '/admin/members',
       icon: Users,
+      allow: (subject: PermissionSubject) =>
+        hasPermission(subject, 'canManageMembers'),
+    },
+    {
+      title: 'Roles',
+      url: '/admin/roles',
+      icon: KeyRound,
+      allow: (subject: PermissionSubject) => isAdmin(subject),
     },
     {
       title: 'Flamekeepers',
       url: '/admin/flamekeepers',
       icon: Flame,
+      allow: (subject: PermissionSubject) =>
+        hasPermission(subject, 'canManageStorage'),
     },
     {
       title: 'Equipment',
       url: '/admin/equipment',
       icon: Camera,
+      allow: (subject: PermissionSubject) =>
+        hasPermission(subject, 'canManageEquipment'),
     },
     {
       title: 'Booking Oversight',
       url: '/admin/bookings',
       icon: Calendar,
+      allow: (subject: PermissionSubject) =>
+        hasPermission(subject, 'canManageBookings'),
     },
     {
       title: 'Album Management',
       url: '/admin/albums',
       icon: Images,
+      allow: (subject: PermissionSubject) =>
+        hasAnyPermission(subject, ['canManageAlbums', 'canManageStorage']),
     },
     {
       title: 'Settings',
       url: '/admin/settings',
       icon: Settings,
+      allow: (subject: PermissionSubject) => canAccessSettings(subject),
     },
   ],
 }
@@ -147,6 +175,7 @@ export function AppSidebar({
     firstName?: string | null
     lastName?: string | null
     role?: string | null
+    permissions?: readonly Permission[] | null
     clearanceLevel?: number | null
     isMember: boolean
   }
@@ -178,8 +207,13 @@ export function AppSidebar({
     avatar: userData.image || session?.user?.image || '',
   }
 
-  const hasAdminAccess =
-    userData.role === 'admin' || userData.role === 'manager'
+  const visibleAdminNav = React.useMemo(
+    () =>
+      data.navAdmin
+        .filter((item) => item.allow(userData))
+        .map(({ allow: _allow, ...item }) => item),
+    [userData]
+  )
 
   const canUseAlbums =
     (userData.clearanceLevel ?? 0) >= ALBUM_CREATE_MIN_CLEARANCE
@@ -247,7 +281,9 @@ export function AppSidebar({
       </SidebarHeader>
       <SidebarContent>
         <NavMain groups={navGroups} />
-        {hasAdminAccess && <NavSecondary title="Admin" items={data.navAdmin} />}
+        {visibleAdminNav.length > 0 && (
+          <NavSecondary title="Admin" items={visibleAdminNav} />
+        )}
         <div className="mt-auto">
           <div className="px-4 py-2 text-xs text-muted-foreground">
             Made by{' '}

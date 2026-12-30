@@ -3,6 +3,7 @@ import { stringArrayParam } from '@/lib/search-params'
 import type { AdminAlbumSearchSchema } from '@/lib/search-params'
 import type { PaginationMeta } from '@/lib/pagination'
 import type { TombstoneReason } from '@/lib/albums/tombstone'
+import type { AssignedRole, SystemRole } from '@/lib/roles/permissions'
 import type { CountWarning } from './count-warning'
 import type { AlbumStatus } from './status'
 
@@ -216,7 +217,8 @@ export interface AlbumAuthorRow {
   email: string
   image: string | null
   authorRole: 'owner' | 'co-author'
-  role: 'user' | 'manager' | 'admin' | null
+  role: SystemRole | null
+  roles: AssignedRole[]
   status: string | null
   clearanceLevel: number | null
   telegramUsername: string | null

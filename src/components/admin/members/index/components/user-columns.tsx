@@ -11,10 +11,11 @@ import {
 import { DataTableColumnHeader } from '@/components/shared/data-table/data-table-column-header'
 import { UserAvatar } from '@/components/shared/user-avatar'
 import { Badge } from '@/components/ui/badge'
+import { RoleBadges } from '@/components/admin/members/components/user-badges'
 import { User } from '@/lib/user/types'
 import { fullName } from '@/lib/utils'
 
-export type UserField = 'role' | 'clearanceLevel' | 'status'
+export type UserField = 'clearanceLevel' | 'status'
 
 interface UserColumnsOptions {
   onUpdateField?: (
@@ -22,7 +23,6 @@ interface UserColumnsOptions {
     field: UserField,
     value: string
   ) => Promise<void>
-  canAssignElevatedRoles?: boolean
 }
 
 interface InlineSelectProps {
@@ -60,7 +60,6 @@ export function InlineSelect({
 
 export const createUserColumns = ({
   onUpdateField,
-  canAssignElevatedRoles = true,
 }: UserColumnsOptions = {}): ColumnDef<User>[] => [
   {
     id: 'select',
@@ -121,35 +120,11 @@ export const createUserColumns = ({
   {
     accessorKey: 'role',
     header: ({ column }) => (
-      <DataTableColumnHeader column={column} title="Role" />
+      <DataTableColumnHeader column={column} title="Roles" />
     ),
     cell: ({ row }) => {
       const user = row.original
-      const role = user.role ?? ''
-
-      return (
-        <InlineSelect
-          value={role}
-          placeholder="—"
-          options={[
-            { value: 'user', label: 'Member' },
-            {
-              value: 'manager',
-              label: 'Manager',
-              disabled: !canAssignElevatedRoles,
-            },
-            {
-              value: 'admin',
-              label: 'Admin',
-              disabled: !canAssignElevatedRoles,
-            },
-          ]}
-          onValueChange={(value) => onUpdateField?.(user.id, 'role', value)}
-        />
-      )
-    },
-    filterFn: (row, id, value) => {
-      return value.includes(row.getValue(id))
+      return <RoleBadges role={user.role} roles={user.roles} />
     },
   },
   {

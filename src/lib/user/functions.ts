@@ -24,6 +24,7 @@ export const getUserFn = createServerFn({ method: 'GET' }).handler(
     const { user, flamekeeper } = await import('@/db/schema')
     const { eq } = await import('drizzle-orm')
     const { env } = await import('cloudflare:workers')
+    const { loadUserRolesAndPermissions } = await import('@/lib/roles/server')
 
     const database = db(env.meriksirat_d1 as D1Database)
     const freshUser = await database
@@ -32,15 +33,27 @@ export const getUserFn = createServerFn({ method: 'GET' }).handler(
       .where(eq(user.id, session.user.id))
       .get()
 
-    if (!freshUser) return { ...session.user, isMaster } as UserProfile
+    if (!freshUser) {
+      return {
+        ...session.user,
+        roles: [],
+        permissions: [],
+        isMaster,
+      } as unknown as UserProfile
+    }
 
-    const fk = await database
-      .select({ state: flamekeeper.state })
-      .from(flamekeeper)
-      .where(eq(flamekeeper.userId, freshUser.id))
-      .get()
+    const [fk, { roles, permissions }] = await Promise.all([
+      database
+        .select({ state: flamekeeper.state })
+        .from(flamekeeper)
+        .where(eq(flamekeeper.userId, freshUser.id))
+        .get(),
+      loadUserRolesAndPermissions(database, freshUser.id),
+    ])
     return {
       ...freshUser,
+      roles,
+      permissions,
       flamekeeperState: fk?.state ?? null,
       isMaster,
     } as UserProfile

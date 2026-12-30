@@ -26,12 +26,14 @@ import {
 import { resetUserViolationCountersFn } from '@/lib/user'
 import { useBackNavigation } from '@/hooks/use-back-navigation'
 import {
-  RoleBadge,
+  RoleBadges,
   StatusBadge,
 } from '@/components/admin/members/components/user-badges'
 import { UserAvatar } from '@/components/shared/user-avatar'
 import { UserAlbumsTab, type AlbumSearch } from './components/user-albums-tab'
+import { EditMemberRolesDialog } from './components/edit-member-roles-dialog'
 import type { AdminUserAlbum } from '@/lib/admin/dashboard-types'
+import type { AssignedRole, RoleWithCount } from '@/lib/roles'
 import type { PaginationMeta } from '@/lib/pagination'
 import { DetailRow } from '@/components/shared/detail-row'
 import { fullName } from '@/lib/utils'
@@ -48,6 +50,8 @@ interface PageProps {
     email: string
     image: string | null
     role: string | null
+    roles: AssignedRole[]
+    isMember: boolean
     clearanceLevel: number | null
     status: string | null
     firstName: string | null
@@ -69,6 +73,8 @@ interface PageProps {
   albumsPagination: PaginationMeta
   albumsSearch: AlbumSearch
   albumsIsLoading?: boolean
+  allRoles?: RoleWithCount[]
+  canManageRoles?: boolean
   canBan?: boolean
   viewerId?: string
 }
@@ -79,6 +85,8 @@ export function Page({
   albumsPagination,
   albumsSearch,
   albumsIsLoading = false,
+  allRoles = [],
+  canManageRoles = false,
   canBan = false,
   viewerId,
 }: PageProps) {
@@ -88,6 +96,7 @@ export function Page({
   const [showResetDialog, setShowResetDialog] = useState(false)
   const { pending: isResetting, run } = useAsyncAction()
   const [showBanDialog, setShowBanDialog] = useState(false)
+  const [showRolesDialog, setShowRolesDialog] = useState(false)
   const [tab, setTab] = useState('details')
   const userName = fullName(user) || user.email
 
@@ -144,8 +153,20 @@ export function Page({
                 <DetailRow label="Email" valueClassName="break-all">
                   {user.email}
                 </DetailRow>
-                <DetailRow label="Role">
-                  <RoleBadge role={user.role} />
+                <DetailRow label="Roles">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <RoleBadges role={user.role} roles={user.roles} />
+                    {canManageRoles && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="h-7"
+                        onClick={() => setShowRolesDialog(true)}
+                      >
+                        Edit roles
+                      </Button>
+                    )}
+                  </div>
                 </DetailRow>
                 <DetailRow label="Clearance Level">
                   {user.clearanceLevel ? (
@@ -263,6 +284,21 @@ export function Page({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+      {canManageRoles && (
+        <EditMemberRolesDialog
+          open={showRolesDialog}
+          onOpenChange={setShowRolesDialog}
+          user={{
+            id: user.id,
+            name: userName,
+            role: user.role,
+            roles: user.roles,
+            isMember: user.isMember,
+          }}
+          allRoles={allRoles}
+          viewerId={viewerId}
+        />
+      )}
       {user.bannedAt ? (
         <UnbanUserDialog
           userId={user.id}

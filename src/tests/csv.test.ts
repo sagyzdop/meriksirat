@@ -115,6 +115,21 @@ describe('getUserExportFieldValue', () => {
   it('returns empty string for nullish direct fields', () => {
     expect(getUserExportFieldValue(sampleUser, 'telegramUsername')).toBe('')
   })
+
+  it('formats assigned custom roles when present', () => {
+    expect(
+      getUserExportFieldValue(
+        {
+          ...sampleUser,
+          roles: [
+            { id: 1, name: 'Internal' },
+            { id: 2, name: 'Q&T' },
+          ],
+        },
+        'role'
+      )
+    ).toBe('"Internal, Q&T"')
+  })
 })
 
 describe('usersToCsv', () => {

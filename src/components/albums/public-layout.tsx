@@ -142,7 +142,7 @@ export function PublicAlbumsLayout({
   const invitationUser = user
     ? {
         ...user,
-        role: (user.role as 'user' | 'manager' | 'admin' | null) ?? null,
+        role: (user.role as 'user' | 'admin' | null) ?? null,
       }
     : null
 

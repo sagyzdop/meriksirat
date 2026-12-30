@@ -2,9 +2,16 @@ import { createFileRoute } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
 import { Page } from '@/components/admin/dashboard/members'
 import { adminDashboardQueries } from '@/lib/admin/dashboard-queries'
+import { hasPermission } from '@/lib/roles'
+import { UserError } from '@/lib/user-error'
 
 export const Route = createFileRoute('/_authenticated/admin/dashboard/members')(
   {
+    beforeLoad: ({ context }) => {
+      if (!hasPermission(context.adminUser, 'canManageMembers')) {
+        throw new UserError('Page not found')
+      }
+    },
     component: RouteComponent,
     loader: async ({ context }) => {
       try {

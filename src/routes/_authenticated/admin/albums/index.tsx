@@ -2,6 +2,7 @@ import { createFileRoute, useRouterState } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
 import { normalizeAlbumStatusFilter } from '@/lib/albums/status'
 import { albumQueries } from '@/lib/albums/queries'
+import { hasPermission } from '@/lib/roles'
 import { AdminAlbumSearchSchema } from '@/lib/search-params'
 import { Page } from '@/components/admin/albums'
 
@@ -21,6 +22,7 @@ export const Route = createFileRoute('/_authenticated/admin/albums/')({
 })
 
 function RouteComponent() {
+  const { adminUser } = Route.useRouteContext()
   const search = normalizeAlbumStatusFilter(Route.useSearch())
   const navigate = Route.useNavigate()
   const { data, isFetching } = useQuery(albumQueries.manage(search))
@@ -41,6 +43,8 @@ function RouteComponent() {
       }
       filters={search}
       isLoading={isRouterPending || isFetching}
+      canManageAlbums={hasPermission(adminUser, 'canManageAlbums')}
+      canManageStorage={hasPermission(adminUser, 'canManageStorage')}
       onFiltersChange={(patch) =>
         navigate({ search: (prev) => ({ ...prev, ...patch }) })
       }

@@ -7,6 +7,7 @@ import {
   uniqueIndex,
   primaryKey,
 } from 'drizzle-orm/sqlite-core'
+import type { Permission } from '@/lib/roles/permissions'
 
 export const user = sqliteTable(
   'user',
@@ -37,7 +38,7 @@ export const user = sqliteTable(
       enum: ['Active', 'Inactive', 'Alumni'],
     }).default('Active'),
     clearanceLevel: integer('clearance_level').default(1),
-    role: text('role', { enum: ['user', 'manager', 'admin'] }).default('user'),
+    role: text('role', { enum: ['user', 'admin'] }).default('user'),
     isMember: integer('is_member', { mode: 'boolean' })
       .default(false)
       .notNull(),
@@ -842,3 +843,53 @@ export const requestAssignmentRelations = relations(
     }),
   })
 )
+
+export const role = sqliteTable('role', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  name: text('name').notNull().unique(),
+  permissions: text('permissions', { mode: 'json' })
+    .$type<Permission[]>()
+    .notNull()
+    .default([]),
+  createdAt: integer('created_at', { mode: 'timestamp_ms' })
+    .default(sql`(cast(unixepoch('subsecond') * 1000 as integer))`)
+    .notNull(),
+  updatedAt: integer('updated_at', { mode: 'timestamp_ms' })
+    .default(sql`(cast(unixepoch('subsecond') * 1000 as integer))`)
+    .$onUpdate(() => /* @__PURE__ */ new Date())
+    .notNull(),
+})
+
+export const userRole = sqliteTable(
+  'user_role',
+  {
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    roleId: integer('role_id')
+      .notNull()
+      .references(() => role.id, { onDelete: 'cascade' }),
+    assignedAt: integer('assigned_at', { mode: 'timestamp_ms' })
+      .default(sql`(cast(unixepoch('subsecond') * 1000 as integer))`)
+      .notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.userId, table.roleId] }),
+    index('user_role_roleId_idx').on(table.roleId),
+  ]
+)
+
+export const roleRelations = relations(role, ({ many }) => ({
+  userRoles: many(userRole),
+}))
+
+export const userRoleRelations = relations(userRole, ({ one }) => ({
+  user: one(user, {
+    fields: [userRole.userId],
+    references: [user.id],
+  }),
+  role: one(role, {
+    fields: [userRole.roleId],
+    references: [role.id],
+  }),
+}))

@@ -3,22 +3,24 @@ import type { ReactNode } from 'react'
 import { PageContainer } from '@/components/layout/page-container'
 import { PageHeader } from '@/components/layout/page-header'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { SETTINGS_TABS, type SettingsTabPath } from '@/lib/roles'
 
-const TABS = [
-  { value: 'bookings', label: 'Bookings', to: '/admin/settings/bookings' },
-  { value: 'albums', label: 'Albums', to: '/admin/settings/albums' },
-  { value: 'members', label: 'Members', to: '/admin/settings/members' },
-  {
-    value: 'flamekeepers',
-    label: 'Flamekeepers',
-    to: '/admin/settings/flamekeepers',
-  },
-  { value: 'storage', label: 'Storage', to: '/admin/settings/storage' },
-] as const
+interface SettingsTabItem {
+  value: string
+  label: string
+  to: SettingsTabPath
+}
 
-export function Page({ children }: { children: ReactNode }) {
+export function Page({
+  tabs = SETTINGS_TABS,
+  children,
+}: {
+  tabs?: readonly SettingsTabItem[]
+  children: ReactNode
+}) {
   const pathname = useLocation({ select: (location) => location.pathname })
-  const active = pathname.split('/').filter(Boolean).pop() ?? 'members'
+  const active =
+    pathname.split('/').filter(Boolean).pop() ?? tabs[0]?.value ?? 'members'
 
   return (
     <PageContainer>
@@ -26,7 +28,7 @@ export function Page({ children }: { children: ReactNode }) {
       <Tabs value={active} className="mb-6">
         <div className="overflow-x-auto">
           <TabsList variant="line">
-            {TABS.map((tab) => (
+            {tabs.map((tab) => (
               <TabsTrigger key={tab.value} value={tab.value} asChild>
                 <Link to={tab.to}>{tab.label}</Link>
               </TabsTrigger>

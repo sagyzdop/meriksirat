@@ -46,6 +46,8 @@ interface AlbumDataTableProps {
   pagination: PaginationMeta
   filters: AlbumTableFilters
   isLoading?: boolean
+  canManageAlbums?: boolean
+  canManageStorage?: boolean
   selectionResetToken?: number
   onBulkAction: OnBulkAction
   onFiltersChange: (patch: Partial<AlbumTableFilters>) => void
@@ -56,6 +58,8 @@ export function AlbumDataTable({
   pagination,
   filters,
   isLoading = false,
+  canManageAlbums = false,
+  canManageStorage = false,
   selectionResetToken = 0,
   onBulkAction,
   onFiltersChange,
@@ -65,8 +69,13 @@ export function AlbumDataTable({
   >({})
 
   const columns = React.useMemo(
-    () => createAlbumColumns({ onBulkAction }),
-    [onBulkAction]
+    () =>
+      createAlbumColumns({
+        onBulkAction,
+        canManageAlbums,
+        canManageStorage,
+      }),
+    [onBulkAction, canManageAlbums, canManageStorage]
   )
 
   const sorting = React.useMemo<SortingState>(
@@ -212,37 +221,45 @@ export function AlbumDataTable({
             )}
           </div>
         </div>
-        {selectedAlbums.length > 0 && (
+        {selectedAlbums.length > 0 && (canManageStorage || canManageAlbums) && (
           <div className="flex flex-wrap items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              className="h-8 border-dashed"
-              onClick={() => onBulkAction('move-to-buffer', selectedAlbums)}
-            >
-              <HardDrive className="mr-2 h-4 w-4" />
-              Move to Buffer ({selectedAlbums.length})
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              className="h-8 border-dashed"
-              onClick={() =>
-                onBulkAction('move-to-flamekeeper', selectedAlbums)
-              }
-            >
-              <Flame className="mr-2 h-4 w-4" />
-              Move to Flamekeepers ({selectedAlbums.length})
-            </Button>
-            <Button
-              variant="destructive"
-              size="sm"
-              className="h-8"
-              onClick={() => onBulkAction('schedule-deletion', selectedAlbums)}
-            >
-              <Trash2 className="mr-2 h-4 w-4" />
-              Schedule deletion ({selectedAlbums.length})
-            </Button>
+            {canManageStorage && (
+              <>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-8 border-dashed"
+                  onClick={() => onBulkAction('move-to-buffer', selectedAlbums)}
+                >
+                  <HardDrive className="mr-2 h-4 w-4" />
+                  Move to Buffer ({selectedAlbums.length})
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-8 border-dashed"
+                  onClick={() =>
+                    onBulkAction('move-to-flamekeeper', selectedAlbums)
+                  }
+                >
+                  <Flame className="mr-2 h-4 w-4" />
+                  Move to Flamekeepers ({selectedAlbums.length})
+                </Button>
+              </>
+            )}
+            {canManageAlbums && (
+              <Button
+                variant="destructive"
+                size="sm"
+                className="h-8"
+                onClick={() =>
+                  onBulkAction('schedule-deletion', selectedAlbums)
+                }
+              >
+                <Trash2 className="mr-2 h-4 w-4" />
+                Schedule deletion ({selectedAlbums.length})
+              </Button>
+            )}
           </div>
         )}
       </div>

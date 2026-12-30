@@ -14,7 +14,7 @@ export const getPoolOverviewFn = createServerFn({ method: 'GET' }).handler(
       await import('@/lib/pool/server')
     const { poolStats } = await import('@/lib/pool/placement')
 
-    const { database } = await adminContext(['admin', 'manager'])
+    const { database } = await adminContext('canManageStorage')
 
     const [fks, capBytes, alertPercent] = await Promise.all([
       loadPoolFlamekeepers(database),
@@ -32,7 +32,7 @@ export const setFlamekeeperCapFn = createServerFn({ method: 'POST' })
     const { settings } = await import('@/db/schema')
     const { gbToBytes } = await import('@/lib/flamekeeper/rules')
 
-    const { database } = await adminContext(['admin'])
+    const { database } = await adminContext('admin')
 
     const flamekeeperCapBytes = gbToBytes(data.capGb)
     await database

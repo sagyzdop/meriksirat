@@ -238,7 +238,10 @@ export const getAllAlbumsFn = createServerFn({ method: 'GET' })
   .handler(async ({ data }): Promise<AdminAlbumListResponse> => {
     const { adminContext } = await import('@/lib/admin/server')
     const { listAdminAlbums } = await import('./admin-list')
-    const { database } = await adminContext(['admin', 'manager'])
+    const { database } = await adminContext([
+      'canManageAlbums',
+      'canManageStorage',
+    ])
     return listAdminAlbums(database, data)
   })
 
@@ -246,9 +249,13 @@ export const getAlbumAuthorsFn = createServerFn({ method: 'GET' })
   .validator(AlbumIdSchema)
   .handler(async ({ data }): Promise<AlbumAuthorRow[]> => {
     const { adminContext } = await import('@/lib/admin/server')
+    const { loadRolesForUsers } = await import('@/lib/roles/server')
     const { album, albumMember, user } = await import('@/db/schema')
     const { asc, eq } = await import('drizzle-orm')
-    const { database } = await adminContext(['admin', 'manager'])
+    const { database } = await adminContext([
+      'canManageAlbums',
+      'canManageStorage',
+    ])
 
     const row = await database
       .select({ ownerUserId: album.ownerUserId })
@@ -283,6 +290,12 @@ export const getAlbumAuthorsFn = createServerFn({ method: 'GET' })
         .all(),
     ])
 
+    const allUserIds = [
+      ...(owner ? [owner.userId] : []),
+      ...members.map((m) => m.userId),
+    ]
+    const rolesByUser = await loadRolesForUsers(database, allUserIds)
+
     const toRow = (
       u: NonNullable<typeof owner>,
       authorRole: AlbumAuthorRow['authorRole']
@@ -293,6 +306,7 @@ export const getAlbumAuthorsFn = createServerFn({ method: 'GET' })
       image: u.image,
       authorRole,
       role: u.role,
+      roles: rolesByUser.get(u.userId) ?? [],
       status: u.status,
       clearanceLevel: u.clearanceLevel,
       telegramUsername: u.telegramUsername,

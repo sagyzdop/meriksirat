@@ -5,6 +5,7 @@ import {
   bookingsQueries,
 } from '@/lib/booking'
 import { Page } from '@/components/admin/bookings/$bookingId.edit'
+import { hasPermission } from '@/lib/roles'
 import { LoadingOverlay } from '@/components/shared/loading-overlay'
 import { z } from 'zod'
 import { numberArrayParam } from '@/lib/search-params'
@@ -17,6 +18,11 @@ const EditBookingSearchSchema = z.object({
 export const Route = createFileRoute(
   '/_authenticated/admin/bookings/$bookingId/edit'
 )({
+  beforeLoad: ({ context }) => {
+    if (!hasPermission(context.adminUser, 'canManageBookings')) {
+      throw new UserError('Page not found')
+    }
+  },
   component: RouteComponent,
   validateSearch: EditBookingSearchSchema,
   loader: async ({ params, context }) => {

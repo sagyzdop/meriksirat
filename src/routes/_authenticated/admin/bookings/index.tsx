@@ -7,7 +7,9 @@ import {
   normalizeBookingFilters,
 } from '@/lib/booking'
 import { z } from 'zod'
+import { hasPermission } from '@/lib/roles'
 import { stringArrayParam } from '@/lib/search-params'
+import { UserError } from '@/lib/user-error'
 
 const searchSchema = z.object({
   status: stringArrayParam(
@@ -31,6 +33,11 @@ const searchSchema = z.object({
 })
 
 export const Route = createFileRoute('/_authenticated/admin/bookings/')({
+  beforeLoad: ({ context }) => {
+    if (!hasPermission(context.adminUser, 'canManageBookings')) {
+      throw new UserError('Page not found')
+    }
+  },
   component: RouteComponent,
   validateSearch: searchSchema,
   loaderDeps: ({ search }) => ({ search }),

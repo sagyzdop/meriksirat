@@ -5,7 +5,7 @@ export const getClubCodeFn = createServerFn({ method: 'GET' }).handler(
     const { adminContext } = await import('../server')
     const { getClubCode } = await import('@/lib/access/server')
 
-    const { database } = await adminContext(['admin'])
+    const { database } = await adminContext('admin')
 
     return getClubCode(database)
   }
@@ -16,7 +16,7 @@ export const rotateClubCodeFn = createServerFn({ method: 'POST' }).handler(
     const { adminContext } = await import('../server')
     const { rotateClubCode } = await import('@/lib/access/server')
 
-    const { database } = await adminContext(['admin'])
+    const { database } = await adminContext('admin')
 
     return rotateClubCode(database)
   }

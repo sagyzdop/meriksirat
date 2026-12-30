@@ -11,7 +11,7 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import {
-  RoleBadge,
+  RoleBadges,
   StatusBadge,
 } from '@/components/admin/members/components/user-badges'
 import type { AlbumAuthorRow } from '@/lib/albums/types'
@@ -23,7 +23,7 @@ export function AlbumAuthorsTable({ authors }: { authors: AlbumAuthorRow[] }) {
         <TableHeader>
           <TableRow>
             <TableHead className="whitespace-nowrap">Name</TableHead>
-            <TableHead className="whitespace-nowrap">Role</TableHead>
+            <TableHead className="whitespace-nowrap">Roles</TableHead>
             <TableHead className="whitespace-nowrap">Status</TableHead>
             <TableHead className="whitespace-nowrap">Clearance</TableHead>
             <TableHead className="whitespace-nowrap">Telegram</TableHead>
@@ -54,7 +54,7 @@ export function AlbumAuthorsTable({ authors }: { authors: AlbumAuthorRow[] }) {
                   </div>
                 </TableCell>
                 <TableCell>
-                  <RoleBadge role={author.role} />
+                  <RoleBadges role={author.role} roles={author.roles} />
                 </TableCell>
                 <TableCell>
                   <StatusBadge status={author.status} />

@@ -22,6 +22,7 @@ import { ServerDataTablePagination } from '@/components/shared/data-table/server
 import { DataTableColumnHeader } from '@/components/shared/data-table/data-table-column-header'
 import { DataTableFacetedFilter } from '@/components/shared/data-table-faceted-filter'
 import { useScopedServerTableSorting } from '@/components/shared/data-table/use-scoped-server-table-sorting'
+import { RoleBadges } from '@/components/admin/members/components/user-badges'
 import type {
   ViolationType,
   ViolationRow,
@@ -50,12 +51,6 @@ const violationTypeOptions = [
   { value: 'auto-cancelled', label: 'Auto-cancelled' },
   { value: 'overdue', label: 'Overdue' },
 ]
-
-const roleStyles: Record<string, string> = {
-  admin: 'border-destructive/40 bg-destructive-subtle text-destructive',
-  manager: 'border-warning/40 bg-warning-subtle text-warning',
-  user: '',
-}
 
 export function ViolationsTable({
   users,
@@ -90,18 +85,11 @@ export function ViolationsTable({
       {
         accessorKey: 'role',
         header: ({ column }) => (
-          <DataTableColumnHeader column={column} title="Role" />
+          <DataTableColumnHeader column={column} title="Roles" />
         ),
-        cell: ({ row }) => {
-          const role = row.original.role
-          if (!role) return <span className="text-muted-foreground">—</span>
-          const label = role.charAt(0).toUpperCase() + role.slice(1)
-          return (
-            <Badge variant="outline" className={roleStyles[role]}>
-              {label}
-            </Badge>
-          )
-        },
+        cell: ({ row }) => (
+          <RoleBadges role={row.original.role} roles={row.original.roles} />
+        ),
       },
       {
         accessorKey: 'status',

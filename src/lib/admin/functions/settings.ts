@@ -44,7 +44,7 @@ export const getSettingsFn = createServerFn({ method: 'GET' }).handler(
     const { adminContext } = await import('../server')
     const { loadSettings } = await import('@/lib/booking/load-settings')
 
-    const { database } = await adminContext(['admin', 'manager'])
+    const { database } = await adminContext('canManageSettings')
 
     const settingsData = await loadSettings(database)
 
@@ -64,7 +64,7 @@ export const updateSettingsFn = createServerFn({ method: 'POST' })
     const { settings } = await import('@/db/schema')
     const { eq } = await import('drizzle-orm')
 
-    const { database } = await adminContext(['admin', 'manager'])
+    const { database } = await adminContext('canManageSettings')
 
     // Validate operating hours if both are provided
     if (

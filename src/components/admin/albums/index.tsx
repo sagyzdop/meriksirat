@@ -9,6 +9,8 @@ interface PageProps {
   pagination: PaginationMeta
   filters: AlbumTableFilters
   isLoading?: boolean
+  canManageAlbums?: boolean
+  canManageStorage?: boolean
   onFiltersChange: (patch: Partial<AlbumTableFilters>) => void
 }
 
@@ -17,6 +19,8 @@ export function Page({
   pagination,
   filters,
   isLoading = false,
+  canManageAlbums = false,
+  canManageStorage = false,
   onFiltersChange,
 }: PageProps) {
   const { onBulkAction, dialogs, resetToken } = useAlbumBulkActions()
@@ -28,6 +32,8 @@ export function Page({
         pagination={pagination}
         filters={filters}
         isLoading={isLoading}
+        canManageAlbums={canManageAlbums}
+        canManageStorage={canManageStorage}
         selectionResetToken={resetToken}
         onBulkAction={onBulkAction}
         onFiltersChange={onFiltersChange}

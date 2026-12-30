@@ -1,5 +1,10 @@
 import { z } from 'zod'
 import type { FlamekeeperState } from '@/lib/access/access-rules'
+import type {
+  AssignedRole,
+  Permission,
+  SystemRole,
+} from '@/lib/roles/permissions'
 
 export const USER_STATUSES = ['Active', 'Inactive', 'Alumni'] as const
 
@@ -23,6 +28,8 @@ export interface UserProfile {
   status: string | null
   clearanceLevel: number | null
   role: string | null
+  roles: AssignedRole[]
+  permissions: Permission[]
   isMember: boolean
   flamekeeperState?: FlamekeeperState | null
   onboardingComplete: boolean | null
@@ -37,7 +44,8 @@ export interface User {
   id: string
   email: string
   image: string | null
-  role: 'user' | 'manager' | 'admin' | null
+  role: SystemRole | null
+  roles: AssignedRole[]
   clearanceLevel: number | null
   status: (typeof USER_STATUSES)[number] | null
   firstName: string | null
@@ -50,7 +58,7 @@ export interface User {
 
 // Admin Member Management Schemas
 export const AdminUserFiltersSchema = z.object({
-  role: z.array(z.enum(['user', 'manager', 'admin'])).optional(),
+  role: z.array(z.string()).optional(),
   status: z.array(z.enum(USER_STATUSES)).optional(),
   clearanceLevel: z.array(z.coerce.number()).optional(),
   search: z.string().optional(),
@@ -75,7 +83,7 @@ export type AdminUserFilters = z.infer<typeof AdminUserFiltersSchema>
 
 export const UpdateUserAdminSchema = z.object({
   userId: z.string(),
-  role: z.enum(['user', 'manager', 'admin']).optional(),
+  role: z.enum(['user', 'admin']).optional(),
   clearanceLevel: z.number().min(1).optional(),
   status: z.enum(USER_STATUSES).optional(),
   firstName: z.string().optional(),

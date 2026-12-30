@@ -33,7 +33,7 @@ export const getBookingStatsFn = createServerFn({ method: 'GET' })
     const { booking } = await import('@/db/schema')
     const { and, gte, lte, sql } = await import('drizzle-orm')
 
-    const { database } = await adminContext(['admin', 'manager'])
+    const { database } = await adminContext('canManageBookings')
 
     const { start, endOfRange } = resolveRange(data.startDate, data.endDate)
     const rows = await database
@@ -69,7 +69,7 @@ export const getAlbumStatsFn = createServerFn({ method: 'GET' })
     const { album } = await import('@/db/schema')
     const { and, gte, isNull, lte } = await import('drizzle-orm')
 
-    const { database } = await adminContext(['admin', 'manager'])
+    const { database } = await adminContext('canManageAlbums')
 
     const { start, endOfRange } = resolveRange(data.startDate, data.endDate)
     const rangeAlbums = await database
@@ -150,28 +150,35 @@ export const getAlbumStatsFn = createServerFn({ method: 'GET' })
 export const getMemberStatsFn = createServerFn({ method: 'GET' }).handler(
   async (): Promise<MemberStats> => {
     const { adminContext } = await import('@/lib/admin/server')
-    const { user } = await import('@/db/schema')
-    const { eq, gte, isNull, or, sql } = await import('drizzle-orm')
+    const { role, user, userRole } = await import('@/db/schema')
+    const { asc, eq, gte, isNull, or, sql } = await import('drizzle-orm')
 
-    const { database } = await adminContext(['admin', 'manager'])
+    const { database } = await adminContext('canManageMembers')
 
     const now = new Date()
     const monthStart = new Date(now.getFullYear(), now.getMonth(), 1)
 
-    const [totals, roleRows, clearanceRows] = await Promise.all([
+    const [totals, customRoleRows, clearanceRows] = await Promise.all([
       database
         .select({
           total: sql<number>`count(*)`,
           newThisMonth: sql<number>`count(case when ${gte(user.createdAt, monthStart)} then 1 end)`,
           onboardingIncomplete: sql<number>`count(case when ${or(eq(user.onboardingComplete, false), isNull(user.onboardingComplete))} then 1 end)`,
           telegramUnlinked: sql<number>`count(case when ${or(isNull(user.telegramChatId), eq(user.telegramChatId, ''))} then 1 end)`,
+          admins: sql<number>`count(case when ${eq(user.role, 'admin')} then 1 end)`,
         })
         .from(user)
         .get(),
       database
-        .select({ role: user.role, count: sql<number>`count(*)` })
-        .from(user)
-        .groupBy(user.role)
+        .select({
+          id: role.id,
+          name: role.name,
+          count: sql<number>`count(${userRole.userId})`,
+        })
+        .from(role)
+        .leftJoin(userRole, eq(role.id, userRole.roleId))
+        .groupBy(role.id)
+        .orderBy(asc(role.name))
         .all(),
       database
         .select({ level: user.clearanceLevel, count: sql<number>`count(*)` })
@@ -180,17 +187,17 @@ export const getMemberStatsFn = createServerFn({ method: 'GET' }).handler(
         .all(),
     ])
 
-    const roles: MemberStats['roles'] = { user: 0, manager: 0, admin: 0 }
-    for (const row of roleRows) {
-      roles[row.role ?? 'user'] += Number(row.count)
-    }
-
     return {
       total: Number(totals?.total ?? 0),
       newThisMonth: Number(totals?.newThisMonth ?? 0),
       onboardingIncomplete: Number(totals?.onboardingIncomplete ?? 0),
       telegramUnlinked: Number(totals?.telegramUnlinked ?? 0),
-      roles,
+      admins: Number(totals?.admins ?? 0),
+      customRoles: customRoleRows.map((row) => ({
+        id: row.id,
+        name: row.name,
+        count: Number(row.count ?? 0),
+      })),
       clearance: clearanceRows
         .map((row) => ({ level: row.level ?? 1, count: Number(row.count) }))
         .sort((a, b) => a.level - b.level),
@@ -207,7 +214,7 @@ export const getFlamekeeperStatsFn = createServerFn({ method: 'GET' }).handler(
       await import('@/lib/pool/server')
     const { isPoolLow, poolStats } = await import('@/lib/pool/placement')
 
-    const { database } = await adminContext(['admin', 'manager'])
+    const { database } = await adminContext('canManageStorage')
 
     const [stateRows, fks, capBytes, alertPercent] = await Promise.all([
       database
@@ -258,11 +265,17 @@ export const getAdminDashboardAlertsFn = createServerFn({
   method: 'GET',
 }).handler(async (): Promise<DashboardAlert[]> => {
   const { adminContext } = await import('@/lib/admin/server')
+  const { hasPermission } = await import('@/lib/roles/permissions')
   const { booking, user, album } = await import('@/db/schema')
   const { eq, and, gte, lte, gt, ne, or, isNull, sql } =
     await import('drizzle-orm')
 
-  const { database } = await adminContext(['admin', 'manager'])
+  const { admin, database } = await adminContext('any-admin')
+
+  const canBookings = hasPermission(admin, 'canManageBookings')
+  const canMembers = hasPermission(admin, 'canManageMembers')
+  const canAlbums = hasPermission(admin, 'canManageAlbums')
+  const canStorage = hasPermission(admin, 'canManageStorage')
 
   const now = new Date()
   const in15Minutes = new Date(now.getTime() + 15 * 60 * 1000)
@@ -273,31 +286,38 @@ export const getAdminDashboardAlertsFn = createServerFn({
     sql<number>`count(case when ${condition} then 1 end)`
 
   const [bookingCounts, userCounts] = await Promise.all([
-    database
-      .select({
-        overdue: countWhere(eq(booking.status, 'overdue')),
-        active: countWhere(eq(booking.status, 'active')),
-        upcoming: countWhere(
-          and(
-            eq(booking.status, 'booked'),
-            gte(booking.startTime, now),
-            lte(booking.startTime, in15Minutes)
-          )
-        ),
-      })
-      .from(booking)
-      .get(),
-    database
-      .select({
-        violators: countWhere(
-          or(gt(user.cancelledInStartWindowCount, 1), gt(user.overdueCount, 1))
-        ),
-        unlinked: countWhere(
-          or(isNull(user.telegramChatId), eq(user.telegramChatId, ''))
-        ),
-      })
-      .from(user)
-      .get(),
+    canBookings
+      ? database
+          .select({
+            overdue: countWhere(eq(booking.status, 'overdue')),
+            active: countWhere(eq(booking.status, 'active')),
+            upcoming: countWhere(
+              and(
+                eq(booking.status, 'booked'),
+                gte(booking.startTime, now),
+                lte(booking.startTime, in15Minutes)
+              )
+            ),
+          })
+          .from(booking)
+          .get()
+      : Promise.resolve(null),
+    canMembers
+      ? database
+          .select({
+            violators: countWhere(
+              or(
+                gt(user.cancelledInStartWindowCount, 1),
+                gt(user.overdueCount, 1)
+              )
+            ),
+            unlinked: countWhere(
+              or(isNull(user.telegramChatId), eq(user.telegramChatId, ''))
+            ),
+          })
+          .from(user)
+          .get()
+      : Promise.resolve(null),
   ])
   const overdue = bookingCounts?.overdue ?? 0
   const active = bookingCounts?.active ?? 0
@@ -355,41 +375,45 @@ export const getAdminDashboardAlertsFn = createServerFn({
     })
   }
 
-  // Albums whose Drive folder was in the bin or deleted at the last listing.
-  const problemAlbums = await database
-    .select({ title: album.title })
-    .from(album)
-    .where(and(isNull(album.deletedAt), ne(album.folderState, 'ok')))
-    .all()
-  const problemTitles = problemAlbums.map((row) => row.title)
-  if (problemTitles.length > 0) {
-    const preview = problemTitles.slice(0, 3).join(', ')
-    alerts.push({
-      id: 'album-folders',
-      severity: 'warning',
-      title: `${problemTitles.length} album folder${problemTitles.length === 1 ? '' : 's'} need attention`,
-      message: `In the Drive bin or missing: ${preview}${problemTitles.length > 3 ? '…' : ''}`,
-      href: '/admin/albums',
-    })
-  }
-
-  try {
-    const { listBufferGrants } = await import('@/lib/buffer/grant')
-    const { BUFFER_STATE_LABELS } = await import('@/lib/buffer/grant-rules')
-    const broken = (await listBufferGrants(database)).find(
-      (g) => g.status !== 'retiring' && g.state !== 'ok'
-    )
-    if (broken) {
-      alerts.unshift({
-        id: 'buffer-state',
-        severity: 'danger',
-        title: `Buffer account ${broken.email}: ${BUFFER_STATE_LABELS[broken.state]}`,
-        message: 'Uploads and buffer photos are affected until this is fixed.',
-        href: '/admin/settings/storage',
+  if (canAlbums) {
+    const problemAlbums = await database
+      .select({ title: album.title })
+      .from(album)
+      .where(and(isNull(album.deletedAt), ne(album.folderState, 'ok')))
+      .all()
+    const problemTitles = problemAlbums.map((row) => row.title)
+    if (problemTitles.length > 0) {
+      const preview = problemTitles.slice(0, 3).join(', ')
+      alerts.push({
+        id: 'album-folders',
+        severity: 'warning',
+        title: `${problemTitles.length} album folder${problemTitles.length === 1 ? '' : 's'} need attention`,
+        message: `In the Drive bin or missing: ${preview}${problemTitles.length > 3 ? '…' : ''}`,
+        href: '/admin/albums',
       })
     }
-  } catch {
-    // alert is best effort
+  }
+
+  if (canStorage) {
+    try {
+      const { listBufferGrants } = await import('@/lib/buffer/grant')
+      const { BUFFER_STATE_LABELS } = await import('@/lib/buffer/grant-rules')
+      const broken = (await listBufferGrants(database)).find(
+        (g) => g.status !== 'retiring' && g.state !== 'ok'
+      )
+      if (broken) {
+        alerts.unshift({
+          id: 'buffer-state',
+          severity: 'danger',
+          title: `Buffer account ${broken.email}: ${BUFFER_STATE_LABELS[broken.state]}`,
+          message:
+            'Uploads and buffer photos are affected until this is fixed.',
+          href: '/admin/settings/storage',
+        })
+      }
+    } catch {
+      // alert is best effort
+    }
   }
 
   return alerts

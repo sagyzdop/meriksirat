@@ -2,6 +2,7 @@ import type { AdminAlbumExport, AdminUserExport } from './dashboard-types'
 import { formatGb } from '@/lib/flamekeeper/rules'
 import { flamekeeperStatus } from '@/lib/flamekeeper/types'
 import type { AdminFlamekeeperRow } from '@/lib/flamekeeper/types'
+import { formatUserRoles } from '@/lib/roles/permissions'
 
 // ---------------------------------------------------------------------------
 // User export fields
@@ -86,8 +87,11 @@ export function getUserExportFieldValue(
       return String(user.overdueCount)
     case 'albums':
       return String(user.albumCount)
-    case 'email':
     case 'role':
+      return stringifyCsvValue(
+        user.roles ? formatUserRoles(user.role, user.roles) : user.role
+      )
+    case 'email':
     case 'status':
     case 'clearanceLevel':
     case 'nuId':

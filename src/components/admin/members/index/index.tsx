@@ -9,6 +9,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 
 import { User } from '@/lib/user/types'
+import type { RoleWithCount } from '@/lib/roles'
 import type { ExportUsersFilters } from '@/lib/admin/dashboard-types'
 import type { PaginationMeta } from '@/lib/pagination'
 import { errorMessage } from '@/lib/utils'
@@ -36,16 +37,16 @@ interface PageProps {
   users: User[]
   pagination: PaginationMeta
   filters: Filters
+  availableRoles?: RoleWithCount[]
   isLoading?: boolean
-  canAssignElevatedRoles?: boolean
 }
 
 export function Page({
   users,
   pagination,
   filters,
+  availableRoles = [],
   isLoading = false,
-  canAssignElevatedRoles = true,
 }: PageProps) {
   const queryClient = useQueryClient()
 
@@ -63,7 +64,7 @@ export function Page({
       const data =
         field === 'clearanceLevel'
           ? { clearanceLevel: parseInt(value) }
-          : { [field]: value }
+          : { status: value as 'Active' | 'Inactive' | 'Alumni' }
 
       await updateUserAdminFn({
         data: { userId, ...data },
@@ -79,8 +80,16 @@ export function Page({
 
   const columns = createUserColumns({
     onUpdateField: handleUpdateField,
-    canAssignElevatedRoles,
   })
+
+  const roleFilterOptions = [
+    { value: 'admin', label: 'Admin' },
+    ...availableRoles.map((role) => ({
+      value: `role:${role.id}`,
+      label: role.name,
+    })),
+    { value: 'member', label: 'Member (no roles)' },
+  ]
 
   return (
     <PageContainer>
@@ -95,6 +104,7 @@ export function Page({
         columns={columns}
         pagination={pagination}
         filters={filters}
+        roleOptions={roleFilterOptions}
         isLoading={isLoading}
       />
     </PageContainer>

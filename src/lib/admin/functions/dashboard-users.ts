@@ -27,7 +27,7 @@ export const getAdminMostActiveUsersFn = createServerFn({ method: 'GET' })
     const { eq, and, gte, lte, asc, desc, sql, aliasedTable } =
       await import('drizzle-orm')
 
-    const { database } = await adminContext(['admin', 'manager'])
+    const { database } = await adminContext('canManageAlbums')
 
     const { start, endOfRange } = resolveRange(data.startDate, data.endDate)
 
@@ -116,11 +116,12 @@ export const getViolationsFn = createServerFn({ method: 'GET' })
   .validator(ViolationsFiltersSchema)
   .handler(async ({ data }): Promise<PaginatedViolationsResponse> => {
     const { adminContext } = await import('@/lib/admin/server')
+    const { loadRolesForUsers } = await import('@/lib/roles/server')
     const { userSearch } = await import('@/lib/user/search')
     const { user } = await import('@/db/schema')
     const { and, or, gt, asc, desc, count } = await import('drizzle-orm')
 
-    const { database } = await adminContext(['admin', 'manager'])
+    const { database } = await adminContext('canManageMembers')
 
     const conditions: import('drizzle-orm').SQL[] = [
       or(gt(user.cancelledInStartWindowCount, 0), gt(user.overdueCount, 0))!,
@@ -172,6 +173,10 @@ export const getViolationsFn = createServerFn({ method: 'GET' })
     ])
 
     const totalCount = totalResult[0]?.count || 0
+    const rolesByUser = await loadRolesForUsers(
+      database,
+      rows.map((row) => row.id)
+    )
 
     const users: ViolationRow[] = rows.map((row) => {
       const violationTypes: ViolationType[] = []
@@ -181,7 +186,7 @@ export const getViolationsFn = createServerFn({ method: 'GET' })
       if (row.overdueCount > 0) {
         violationTypes.push('overdue')
       }
-      return { ...row, violationTypes }
+      return { ...row, roles: rolesByUser.get(row.id) ?? [], violationTypes }
     })
 
     return {
@@ -195,7 +200,10 @@ export const getAdminUserAlbumsFn = createServerFn({ method: 'GET' })
   .handler(async ({ data }): Promise<PaginatedAdminUserAlbumsResponse> => {
     const { adminContext } = await import('@/lib/admin/server')
     const { listAdminAlbums } = await import('@/lib/albums/admin-list')
-    const { database } = await adminContext(['admin', 'manager'])
+    const { database } = await adminContext([
+      'canManageMembers',
+      'canManageAlbums',
+    ])
     const { userId, ...filters } = data
     return listAdminAlbums(database, filters, userId)
   })
@@ -204,15 +212,18 @@ export const exportUsersFn = createServerFn({ method: 'GET' })
   .validator(ExportUsersFiltersSchema)
   .handler(async ({ data }): Promise<AdminUserExport[]> => {
     const { adminContext } = await import('@/lib/admin/server')
+    const { buildRoleFilterCondition, loadRolesForUsers } =
+      await import('@/lib/roles/server')
     const { userSearch } = await import('@/lib/user/search')
     const { user } = await import('@/db/schema')
     const { and, inArray } = await import('drizzle-orm')
 
-    const { database } = await adminContext(['admin', 'manager'])
+    const { database } = await adminContext('canManageMembers')
 
     const conditions: import('drizzle-orm').SQL[] = []
     if (data.role?.length) {
-      conditions.push(inArray(user.role, data.role))
+      const roleCondition = buildRoleFilterCondition(data.role)
+      if (roleCondition) conditions.push(roleCondition)
     }
     if (data.status?.length) {
       conditions.push(inArray(user.status, data.status))
@@ -255,8 +266,13 @@ export const exportUsersFn = createServerFn({ method: 'GET' })
       .all()
 
     const { classOfYear } = await import('@/lib/graduation-date')
+    const rolesByUser = await loadRolesForUsers(
+      database,
+      rows.map((row) => row.id)
+    )
     return rows.map(({ graduationDate, ...row }) => ({
       ...row,
+      roles: rolesByUser.get(row.id) ?? [],
       graduationYear: classOfYear(graduationDate),
       onboardingComplete: !!row.onboardingComplete,
     }))
