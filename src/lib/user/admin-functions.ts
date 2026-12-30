@@ -17,17 +17,20 @@ export const getAdminUsersFn = createServerFn({ method: 'GET' })
   .validator(AdminUserFiltersSchema)
   .handler(async ({ data }) => {
     const { adminContext } = await import('@/lib/admin/server')
+    const { buildRoleFilterCondition, loadRolesForUsers } =
+      await import('@/lib/roles/server')
     const { userSearch } = await import('@/lib/user/search')
     const { user, flamekeeper } = await import('@/db/schema')
     const { and, count, desc, asc, inArray, sql, eq } =
       await import('drizzle-orm')
 
-    const { database } = await adminContext(['admin', 'manager'])
+    const { database } = await adminContext('canManageMembers')
 
     const conditions: (SQL | undefined)[] = [eq(user.isMember, true)]
 
     if (data.role && data.role.length > 0) {
-      conditions.push(inArray(user.role, data.role))
+      const roleCondition = buildRoleFilterCondition(data.role)
+      if (roleCondition) conditions.push(roleCondition)
     }
 
     if (data.status && data.status.length > 0) {
@@ -97,9 +100,16 @@ export const getAdminUsersFn = createServerFn({ method: 'GET' })
     ])
 
     const totalCount = totalCountResult[0]?.count || 0
+    const rolesByUser = await loadRolesForUsers(
+      database,
+      users.map((u) => u.id)
+    )
 
     const result = {
-      users,
+      users: users.map((u) => ({
+        ...u,
+        roles: rolesByUser.get(u.id) ?? [],
+      })),
       pagination: buildPagination(totalCount, data.page, data.limit),
     }
 
@@ -113,10 +123,8 @@ export const updateUserAdminFn = createServerFn({ method: 'POST' })
     const { user } = await import('@/db/schema')
     const { eq } = await import('drizzle-orm')
 
-    const { admin: adminUser, database } = await adminContext([
-      'admin',
-      'manager',
-    ])
+    const { admin: adminUser, database } =
+      await adminContext('canManageMembers')
 
     const targetUser = await database
       .select({
@@ -124,6 +132,10 @@ export const updateUserAdminFn = createServerFn({ method: 'POST' })
         role: user.role,
         isMember: user.isMember,
         email: user.email,
+        firstName: user.firstName,
+        lastName: user.lastName,
+        name: user.name,
+        telegramUsername: user.telegramUsername,
       })
       .from(user)
       .where(eq(user.id, data.userId))
@@ -133,20 +145,22 @@ export const updateUserAdminFn = createServerFn({ method: 'POST' })
       throw new UserError('User not found')
     }
 
-    if (data.role && ['admin', 'manager'].includes(data.role)) {
-      const { getAccessRules } = await import('@/lib/access/access-rules')
-      if (!getAccessRules(targetUser).canHoldStaffRole) {
-        throw new UserError(
-          'Only club members can be assigned the manager or admin role.'
-        )
-      }
-    }
-
-    if (data.role && ['admin', 'manager'].includes(data.role)) {
+    if (data.role !== undefined && data.role !== targetUser.role) {
       if (adminUser.role !== 'admin') {
         throw new UserError(
-          'Insufficient permissions to assign admin or manager roles. Only admins can assign these roles.'
+          'Insufficient permissions to change admin access. Only admins can promote or demote admins.'
         )
+      }
+      if (data.role === 'admin') {
+        const { getAccessRules } = await import('@/lib/access/access-rules')
+        if (!getAccessRules(targetUser).canHoldStaffRole) {
+          throw new UserError(
+            'Only club members can be assigned the admin role.'
+          )
+        }
+      }
+      if (data.userId === adminUser.id && data.role !== 'admin') {
+        throw new UserError('You cannot remove your own admin access.')
       }
     }
 
@@ -156,6 +170,18 @@ export const updateUserAdminFn = createServerFn({ method: 'POST' })
     }
 
     await database.update(user).set(fields).where(eq(user.id, userId))
+
+    if (data.role !== undefined && data.role !== targetUser.role) {
+      const { logChannelNotice } = await import('@/lib/telegram/logging')
+      const { formatUserDisplayName } = await import('@/lib/utils')
+      const actorName = formatUserDisplayName(adminUser)
+      const targetName = formatUserDisplayName(targetUser)
+      await logChannelNotice(
+        data.role === 'admin'
+          ? `🛡 ${targetName} promoted to Admin by ${actorName}`
+          : `🛡 Admin access removed from ${targetName} by ${actorName}`
+      )
+    }
 
     if (data.status !== undefined) {
       try {
@@ -200,7 +226,7 @@ export const bulkUpdateUserClearanceFn = createServerFn({ method: 'POST' })
     const { user } = await import('@/db/schema')
     const { inArray } = await import('drizzle-orm')
 
-    const { database } = await adminContext(['admin', 'manager'])
+    const { database } = await adminContext('canManageMembers')
 
     if (data.userIds.length === 0) {
       throw new UserError('No user IDs provided')
@@ -218,10 +244,14 @@ export const getAdminUserByIdFn = createServerFn({ method: 'GET' })
   .validator(GetUserByIdSchema)
   .handler(async ({ data }) => {
     const { adminContext } = await import('@/lib/admin/server')
+    const { loadUserRolesAndPermissions } = await import('@/lib/roles/server')
     const { user } = await import('@/db/schema')
     const { eq } = await import('drizzle-orm')
 
-    const { database } = await adminContext(['admin', 'manager'])
+    const { database } = await adminContext([
+      'canManageMembers',
+      'canManageStorage',
+    ])
 
     const userData = await database
       .select({
@@ -229,6 +259,7 @@ export const getAdminUserByIdFn = createServerFn({ method: 'GET' })
         email: user.email,
         image: user.image,
         role: user.role,
+        isMember: user.isMember,
         clearanceLevel: user.clearanceLevel,
         status: user.status,
         firstName: user.firstName,
@@ -256,8 +287,11 @@ export const getAdminUserByIdFn = createServerFn({ method: 'GET' })
     }
 
     const { graduationDate, ...rest } = userData
-    const { classOfYear } = await import('@/lib/graduation-date')
-    return { ...rest, graduationYear: classOfYear(graduationDate) }
+    const [{ classOfYear }, { roles }] = await Promise.all([
+      import('@/lib/graduation-date'),
+      loadUserRolesAndPermissions(database, userData.id),
+    ])
+    return { ...rest, roles, graduationYear: classOfYear(graduationDate) }
   })
 
 export const resetUserViolationCountersFn = createServerFn({ method: 'POST' })
@@ -267,7 +301,7 @@ export const resetUserViolationCountersFn = createServerFn({ method: 'POST' })
     const { user } = await import('@/db/schema')
     const { eq } = await import('drizzle-orm')
 
-    const { database } = await adminContext(['admin', 'manager'])
+    const { database } = await adminContext('canManageMembers')
 
     const result = await database
       .update(user)
@@ -287,7 +321,7 @@ export const banUserFn = createServerFn({ method: 'POST' })
     const { adminContext } = await import('@/lib/admin/server')
     const { banUser } = await import('@/lib/pool/ban-server')
 
-    const { admin: actor, database } = await adminContext(['admin'])
+    const { admin: actor, database } = await adminContext('admin')
     await banUser(database, {
       actorId: actor.id,
       targetId: data.userId,
@@ -302,7 +336,7 @@ export const bulkBanUsersFn = createServerFn({ method: 'POST' })
     const { adminContext } = await import('@/lib/admin/server')
     const { banUser } = await import('@/lib/pool/ban-server')
 
-    const { admin: actor, database } = await adminContext(['admin'])
+    const { admin: actor, database } = await adminContext('admin')
     for (const targetId of data.userIds) {
       await banUser(database, {
         actorId: actor.id,
@@ -319,7 +353,7 @@ export const unbanUserFn = createServerFn({ method: 'POST' })
     const { adminContext } = await import('@/lib/admin/server')
     const { unbanUser } = await import('@/lib/pool/ban-server')
 
-    const { admin: actor, database } = await adminContext(['admin'])
+    const { admin: actor, database } = await adminContext('admin')
     await unbanUser(database, {
       actorId: actor.id,
       targetId: data.userId,

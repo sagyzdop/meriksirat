@@ -31,6 +31,8 @@ import { AlbumOverview } from './components/album-overview'
 
 interface PageProps {
   albumId: string
+  canManageAlbums?: boolean
+  canManageStorage?: boolean
 }
 
 function toRow(
@@ -57,7 +59,11 @@ function toRow(
   }
 }
 
-export function Page({ albumId }: PageProps) {
+export function Page({
+  albumId,
+  canManageAlbums = false,
+  canManageStorage = false,
+}: PageProps) {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
 
@@ -164,28 +170,29 @@ export function Page({ albumId }: PageProps) {
           }}
           extraActions={
             <>
-              {album.scheduledDeletionAt ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="w-full justify-start sm:w-auto"
-                  onClick={() => onBulkAction('cancel-deletion', [row])}
-                >
-                  <Undo2 />
-                  Cancel deletion
-                </Button>
-              ) : (
-                <Button
-                  type="button"
-                  variant="destructive"
-                  className="w-full justify-start sm:w-auto"
-                  onClick={() => onBulkAction('schedule-deletion', [row])}
-                >
-                  <Trash2 />
-                  Schedule for deletion
-                </Button>
-              )}
-              {row.storage.holder === 'flamekeeper' && (
+              {canManageAlbums &&
+                (album.scheduledDeletionAt ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="w-full justify-start sm:w-auto"
+                    onClick={() => onBulkAction('cancel-deletion', [row])}
+                  >
+                    <Undo2 />
+                    Cancel deletion
+                  </Button>
+                ) : (
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    className="w-full justify-start sm:w-auto"
+                    onClick={() => onBulkAction('schedule-deletion', [row])}
+                  >
+                    <Trash2 />
+                    Schedule for deletion
+                  </Button>
+                ))}
+              {canManageStorage && row.storage.holder === 'flamekeeper' && (
                 <Button
                   type="button"
                   variant="outline"
@@ -196,7 +203,7 @@ export function Page({ albumId }: PageProps) {
                   Move to Buffer
                 </Button>
               )}
-              {row.storage.holder === 'buffer' && (
+              {canManageStorage && row.storage.holder === 'buffer' && (
                 <Button
                   type="button"
                   variant="outline"

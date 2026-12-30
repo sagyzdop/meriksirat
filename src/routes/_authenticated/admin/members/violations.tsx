@@ -3,7 +3,9 @@ import { useQuery } from '@tanstack/react-query'
 import { z } from 'zod'
 import { Page } from '@/components/admin/members/violations'
 import { adminDashboardQueries } from '@/lib/admin/dashboard-queries'
+import { hasPermission } from '@/lib/roles'
 import { stringArrayParam } from '@/lib/search-params'
+import { UserError } from '@/lib/user-error'
 import type { ViolationsFilters } from '@/lib/admin/dashboard-types'
 
 const searchSchema = z.object({
@@ -40,6 +42,11 @@ function violationsFilters(search: ViolationsSearch): ViolationsFilters {
 export const Route = createFileRoute(
   '/_authenticated/admin/members/violations'
 )({
+  beforeLoad: ({ context }) => {
+    if (!hasPermission(context.adminUser, 'canManageMembers')) {
+      throw new UserError('Page not found')
+    }
+  },
   component: RouteComponent,
   validateSearch: searchSchema,
   loaderDeps: ({ search }) => ({ search }),

@@ -20,6 +20,8 @@ import type { OnBulkAction } from './album-table-types'
 
 interface AlbumColumnsOptions {
   onBulkAction?: OnBulkAction
+  canManageAlbums?: boolean
+  canManageStorage?: boolean
 }
 
 export function AlbumStorageCell({ album }: { album: AdminAlbumRow }) {
@@ -31,6 +33,8 @@ export function AlbumStorageCell({ album }: { album: AdminAlbumRow }) {
 
 export const createAlbumColumns = ({
   onBulkAction,
+  canManageAlbums = false,
+  canManageStorage = false,
 }: AlbumColumnsOptions = {}): ColumnDef<AdminAlbumRow>[] => [
   {
     id: 'select',
@@ -178,35 +182,36 @@ export const createAlbumColumns = ({
                 View details
               </Link>
             </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            {album.storage.holder === 'flamekeeper' && (
+            {(canManageStorage || canManageAlbums) && <DropdownMenuSeparator />}
+            {canManageStorage && album.storage.holder === 'flamekeeper' && (
               <DropdownMenuItem
                 onSelect={() => onBulkAction?.('move-to-buffer', [album])}
               >
                 Move to Buffer
               </DropdownMenuItem>
             )}
-            {album.storage.holder === 'buffer' && (
+            {canManageStorage && album.storage.holder === 'buffer' && (
               <DropdownMenuItem
                 onSelect={() => onBulkAction?.('move-to-flamekeeper', [album])}
               >
                 Move to Flamekeepers
               </DropdownMenuItem>
             )}
-            {album.scheduledDeletionAt ? (
-              <DropdownMenuItem
-                onSelect={() => onBulkAction?.('cancel-deletion', [album])}
-              >
-                Cancel deletion
-              </DropdownMenuItem>
-            ) : (
-              <DropdownMenuItem
-                variant="destructive"
-                onSelect={() => onBulkAction?.('schedule-deletion', [album])}
-              >
-                Schedule for deletion
-              </DropdownMenuItem>
-            )}
+            {canManageAlbums &&
+              (album.scheduledDeletionAt ? (
+                <DropdownMenuItem
+                  onSelect={() => onBulkAction?.('cancel-deletion', [album])}
+                >
+                  Cancel deletion
+                </DropdownMenuItem>
+              ) : (
+                <DropdownMenuItem
+                  variant="destructive"
+                  onSelect={() => onBulkAction?.('schedule-deletion', [album])}
+                >
+                  Schedule for deletion
+                </DropdownMenuItem>
+              ))}
           </DropdownMenuContent>
         </DropdownMenu>
       )

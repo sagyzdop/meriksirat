@@ -31,7 +31,7 @@ export const getAdminBookingsFn = createServerFn({ method: 'GET' })
       countBookings,
     } = await import('../list-query')
 
-    const { database } = await adminContext(['admin', 'manager'])
+    const { database } = await adminContext('canManageBookings')
 
     const whereClause = and(...bookingFilterConditions(data))
 
@@ -91,7 +91,7 @@ export const getAdminBookingByIdFn = createServerFn({ method: 'GET' })
     const { eq } = await import('drizzle-orm')
     const { attachItems } = await import('../list-query')
 
-    const { database } = await adminContext(['admin', 'manager'])
+    const { database } = await adminContext('canManageBookings')
 
     const [parent] = await database
       .select({
@@ -149,10 +149,8 @@ export const updateBookingStatusAdminFn = createServerFn({ method: 'POST' })
     const { logBookingActivityById } = await import('@/lib/telegram/logging')
     const { recomputeBookingStatus } = await import('../status')
 
-    const { admin: adminUser, database } = await adminContext([
-      'admin',
-      'manager',
-    ])
+    const { admin: adminUser, database } =
+      await adminContext('canManageBookings')
     const adminDisplayName = formatUserDisplayName({
       firstName: adminUser.firstName,
       lastName: adminUser.lastName,

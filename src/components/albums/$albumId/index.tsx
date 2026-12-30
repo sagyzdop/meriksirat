@@ -65,7 +65,7 @@ export function AlbumPage({ albumId, edit, authUser }: AlbumPageProps) {
   const canFavorite = authUser
     ? getAccessRules({
         isMember: authUser.isMember,
-        role: (authUser.role as 'user' | 'manager' | 'admin' | null) ?? null,
+        role: (authUser.role as 'user' | 'admin' | null) ?? null,
         email: authUser.email,
       }).canFavorite
     : false

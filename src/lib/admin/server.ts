@@ -6,15 +6,37 @@ import { user } from '@/db/schema'
 import { eq } from 'drizzle-orm'
 import type { AdminUser } from './types'
 import { UserError } from '@/lib/user-error'
+import {
+  canAccessAdmin,
+  hasAnyPermission,
+  hasPermission,
+  isAdmin,
+  type Permission,
+} from '@/lib/roles/permissions'
+import { loadUserRolesAndPermissions } from '@/lib/roles/server'
 
-/**
- * Centralized admin permission checking function
- * Validates user session and role permissions for admin operations
- * Logs unauthorized access attempts for security auditing
- */
+export type AdminRequirement =
+  'admin' | 'any-admin' | Permission | readonly Permission[]
+
+function requirementSatisfied(
+  adminUser: AdminUser,
+  requirement: AdminRequirement
+): boolean {
+  if (requirement === 'admin') return isAdmin(adminUser)
+  if (requirement === 'any-admin') return canAccessAdmin(adminUser)
+  if (typeof requirement === 'string') {
+    return hasPermission(adminUser, requirement)
+  }
+  return hasAnyPermission(adminUser, requirement)
+}
+
+function formatRequirement(requirement: AdminRequirement): string {
+  return typeof requirement === 'string' ? requirement : requirement.join(', ')
+}
+
 export async function checkAdminPermission(
   headers: Headers,
-  requiredRoles: ('admin' | 'manager')[]
+  requirement: AdminRequirement
 ): Promise<AdminUser> {
   const session = await resolveSession(headers)
 
@@ -24,7 +46,7 @@ export async function checkAdminPermission(
   }
 
   const database = db(env.meriksirat_d1 as D1Database)
-  const userData = (await database
+  const row = await database
     .select({
       id: user.id,
       email: user.email,
@@ -40,33 +62,49 @@ export async function checkAdminPermission(
     })
     .from(user)
     .where(eq(user.id, session.user.id))
-    .get()) as AdminUser | undefined
+    .get()
 
-  if (!userData) {
+  if (!row) {
     console.warn(
       `Unauthorized admin access attempt: User ${session.user.id} not found in database`
     )
     throw new UserError('Unauthorized: User not found')
   }
 
-  const hasPermission = requiredRoles.includes(
-    userData.role as 'admin' | 'manager'
+  const { roles, permissions } = await loadUserRolesAndPermissions(
+    database,
+    row.id
   )
 
-  if (!hasPermission) {
-    // Log unauthorized access attempt for security auditing
+  const adminUser: AdminUser = {
+    id: row.id,
+    name: row.name,
+    email: row.email,
+    role: row.role === 'admin' ? 'admin' : 'user',
+    roles,
+    permissions,
+    clearanceLevel: row.clearanceLevel ?? 1,
+    status: row.status ?? 'Active',
+    firstName: row.firstName,
+    lastName: row.lastName,
+    telegramUsername: row.telegramUsername,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+  }
+
+  if (!requirementSatisfied(adminUser, requirement)) {
     console.warn(
-      `Unauthorized admin access attempt by user ${userData.id} (${userData.email}) with role ${userData.role}. Required roles: ${requiredRoles.join(', ')}`
+      `Unauthorized admin access attempt by user ${adminUser.id} (${adminUser.email}) with role ${adminUser.role}. Required: ${formatRequirement(requirement)}`
     )
     throw new UserError('Insufficient permissions')
   }
 
-  return userData
+  return adminUser
 }
 
-export async function adminContext(requiredRoles: ('admin' | 'manager')[]) {
+export async function adminContext(requirement: AdminRequirement) {
   const headers = getRequestHeaders()
-  const admin = await checkAdminPermission(headers, requiredRoles)
+  const admin = await checkAdminPermission(headers, requirement)
   return {
     admin,
     headers,

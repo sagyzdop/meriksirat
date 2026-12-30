@@ -59,12 +59,12 @@ interface UserDataTableProps {
   pagination: PaginationMeta
   filters: Filters
   isLoading?: boolean
+  roleOptions?: { value: string; label: string }[]
 }
 
-const roleOptions = [
-  { value: 'user', label: 'Member' },
-  { value: 'manager', label: 'Manager' },
+const defaultRoleOptions = [
   { value: 'admin', label: 'Admin' },
+  { value: 'member', label: 'Member (no roles)' },
 ]
 
 const statusOptions = [
@@ -84,6 +84,7 @@ export function UserDataTable({
   pagination,
   filters,
   isLoading = false,
+  roleOptions = defaultRoleOptions,
 }: UserDataTableProps) {
   const navigate = useNavigate()
   const queryClient = useQueryClient()

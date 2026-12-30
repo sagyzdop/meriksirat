@@ -3,7 +3,7 @@ export type FlamekeeperState =
 
 export interface AccessUser {
   isMember: boolean
-  role: 'user' | 'manager' | 'admin' | null
+  role: 'user' | 'admin' | null
   email: string
   flamekeeperState?: FlamekeeperState | null
 }

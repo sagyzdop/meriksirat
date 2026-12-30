@@ -2,11 +2,13 @@ import { createFileRoute, useRouterState } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
 import { Page } from '@/components/admin/members/index'
 import { usersQueries } from '@/lib/user'
+import { hasPermission, roleQueries } from '@/lib/roles'
 import { numberArrayParam, stringArrayParam } from '@/lib/search-params'
+import { UserError } from '@/lib/user-error'
 import { z } from 'zod'
 
 const searchSchema = z.object({
-  role: stringArrayParam(z.enum(['user', 'manager', 'admin'])),
+  role: stringArrayParam(z.string()),
   status: stringArrayParam(z.enum(['Active', 'Inactive', 'Alumni'])),
   clearanceLevel: numberArrayParam(),
   search: z.string().optional(),
@@ -28,14 +30,22 @@ const searchSchema = z.object({
 })
 
 export const Route = createFileRoute('/_authenticated/admin/members/')({
+  beforeLoad: ({ context }) => {
+    if (!hasPermission(context.adminUser, 'canManageMembers')) {
+      throw new UserError('Page not found')
+    }
+  },
   component: RouteComponent,
   validateSearch: searchSchema,
   loaderDeps: ({ search }) => ({ search }),
   loader: async ({ deps, context }) => {
     try {
-      await context.queryClient.ensureQueryData(
-        usersQueries.adminList(deps.search)
-      )
+      await Promise.all([
+        context.queryClient.ensureQueryData(
+          usersQueries.adminList(deps.search)
+        ),
+        context.queryClient.ensureQueryData(roleQueries.list()),
+      ])
     } catch (error) {
       console.error('[Users Route Loader] Failed to load users:', error)
     }
@@ -44,8 +54,8 @@ export const Route = createFileRoute('/_authenticated/admin/members/')({
 
 function RouteComponent() {
   const search = Route.useSearch()
-  const { adminUser } = Route.useRouteContext()
   const { data, isFetching } = useQuery(usersQueries.adminList(search))
+  const { data: availableRoles = [] } = useQuery(roleQueries.list())
   const isRouterPending = useRouterState({
     select: (state) => state.status === 'pending',
   })
@@ -62,8 +72,8 @@ function RouteComponent() {
         }
       }
       filters={search}
+      availableRoles={availableRoles}
       isLoading={isRouterPending || isFetching}
-      canAssignElevatedRoles={adminUser?.role === 'admin'}
     />
   )
 }

@@ -6,18 +6,13 @@ import {
 } from '@/components/ui/item'
 import { JoinClubItem } from './join-club-item'
 import { DeleteAccountItem } from './delete-account-item'
+import { formatUserRoles } from '@/lib/roles'
 import type { UserProfile } from '@/lib/user/types'
 
 interface ClubSectionProps {
   user: UserProfile
   canJoinClub: boolean
   canDeleteAccount: boolean
-}
-
-function roleLabel(role: string | null): string {
-  if (role === 'admin') return 'Admin'
-  if (role === 'manager') return 'Manager'
-  return 'Member'
 }
 
 export function ClubSection({
@@ -28,7 +23,10 @@ export function ClubSection({
   const rows = user.isMember
     ? [
         { label: 'Status', value: user.status ?? 'Unknown' },
-        { label: 'Role', value: roleLabel(user.role) },
+        {
+          label: 'Roles',
+          value: formatUserRoles(user.role, user.roles),
+        },
         { label: 'Clearance', value: `Level ${user.clearanceLevel || 1}` },
         {
           label: 'Joined',

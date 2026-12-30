@@ -1,30 +1,40 @@
 import { Badge } from '@/components/ui/badge'
-
-const formatRole = (role: string | null | undefined) => {
-  if (!role) return '—'
-  if (role === 'user') return 'Member'
-  return role.charAt(0).toUpperCase() + role.slice(1)
-}
+import type { AssignedRole } from '@/lib/roles'
 
 export function RoleBadge({ role }: { role: string | null | undefined }) {
-  const label = formatRole(role)
-  if (label === '—') {
+  if (!role) {
     return <span className="text-muted-foreground">—</span>
   }
   if (role === 'admin') {
-    return <Badge variant="destructive">{label}</Badge>
+    return <Badge variant="destructive">Admin</Badge>
   }
-  if (role === 'manager') {
-    return (
-      <Badge
-        variant="outline"
-        className="border-warning/40 bg-warning-subtle text-warning"
-      >
-        {label}
-      </Badge>
-    )
+  return <Badge variant="outline">Member</Badge>
+}
+
+export function RoleBadges({
+  role,
+  roles,
+}: {
+  role: string | null | undefined
+  roles?: readonly AssignedRole[] | null
+}) {
+  const isAdminUser = role === 'admin'
+  const customRoles = roles ?? []
+
+  if (!isAdminUser && customRoles.length === 0) {
+    return <Badge variant="outline">Member</Badge>
   }
-  return <Badge variant="outline">{label}</Badge>
+
+  return (
+    <div className="flex flex-wrap gap-1.5">
+      {isAdminUser && <Badge variant="destructive">Admin</Badge>}
+      {customRoles.map((item) => (
+        <Badge key={item.id} variant="secondary">
+          {item.name}
+        </Badge>
+      ))}
+    </div>
+  )
 }
 
 export function StatusBadge({ status }: { status: string | null | undefined }) {

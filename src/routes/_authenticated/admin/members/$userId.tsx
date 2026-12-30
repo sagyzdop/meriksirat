@@ -6,6 +6,7 @@ import {
   ADMIN_ALBUM_SORT_FIELDS,
 } from '@/lib/search-params'
 import { getAdminUserByIdFn } from '@/lib/user'
+import { hasPermission, isAdmin, roleQueries } from '@/lib/roles'
 import { adminDashboardQueries } from '@/lib/admin/dashboard-queries'
 import { Page } from '@/components/admin/members/$userId'
 import { LoadingOverlay } from '@/components/shared/loading-overlay'
@@ -45,16 +46,26 @@ function userAlbumsFilters(
 }
 
 export const Route = createFileRoute('/_authenticated/admin/members/$userId')({
+  beforeLoad: ({ context }) => {
+    if (!hasPermission(context.adminUser, 'canManageMembers')) {
+      throw new UserError('Page not found')
+    }
+  },
   component: RouteComponent,
   validateSearch: searchSchema,
-  loader: async ({ params }) => {
+  loader: async ({ params, context }) => {
     const userId = params.userId
     if (!userId) {
       throw new UserError('User ID is required')
     }
 
     try {
-      const user = await getAdminUserByIdFn({ data: { userId } })
+      const [user] = await Promise.all([
+        getAdminUserByIdFn({ data: { userId } }),
+        isAdmin(context.adminUser)
+          ? context.queryClient.ensureQueryData(roleQueries.list())
+          : Promise.resolve(null),
+      ])
 
       if (!user) {
         throw new UserError('User not found')
@@ -76,6 +87,11 @@ function RouteComponent() {
     select: (state) => state.status === 'pending',
   })
 
+  const canManageRoles = isAdmin(viewer)
+  const { data: allRoles = [] } = useQuery({
+    ...roleQueries.list(),
+    enabled: canManageRoles,
+  })
   const { data: albumsResponse, isFetching } = useQuery(
     adminDashboardQueries.userAlbums(userAlbumsFilters(user.id, search))
   )
@@ -85,7 +101,9 @@ function RouteComponent() {
       {isRouterPending && <LoadingOverlay />}
       <Page
         user={user}
-        canBan={viewer.role === 'admin'}
+        allRoles={allRoles}
+        canManageRoles={canManageRoles}
+        canBan={isAdmin(viewer)}
         viewerId={viewer.id}
         albums={albumsResponse?.albums ?? []}
         albumsPagination={

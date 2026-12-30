@@ -3,8 +3,15 @@ import { useQuery } from '@tanstack/react-query'
 import { z } from 'zod'
 import { Page } from '@/components/admin/settings/storage'
 import { adminDashboardQueries } from '@/lib/admin/dashboard-queries'
+import { canAccessSettingsTab, isAdmin } from '@/lib/roles'
+import { UserError } from '@/lib/user-error'
 
 export const Route = createFileRoute('/_authenticated/admin/settings/storage')({
+  beforeLoad: ({ context }) => {
+    if (!canAccessSettingsTab(context.adminUser, 'storage')) {
+      throw new UserError('Page not found')
+    }
+  },
   component: RouteComponent,
   validateSearch: z.object({
     buffer: z.string().optional(),
@@ -14,7 +21,7 @@ export const Route = createFileRoute('/_authenticated/admin/settings/storage')({
     const tasks: Promise<unknown>[] = [
       context.queryClient.ensureQueryData(adminDashboardQueries.buffer()),
     ]
-    if (context.adminUser?.role === 'admin') {
+    if (isAdmin(context.adminUser)) {
       tasks.push(
         context.queryClient.ensureQueryData(adminDashboardQueries.pool())
       )
@@ -30,7 +37,7 @@ export const Route = createFileRoute('/_authenticated/admin/settings/storage')({
 function RouteComponent() {
   const { adminUser } = Route.useRouteContext()
   const search = Route.useSearch()
-  const canEditCap = adminUser?.role === 'admin'
+  const canEditCap = isAdmin(adminUser)
   const { data: buffer, isFetching: bufferFetching } = useQuery(
     adminDashboardQueries.buffer()
   )

@@ -33,7 +33,7 @@ export const Route = createFileRoute('/api/admin/cron')({
         }
 
         try {
-          await checkAdminPermission(request.headers, ['admin'])
+          await checkAdminPermission(request.headers, 'admin')
         } catch (error) {
           const message =
             error instanceof UserError ? error.message : 'Unauthorized'

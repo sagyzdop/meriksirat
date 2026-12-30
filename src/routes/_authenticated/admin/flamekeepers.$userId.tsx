@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import { getAdminUserByIdFn } from '@/lib/user'
 import { adminDashboardQueries } from '@/lib/admin/dashboard-queries'
 import { flamekeeperQueries } from '@/lib/flamekeeper/queries'
+import { hasPermission } from '@/lib/roles'
 import { Page } from '@/components/admin/flamekeepers/$userId'
 import { LoadingOverlay } from '@/components/shared/loading-overlay'
 import { UserError } from '@/lib/user-error'
@@ -11,6 +12,11 @@ import { UserError } from '@/lib/user-error'
 export const Route = createFileRoute(
   '/_authenticated/admin/flamekeepers/$userId'
 )({
+  beforeLoad: ({ context }) => {
+    if (!hasPermission(context.adminUser, 'canManageStorage')) {
+      throw new UserError('Page not found')
+    }
+  },
   component: RouteComponent,
   loader: async ({ params, context }) => {
     const userId = params.userId

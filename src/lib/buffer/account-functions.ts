@@ -24,7 +24,10 @@ export const getBufferAccountFn = createServerFn({ method: 'GET' }).handler(
     const { listBufferGrants, activeBufferEmail, bufferSwitchTarget } =
       await import('./grant')
     const { getSwitchProgress } = await import('./switch-server')
-    const { admin, database } = await adminContext(['admin', 'manager'])
+    const { admin, database } = await adminContext([
+      'canManageStorage',
+      'canManageSettings',
+    ])
 
     const rows = await listBufferGrants(database)
     const active = rows.find((r) => r.status === 'active')
@@ -69,7 +72,7 @@ export const startBufferConnectFn = createServerFn({ method: 'POST' }).handler(
     const { buildBufferAuthUrl } = await import('./connect-url')
     const { bufferCallbackUrl } = await import('./grant-rules')
     const { saveOAuthState } = await import('@/lib/oauth-state')
-    const { admin, database } = await adminContext(['admin'])
+    const { admin, database } = await adminContext('admin')
 
     if (!process.env.BUFFER_ENCRYPTION_KEY?.trim()) {
       throw new UserError(
@@ -98,7 +101,7 @@ export const cancelBufferSwitchFn = createServerFn({
 }).handler(async (): Promise<void> => {
   const { adminContext } = await import('@/lib/admin/server')
   const { cancelPendingGrant } = await import('./grant')
-  const { database } = await adminContext(['admin'])
+  const { database } = await adminContext('admin')
   await cancelPendingGrant(database)
 })
 
@@ -108,6 +111,6 @@ export const continueBufferSwitchFn = createServerFn({
   const { adminContext } = await import('@/lib/admin/server')
   const { runBufferSwitch } = await import('./switch-server')
   const { createBudget } = await import('@/lib/cron/budget')
-  const { database } = await adminContext(['admin'])
+  const { database } = await adminContext('admin')
   return runBufferSwitch(database, createBudget(45))
 })

@@ -3,6 +3,7 @@ import type { PaginationMeta } from '@/lib/pagination'
 import { AdminAlbumSearchSchema } from '@/lib/search-params'
 import type { AdminAlbumRow } from '@/lib/albums/types'
 import type { BufferUsageOverview } from '@/lib/buffer/functions'
+import type { AssignedRole } from '@/lib/roles/permissions'
 import type { PoolOverview } from './functions/pool'
 
 // ---------------------------------------------------------------------------
@@ -44,7 +45,8 @@ export interface MemberStats {
   newThisMonth: number
   onboardingIncomplete: number
   telegramUnlinked: number
-  roles: Record<'user' | 'manager' | 'admin', number>
+  admins: number
+  customRoles: Array<{ id: number; name: string; count: number }>
   clearance: Array<{ level: number; count: number }>
 }
 
@@ -144,6 +146,7 @@ export interface ViolationRow {
   lastName: string | null
   email: string
   role: string | null
+  roles: AssignedRole[]
   status: string | null
   cancelledInStartWindowCount: number
   overdueCount: number
@@ -184,7 +187,7 @@ export interface PaginatedAdminUserAlbumsResponse {
  * matching the current filters is returned.
  */
 export const ExportUsersFiltersSchema = z.object({
-  role: z.array(z.enum(['user', 'manager', 'admin'])).optional(),
+  role: z.array(z.string()).optional(),
   status: z.array(z.enum(['Active', 'Inactive', 'Alumni'])).optional(),
   clearanceLevel: z.array(z.coerce.number()).optional(),
   search: z.string().optional(),
@@ -196,6 +199,7 @@ export interface AdminUserExport {
   name: string
   email: string
   role: string | null
+  roles?: AssignedRole[]
   status: string | null
   clearanceLevel: number | null
   firstName: string | null

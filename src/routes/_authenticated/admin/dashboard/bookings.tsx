@@ -3,6 +3,8 @@ import { useQuery } from '@tanstack/react-query'
 import { z } from 'zod'
 import { Page } from '@/components/admin/dashboard/bookings'
 import { adminDashboardQueries } from '@/lib/admin/dashboard-queries'
+import { hasPermission } from '@/lib/roles'
+import { UserError } from '@/lib/user-error'
 
 const searchSchema = z.object({
   startDate: z.string().optional(),
@@ -12,6 +14,11 @@ const searchSchema = z.object({
 export const Route = createFileRoute(
   '/_authenticated/admin/dashboard/bookings'
 )({
+  beforeLoad: ({ context }) => {
+    if (!hasPermission(context.adminUser, 'canManageBookings')) {
+      throw new UserError('Page not found')
+    }
+  },
   component: RouteComponent,
   validateSearch: searchSchema,
   search: { middlewares: [retainSearchParams(['startDate', 'endDate'])] },

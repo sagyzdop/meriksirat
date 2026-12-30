@@ -1,5 +1,6 @@
 import { createFileRoute, useRouterState } from '@tanstack/react-router'
 import { getAdminEquipmentByIdFn, getCategoriesFn } from '@/lib/equipment'
+import { hasPermission } from '@/lib/roles'
 import { Page } from '@/components/admin/equipment/$equipmentId.edit'
 import { LoadingOverlay } from '@/components/shared/loading-overlay'
 import { UserError } from '@/lib/user-error'
@@ -7,6 +8,11 @@ import { UserError } from '@/lib/user-error'
 export const Route = createFileRoute(
   '/_authenticated/admin/equipment/$equipmentId/edit'
 )({
+  beforeLoad: ({ context }) => {
+    if (!hasPermission(context.adminUser, 'canManageEquipment')) {
+      throw new UserError('Page not found')
+    }
+  },
   component: RouteComponent,
   loader: async ({ params }) => {
     const equipmentId = parseInt(params.equipmentId)

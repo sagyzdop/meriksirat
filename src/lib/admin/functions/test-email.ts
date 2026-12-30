@@ -6,7 +6,7 @@ export const sendTestEmailFn = createServerFn({ method: 'POST' }).handler(
     const { adminContext } = await import('@/lib/admin/server')
     const { sendEmail } = await import('@/lib/google/email')
 
-    const { admin } = await adminContext(['admin'])
+    const { admin } = await adminContext('admin')
 
     const sentAt = new Date().toISOString()
     const sent = await sendEmail({

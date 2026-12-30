@@ -1,8 +1,9 @@
-import { and, eq, isNotNull, isNull } from 'drizzle-orm'
+import { and, eq, isNull } from 'drizzle-orm'
 import { db } from '@/db'
 import { photoRequest, requestAssignment, user } from '@/db/schema'
 import type { Budget } from '@/lib/cron/budget'
 import { formatDate } from '@/lib/format'
+import { findUsersWithPermission } from '@/lib/roles/server'
 import { TelegramAPI } from '@/lib/telegram/api'
 import { escapeHtml } from '@/lib/telegram/log-format'
 import { formatPhotographerHandle } from './card-sync'
@@ -26,20 +27,7 @@ export interface DeadlineReminderRunSummary {
 async function getOverdueNotificationRecipients(
   database: ReturnType<typeof db>
 ) {
-  return await database
-    .select({
-      id: user.id,
-      telegramChatId: user.telegramChatId,
-    })
-    .from(user)
-    .where(
-      and(
-        eq(user.role, 'admin'),
-        eq(user.status, 'Active'),
-        isNull(user.bannedAt),
-        isNotNull(user.telegramChatId)
-      )
-    )
+  return await findUsersWithPermission(database, 'canManageRequests')
 }
 
 export async function sendRequestDeadlineReminders(

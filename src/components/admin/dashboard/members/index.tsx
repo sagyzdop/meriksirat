@@ -2,7 +2,6 @@ import { Link } from '@tanstack/react-router'
 import {
   MessageCircleOff,
   ShieldCheck,
-  UserCheck,
   UserPlus,
   UserX,
   Users,
@@ -36,9 +35,7 @@ export function Page({ stats, statsLoading }: PageProps) {
       label: 'Telegram unlinked',
       value: stats?.telegramUnlinked,
     },
-    { icon: UserCheck, label: 'Members', value: stats?.roles.user },
-    { icon: ShieldCheck, label: 'Managers', value: stats?.roles.manager },
-    { icon: ShieldCheck, label: 'Admins', value: stats?.roles.admin },
+    { icon: ShieldCheck, label: 'Admins', value: stats?.admins },
   ]
 
   return (
@@ -51,6 +48,15 @@ export function Page({ stats, statsLoading }: PageProps) {
             label={label}
             value={value?.toLocaleString()}
             isLoading={statsLoading}
+          />
+        ))}
+        {stats?.customRoles.map(({ id, name, count }) => (
+          <StatItem
+            key={`role-${id}`}
+            icon={ShieldCheck}
+            label={name}
+            value={count.toLocaleString()}
+            isLoading={false}
           />
         ))}
         {stats?.clearance.map(({ level, count }) => (

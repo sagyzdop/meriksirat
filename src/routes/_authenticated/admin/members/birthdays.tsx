@@ -2,7 +2,9 @@ import { createFileRoute, useRouterState } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
 import { Page } from '@/components/admin/members/birthdays/index'
 import { birthdayQueries } from '@/lib/birthdays/queries'
+import { hasPermission } from '@/lib/roles'
 import { booleanArrayParam } from '@/lib/search-params'
+import { UserError } from '@/lib/user-error'
 import { z } from 'zod'
 
 const searchSchema = z.object({
@@ -24,6 +26,11 @@ const searchSchema = z.object({
 
 export const Route = createFileRoute('/_authenticated/admin/members/birthdays')(
   {
+    beforeLoad: ({ context }) => {
+      if (!hasPermission(context.adminUser, 'canManageMembers')) {
+        throw new UserError('Page not found')
+      }
+    },
     component: RouteComponent,
     validateSearch: searchSchema,
     loaderDeps: ({ search }) => ({ search }),
