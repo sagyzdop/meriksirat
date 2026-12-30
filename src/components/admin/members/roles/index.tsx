@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Plus } from 'lucide-react'
+import { AdminTabs, getMemberTabs } from '@/components/shared/admin-tabs'
 import { Button } from '@/components/ui/button'
 import { PageContainer } from '@/components/layout/page-container'
 import { PageHeader } from '@/components/layout/page-header'
@@ -38,13 +39,13 @@ export function Page({ roles, isLoading = false }: PageProps) {
 
   const description =
     roles.length > 0
-      ? `Managing ${roles.length} role${roles.length === 1 ? '' : 's'}`
+      ? `Managing ${roles.length} role${roles.length === 1 ? '' : 's'} · Admin only`
       : 'No custom roles yet'
 
   return (
     <PageContainer>
       <PageHeader
-        title="Roles"
+        title="Club Members"
         description={description}
         actions={
           <Button onClick={() => setCreateOpen(true)}>
@@ -53,6 +54,8 @@ export function Page({ roles, isLoading = false }: PageProps) {
           </Button>
         }
       />
+
+      <AdminTabs tabs={getMemberTabs(true)} />
 
       <RoleDataTable
         roles={roles}

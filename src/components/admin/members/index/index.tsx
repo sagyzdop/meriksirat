@@ -1,4 +1,4 @@
-import { AdminTabs, memberTabs } from '@/components/shared/admin-tabs'
+import { AdminTabs, getMemberTabs } from '@/components/shared/admin-tabs'
 import { createUserColumns, UserField } from './components/user-columns'
 import { UserDataTable } from './components/user-data-table'
 import { PageContainer } from '@/components/layout/page-container'
@@ -38,6 +38,8 @@ interface PageProps {
   pagination: PaginationMeta
   filters: Filters
   availableRoles?: RoleWithCount[]
+  canManageRoles?: boolean
+  viewerId?: string
   isLoading?: boolean
 }
 
@@ -46,6 +48,8 @@ export function Page({
   pagination,
   filters,
   availableRoles = [],
+  canManageRoles = false,
+  viewerId,
   isLoading = false,
 }: PageProps) {
   const queryClient = useQueryClient()
@@ -80,6 +84,9 @@ export function Page({
 
   const columns = createUserColumns({
     onUpdateField: handleUpdateField,
+    availableRoles,
+    canManageRoles,
+    viewerId,
   })
 
   const roleFilterOptions = [
@@ -98,7 +105,7 @@ export function Page({
         description={description}
         actions={<ExportUsersDialog filters={filters as ExportUsersFilters} />}
       />
-      <AdminTabs tabs={memberTabs} />
+      <AdminTabs tabs={getMemberTabs(canManageRoles)} />
       <UserDataTable
         data={users}
         columns={columns}

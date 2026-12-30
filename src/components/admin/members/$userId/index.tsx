@@ -31,7 +31,7 @@ import {
 } from '@/components/admin/members/components/user-badges'
 import { UserAvatar } from '@/components/shared/user-avatar'
 import { UserAlbumsTab, type AlbumSearch } from './components/user-albums-tab'
-import { EditMemberRolesDialog } from './components/edit-member-roles-dialog'
+import { MemberRolesTab } from './components/member-roles-tab'
 import type { AdminUserAlbum } from '@/lib/admin/dashboard-types'
 import type { AssignedRole, RoleWithCount } from '@/lib/roles'
 import type { PaginationMeta } from '@/lib/pagination'
@@ -96,7 +96,6 @@ export function Page({
   const [showResetDialog, setShowResetDialog] = useState(false)
   const { pending: isResetting, run } = useAsyncAction()
   const [showBanDialog, setShowBanDialog] = useState(false)
-  const [showRolesDialog, setShowRolesDialog] = useState(false)
   const [tab, setTab] = useState('details')
   const userName = fullName(user) || user.email
 
@@ -134,6 +133,7 @@ export function Page({
           <TabsTrigger value="details">Details</TabsTrigger>
           <TabsTrigger value="albums">Albums</TabsTrigger>
           <TabsTrigger value="violations">Violations</TabsTrigger>
+          {canManageRoles && <TabsTrigger value="roles">Roles</TabsTrigger>}
         </TabsList>
 
         <TabsContent value="details">
@@ -154,19 +154,7 @@ export function Page({
                   {user.email}
                 </DetailRow>
                 <DetailRow label="Roles">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <RoleBadges role={user.role} roles={user.roles} />
-                    {canManageRoles && (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="h-7"
-                        onClick={() => setShowRolesDialog(true)}
-                      >
-                        Edit roles
-                      </Button>
-                    )}
-                  </div>
+                  <RoleBadges role={user.role} roles={user.roles} />
                 </DetailRow>
                 <DetailRow label="Clearance Level">
                   {user.clearanceLevel ? (
@@ -260,6 +248,22 @@ export function Page({
             Clear Violations
           </Button>
         </TabsContent>
+
+        {canManageRoles && (
+          <TabsContent value="roles">
+            <MemberRolesTab
+              user={{
+                id: user.id,
+                name: userName,
+                role: user.role,
+                roles: user.roles,
+                isMember: user.isMember,
+              }}
+              allRoles={allRoles}
+              viewerId={viewerId}
+            />
+          </TabsContent>
+        )}
       </Tabs>
 
       <AlertDialog open={showResetDialog} onOpenChange={setShowResetDialog}>
@@ -284,21 +288,6 @@ export function Page({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-      {canManageRoles && (
-        <EditMemberRolesDialog
-          open={showRolesDialog}
-          onOpenChange={setShowRolesDialog}
-          user={{
-            id: user.id,
-            name: userName,
-            role: user.role,
-            roles: user.roles,
-            isMember: user.isMember,
-          }}
-          allRoles={allRoles}
-          viewerId={viewerId}
-        />
-      )}
       {user.bannedAt ? (
         <UnbanUserDialog
           userId={user.id}

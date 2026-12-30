@@ -1,4 +1,4 @@
-import { AdminTabs, memberTabs } from '@/components/shared/admin-tabs'
+import { AdminTabs, getMemberTabs } from '@/components/shared/admin-tabs'
 import { useRouter } from '@tanstack/react-router'
 import { toast } from 'sonner'
 import { RefreshCw } from 'lucide-react'
@@ -15,6 +15,7 @@ interface PageProps {
   birthdays: BirthdayUser[]
   pagination: PaginationMeta
   filters: BirthdayListFilters
+  canManageRoles?: boolean
   isLoading?: boolean
 }
 
@@ -22,6 +23,7 @@ export function Page({
   birthdays,
   pagination,
   filters,
+  canManageRoles = false,
   isLoading = false,
 }: PageProps) {
   const router = useRouter()
@@ -55,7 +57,7 @@ export function Page({
           </Button>
         }
       />
-      <AdminTabs tabs={memberTabs} />
+      <AdminTabs tabs={getMemberTabs(canManageRoles)} />
       <BirthdayDataTable
         data={birthdays}
         pagination={pagination}
