@@ -61,21 +61,44 @@ export const createAlbumColumns = ({
     id: 'title',
     accessorKey: 'title',
     header: ({ column }) => (
-      <DataTableColumnHeader column={column} title="Title" />
+      <>
+        <span className="@min-[44rem]:hidden">Title</span>
+        <DataTableColumnHeader
+          className="hidden @min-[44rem]:flex"
+          column={column}
+          title="Title"
+        />
+      </>
     ),
     cell: ({ row }) => (
       <div className="max-w-[240px]">
         <Link
           to="/admin/albums/$albumId"
           params={{ albumId: row.original.id }}
-          className="block truncate font-medium hover:underline"
+          className="block font-medium [overflow-wrap:anywhere] hover:underline @min-[44rem]:truncate"
           title={row.original.title}
         >
           {row.original.title}
         </Link>
+        {(row.original.eventDate || authorUserId) && (
+          <p className="mt-0.5 text-xs text-muted-foreground @min-[44rem]:hidden">
+            {[
+              row.original.eventDate
+                ? formatDate(row.original.eventDate)
+                : undefined,
+              authorUserId
+                ? row.original.ownerUserId === authorUserId
+                  ? 'Owner'
+                  : 'Co-author'
+                : undefined,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </p>
+        )}
         {row.original.description && (
           <span
-            className="block truncate text-sm text-muted-foreground"
+            className="hidden truncate text-sm text-muted-foreground @min-[44rem]:block"
             title={row.original.description}
           >
             {row.original.description}
@@ -181,6 +204,7 @@ export const createAlbumColumns = ({
   },
   {
     id: 'actions',
+    header: () => <span className="sr-only">Actions</span>,
     cell: ({ row }) => {
       const album = row.original
       return (

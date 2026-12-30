@@ -17,7 +17,6 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
 import { DataTableFacetedFilter } from '@/components/shared/data-table-faceted-filter'
 import { DateRangeFilter } from '@/components/shared/date-range-filter'
 import { LoadingOverlay } from '@/components/shared/loading-overlay'
@@ -41,7 +40,7 @@ import type {
 } from '@/lib/requests/types'
 import { errorMessage } from '@/lib/utils'
 
-const TOOLBAR_BUTTON_CLASS = 'h-8 w-full border-dashed sm:w-auto'
+const TOOLBAR_BUTTON_CLASS = 'h-8 border-dashed'
 
 interface PageProps {
   requests: RequestSummary[]
@@ -85,6 +84,13 @@ export function Page({
 }: PageProps) {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
+  const dialogTrigger = React.useRef<HTMLButtonElement>(null)
+  const restoreDialogFocus = (event: Event) => {
+    if (dialogTrigger.current?.isConnected) {
+      event.preventDefault()
+      dialogTrigger.current.focus()
+    }
+  }
   const [takeTarget, setTakeTarget] = React.useState<RequestSummary | null>(
     null
   )
@@ -121,8 +127,10 @@ export function Page({
   })
   const openManage = (
     request: RequestSummary,
-    action: 'complete' | 'reject' | 'reopen'
+    action: 'complete' | 'reject' | 'reopen',
+    trigger: HTMLButtonElement
   ) => {
+    dialogTrigger.current = trigger
     setReason('')
     setManageTarget({ request, action })
   }
@@ -162,114 +170,105 @@ export function Page({
 
   const isFiltered = isRequestFilterActive(filters)
 
-  const description =
-    pagination.total > 0
-      ? `Showing ${pagination.total} photography request${pagination.total === 1 ? '' : 's'}`
-      : 'No photography requests found'
-
   return (
     <PageContainer>
-      <PageHeader title="All Requests" description={description} />
+      <PageHeader title="All Requests" />
 
       {error ? (
-        <Card className="mb-6 border-destructive/50">
-          <CardContent className="py-4 text-sm text-destructive">
-            {errorMessage(error, 'Failed to load requests.')}
-          </CardContent>
-        </Card>
+        <p role="alert" className="mb-4 text-sm text-destructive">
+          {errorMessage(error, 'Failed to load requests.')}
+        </p>
       ) : null}
 
       <div className="space-y-4">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-            <SearchInput
-              placeholder="Search requests, org..."
-              value={filters.search}
-              onChange={(value) =>
-                updateSearch({ search: value || undefined, page: 1 })
-              }
-              className="h-8 w-full sm:w-[220px] lg:w-[260px]"
+        <div className="flex flex-wrap items-center gap-2">
+          <SearchInput
+            placeholder="Search requests…"
+            value={filters.search}
+            onChange={(value) =>
+              updateSearch({ search: value || undefined, page: 1 })
+            }
+            className="h-8 w-full sm:w-[220px] lg:w-[260px]"
+          />
+          <Button
+            variant="outline"
+            size="sm"
+            className={TOOLBAR_BUTTON_CLASS}
+            onClick={() => toggleSort('eventDate')}
+          >
+            Event Date
+            <SortIcon
+              field="eventDate"
+              activeField={filters.sortBy}
+              order={filters.sortOrder}
             />
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            className={TOOLBAR_BUTTON_CLASS}
+            onClick={() => toggleSort('defaultDeadline')}
+          >
+            Deadline
+            <SortIcon
+              field="defaultDeadline"
+              activeField={filters.sortBy}
+              order={filters.sortOrder}
+            />
+          </Button>
+          <DataTableFacetedFilter
+            title="Status"
+            options={REQUEST_STATUS_FILTER_OPTIONS}
+            selectedValues={filters.status || []}
+            onSelectionChange={(values) =>
+              updateSearch({
+                status: values as RequestFilters['status'],
+                page: 1,
+              })
+            }
+          />
+          <DateRangeFilter
+            from={filters.startDate}
+            to={filters.endDate}
+            onChange={(range) =>
+              updateSearch({
+                startDate: range?.from ? range.from.toISOString() : undefined,
+                endDate: range?.to ? range.to.toISOString() : undefined,
+                page: 1,
+              })
+            }
+          />
+          {isFiltered && (
             <Button
-              variant="outline"
-              size="sm"
-              className={TOOLBAR_BUTTON_CLASS}
-              onClick={() => toggleSort('eventDate')}
-            >
-              Event Date
-              <SortIcon
-                field="eventDate"
-                activeField={filters.sortBy}
-                order={filters.sortOrder}
-              />
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              className={TOOLBAR_BUTTON_CLASS}
-              onClick={() => toggleSort('defaultDeadline')}
-            >
-              Deadline
-              <SortIcon
-                field="defaultDeadline"
-                activeField={filters.sortBy}
-                order={filters.sortOrder}
-              />
-            </Button>
-            <DataTableFacetedFilter
-              title="Status"
-              options={REQUEST_STATUS_FILTER_OPTIONS}
-              selectedValues={filters.status || []}
-              onSelectionChange={(values) =>
-                updateSearch({
-                  status: values as RequestFilters['status'],
-                  page: 1,
+              variant="ghost"
+              onClick={() =>
+                navigate({
+                  to: '.',
+                  search: {
+                    page: 1,
+                    limit: filters.limit,
+                    sortBy: 'eventDate',
+                    sortOrder: 'asc',
+                  },
                 })
               }
-              triggerClassName="w-full sm:w-auto"
-            />
-            <DateRangeFilter
-              from={filters.startDate}
-              to={filters.endDate}
-              onChange={(range) =>
-                updateSearch({
-                  startDate: range?.from ? range.from.toISOString() : undefined,
-                  endDate: range?.to ? range.to.toISOString() : undefined,
-                  page: 1,
-                })
-              }
-              className="w-full sm:w-auto"
-            />
-            {isFiltered && (
-              <Button
-                variant="ghost"
-                onClick={() =>
-                  navigate({
-                    to: '.',
-                    search: {
-                      page: 1,
-                      limit: filters.limit,
-                      sortBy: 'eventDate',
-                      sortOrder: 'asc',
-                    },
-                  })
-                }
-                className="h-8 w-full px-2 sm:w-auto lg:px-3"
-              >
-                Reset
-                <X className="ml-2 h-4 w-4" />
-              </Button>
-            )}
-          </div>
+              className="h-8 px-2 lg:px-3"
+            >
+              Reset
+              <X className="ml-2 h-4 w-4" />
+            </Button>
+          )}
         </div>
 
         <div className="relative overflow-hidden rounded-md border">
           {isLoading && <LoadingOverlay />}
 
-          {!isLoading && requests.length === 0 ? (
-            <div className="py-16 text-center text-sm text-muted-foreground">
-              No photography requests match the current filters.
-            </div>
+          {!isLoading && !error && requests.length === 0 ? (
+            <p className="px-4 py-8 text-center text-sm text-muted-foreground">
+              {isFiltered
+                ? 'No requests match the current filters.'
+                : 'No requests yet.'}
+            </p>
           ) : (
             requests.map((item) => {
               const hasOpenSlot = item.status === 'pending'
@@ -298,7 +297,10 @@ export function Page({
                         variant="outline"
                         className="h-7 px-2.5 text-xs"
                         disabled={takeMutation.isPending}
-                        onClick={() => setTakeTarget(item)}
+                        onClick={(event) => {
+                          dialogTrigger.current = event.currentTarget
+                          setTakeTarget(item)
+                        }}
                       >
                         Take
                       </Button>
@@ -316,8 +318,6 @@ export function Page({
                     reward={item.reward}
                     deadline={item.defaultDeadline}
                     isDeadlineOverdue={isOverdue}
-                    status={item.status}
-                    photographersNeeded={item.photographersNeeded}
                     photographers={item.assignedPhotographers}
                     currentUserId={currentUserId}
                     customerName={item.customerName}
@@ -346,13 +346,25 @@ export function Page({
                               <Button
                                 size="sm"
                                 variant="outline"
-                                onClick={() => openManage(item, 'reject')}
+                                onClick={(event) =>
+                                  openManage(
+                                    item,
+                                    'reject',
+                                    event.currentTarget
+                                  )
+                                }
                               >
                                 Reject
                               </Button>
                               <Button
                                 size="sm"
-                                onClick={() => openManage(item, 'complete')}
+                                onClick={(event) =>
+                                  openManage(
+                                    item,
+                                    'complete',
+                                    event.currentTarget
+                                  )
+                                }
                               >
                                 Complete
                               </Button>
@@ -364,7 +376,9 @@ export function Page({
                             <Button
                               size="sm"
                               variant="outline"
-                              onClick={() => openManage(item, 'reopen')}
+                              onClick={(event) =>
+                                openManage(item, 'reopen', event.currentTarget)
+                              }
                             >
                               Reopen
                             </Button>
@@ -392,18 +406,27 @@ export function Page({
       <AlertDialog
         open={takeTarget !== null}
         onOpenChange={(open) => {
-          if (!open) setTakeTarget(null)
+          if (!open && !takeMutation.isPending) setTakeTarget(null)
         }}
       >
-        <AlertDialogContent>
+        <AlertDialogContent
+          className="max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] overflow-y-auto"
+          onCloseAutoFocus={restoreDialogFocus}
+        >
           <AlertDialogHeader>
-            <AlertDialogTitle>
-              Take &ldquo;{takeTarget?.eventName}&rdquo;?
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {takeTarget
-                ? `You will take a photographer slot for ${takeTarget.eventName} (${formatDate(takeTarget.eventDate)} · ${takeTarget.eventTime}). Default album deadline is ${formatDate(takeTarget.defaultDeadline)}.`
-                : ''}
+            <AlertDialogTitle>Take request?</AlertDialogTitle>
+            <AlertDialogDescription className="space-y-1 [overflow-wrap:anywhere]">
+              <span className="block">{takeTarget?.eventName}</span>
+              {takeTarget && (
+                <>
+                  <span className="block">
+                    {formatDate(takeTarget.eventDate)} · {takeTarget.eventTime}
+                  </span>
+                  <span className="block">
+                    Album due {formatDate(takeTarget.defaultDeadline)}
+                  </span>
+                </>
+              )}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -418,7 +441,7 @@ export function Page({
                 takeMutation.mutate(takeTarget.id)
               }}
             >
-              {takeMutation.isPending ? 'Taking...' : 'Take request'}
+              {takeMutation.isPending ? 'Taking…' : 'Take request'}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -429,7 +452,10 @@ export function Page({
           if (!open && !manageMutation.isPending) setManageTarget(null)
         }}
       >
-        <AlertDialogContent>
+        <AlertDialogContent
+          className="max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] overflow-y-auto"
+          onCloseAutoFocus={restoreDialogFocus}
+        >
           <AlertDialogHeader>
             <AlertDialogTitle>
               {manageTarget?.action === 'complete'

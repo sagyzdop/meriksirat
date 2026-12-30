@@ -57,11 +57,16 @@ export function AlbumFormFields({
         />
       </div>
       <div className="space-y-2">
-        <Label>Event Date</Label>
+        <Label htmlFor={`${idPrefix}-date`}>Event date</Label>
         {eventLocked ? (
-          <Input value={formatDate(values.eventDate)} readOnly />
+          <Input
+            id={`${idPrefix}-date`}
+            value={formatDate(values.eventDate)}
+            readOnly
+          />
         ) : (
           <DatePicker
+            id={`${idPrefix}-date`}
             value={values.eventDate}
             onChange={(eventDate) => onChange({ eventDate })}
           />

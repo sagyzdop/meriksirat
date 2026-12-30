@@ -8,6 +8,7 @@ interface SearchInputProps {
   value?: string
   onChange: (value: string) => void
   placeholder?: string
+  ariaLabel?: string
   className?: string
   delay?: number
 }
@@ -23,6 +24,7 @@ export function SearchInput({
   value = '',
   onChange,
   placeholder,
+  ariaLabel,
   className,
   delay = 300,
 }: SearchInputProps) {
@@ -67,6 +69,7 @@ export function SearchInput({
       <Input
         type="search"
         placeholder={placeholder}
+        aria-label={ariaLabel}
         value={localValue}
         onChange={(event) => update(event.target.value)}
         onKeyDown={(event) => {

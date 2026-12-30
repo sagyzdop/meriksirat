@@ -1,7 +1,6 @@
 import * as React from 'react'
-import { ArrowUpDown, Check, Search, X } from 'lucide-react'
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
-import { Badge } from '@/components/ui/badge'
+import { SearchInput } from '@/components/shared/search-input'
+import { UserAvatar } from '@/components/shared/user-avatar'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -11,7 +10,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import {
   Select,
   SelectContent,
@@ -27,28 +27,13 @@ import type {
 } from '@/lib/requests/types'
 import { cn } from '@/lib/utils'
 
-function getInitials(name: string): string {
-  return name
-    .split(' ')
-    .filter(Boolean)
-    .map((part) => part[0])
-    .join('')
-    .toUpperCase()
-    .slice(0, 2)
-}
-
-function resolveAvatarSrc(image?: string | null): string | undefined {
-  if (!image) return undefined
-  if (image.startsWith('http') || image.startsWith('/')) return image
-  return `/api/images/${image}`
-}
-
 interface SwapDialogProps {
   assignment: AssignmentSummary | null
   candidates: SwapCandidate[]
   selectedCandidateId: string
   onSelectCandidate: (value: string) => void
   onClose: () => void
+  onCloseAutoFocus: (event: Event) => void
   onConfirm: () => void
   isPending: boolean
 }
@@ -59,9 +44,11 @@ export function SwapDialog({
   selectedCandidateId,
   onSelectCandidate,
   onClose,
+  onCloseAutoFocus,
   onConfirm,
   isPending,
 }: SwapDialogProps) {
+  const candidateIdPrefix = React.useId()
   const [search, setSearch] = React.useState('')
   const [sortBy, setSortBy] = React.useState<SwapCandidateSort>('name-asc')
 
@@ -87,57 +74,40 @@ export function SwapDialog({
     [candidates, selectedCandidateId]
   )
 
-  const eligibleTotal = React.useMemo(() => {
-    const assignedSet = new Set(assignment?.assignedUserIds ?? [])
-    return candidates.filter((c) => !assignedSet.has(c.id)).length
-  }, [candidates, assignment?.assignedUserIds])
-
   return (
     <Dialog
       open={assignment !== null}
-      onOpenChange={(open) => !open && onClose()}
+      onOpenChange={(open) => !open && !isPending && onClose()}
     >
-      <DialogContent className="sm:max-w-lg">
-        <DialogHeader>
+      <DialogContent
+        className="max-h-[calc(100dvh-2rem)] overflow-y-auto"
+        showCloseButton={!isPending}
+        onCloseAutoFocus={onCloseAutoFocus}
+      >
+        <DialogHeader className="text-left">
           <DialogTitle>Swap photographer</DialogTitle>
-          <DialogDescription>
-            {assignment
-              ? `Offer your photographer slot for ${assignment.eventName} to another active club member.`
-              : ''}
-          </DialogDescription>
+          <DialogDescription>{assignment?.eventName}</DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-3 py-1">
+        <div className="space-y-3">
           <div className="flex flex-col gap-2 sm:flex-row">
-            <div className="relative flex-1">
-              <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder="Search by name or @username..."
-                className="h-9 pr-8 pl-8"
-                autoComplete="off"
-                spellCheck={false}
-              />
-              {search && (
-                <button
-                  type="button"
-                  onClick={() => setSearch('')}
-                  aria-label="Clear member search"
-                  className="absolute top-1/2 right-2 -translate-y-1/2 rounded-sm p-0.5 text-muted-foreground transition-colors hover:text-foreground"
-                >
-                  <X className="size-4" />
-                </button>
-              )}
-            </div>
-
+            <SearchInput
+              value={search}
+              onChange={setSearch}
+              placeholder="Find a club member…"
+              className="h-9 min-w-0 flex-1"
+              delay={0}
+              ariaLabel="Search by name or username"
+            />
             <Select
               value={sortBy}
               onValueChange={(value) => setSortBy(value as SwapCandidateSort)}
             >
-              <SelectTrigger className="h-9 w-full sm:w-[170px]">
-                <ArrowUpDown className="mr-1.5 size-3.5 shrink-0 text-muted-foreground" />
-                <SelectValue placeholder="Sort by" />
+              <SelectTrigger
+                className="h-9 w-full sm:w-[145px]"
+                aria-label="Sort members"
+              >
+                <SelectValue />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="name-asc">Name (A–Z)</SelectItem>
@@ -148,91 +118,82 @@ export function SwapDialog({
             </Select>
           </div>
 
-          <div className="flex items-center justify-between text-xs text-muted-foreground">
-            <span>
-              Showing {filteredCandidates.length} of {candidates.length} active
-              members ({eligibleTotal} eligible)
-            </span>
-            {selectedCandidate && (
-              <span className="truncate font-medium text-foreground">
-                Selected: {selectedCandidate.displayName}
-              </span>
-            )}
-          </div>
-
-          <div
-            role="listbox"
-            aria-label="Club members"
-            className="max-h-[280px] divide-y overflow-y-auto rounded-md border"
-          >
-            {filteredCandidates.length === 0 ? (
-              <div className="py-8 text-center text-sm text-muted-foreground">
-                {search.trim()
-                  ? `No active members match "${search.trim()}".`
-                  : 'No eligible club members available.'}
-              </div>
-            ) : (
-              filteredCandidates.map((member) => {
-                const isSelected = member.id === selectedCandidateId
+          {filteredCandidates.length ? (
+            <RadioGroup
+              aria-label="New photographer"
+              className="max-h-[min(40dvh,17.5rem)] divide-y overflow-y-auto border-y p-1 gap-0"
+              value={selectedCandidateId}
+              onValueChange={onSelectCandidate}
+              disabled={isPending}
+            >
+              {filteredCandidates.map((member) => {
+                const id = `${candidateIdPrefix}-${member.id}`
                 const showHandle =
                   member.handle.toLowerCase() !==
                   member.displayName.toLowerCase()
 
                 return (
-                  <button
+                  <div
                     key={member.id}
-                    type="button"
-                    role="option"
-                    aria-selected={isSelected}
-                    disabled={member.alreadyAssigned}
-                    onClick={() => onSelectCandidate(member.id)}
                     className={cn(
-                      'flex w-full items-center gap-3 px-3 py-2.5 text-left text-sm transition-colors',
+                      'flex items-center gap-3 px-2 focus-within:bg-muted/50',
                       member.alreadyAssigned
-                        ? 'cursor-not-allowed opacity-50'
-                        : 'cursor-pointer hover:bg-muted/60',
-                      isSelected && 'bg-accent text-accent-foreground'
+                        ? 'text-muted-foreground'
+                        : 'hover:bg-muted/50'
                     )}
                   >
-                    <Avatar className="size-7 shrink-0">
-                      <AvatarImage
-                        src={resolveAvatarSrc(member.image)}
-                        alt={member.displayName}
-                      />
-                      <AvatarFallback className="text-[11px]">
-                        {getInitials(member.displayName)}
-                      </AvatarFallback>
-                    </Avatar>
-
-                    <div className="min-w-0 flex-1">
-                      <div className="truncate font-medium">
-                        {member.displayName}
-                      </div>
-                      {showHandle && (
-                        <div className="truncate text-xs text-muted-foreground">
-                          {member.handle}
-                        </div>
+                    <RadioGroupItem
+                      id={id}
+                      value={member.id}
+                      disabled={member.alreadyAssigned || isPending}
+                    />
+                    <Label
+                      htmlFor={id}
+                      className={cn(
+                        'flex min-w-0 flex-1 items-center gap-2 py-2.5',
+                        !member.alreadyAssigned &&
+                          !isPending &&
+                          'cursor-pointer'
                       )}
-                    </div>
-
-                    {member.alreadyAssigned ? (
-                      <Badge variant="secondary" className="shrink-0 text-xs">
-                        Taken
-                      </Badge>
-                    ) : (
-                      <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
-                        {member.activeAssignmentCount} active
+                    >
+                      <UserAvatar
+                        image={member.image}
+                        name={member.displayName}
+                        className="size-7 shrink-0 text-[11px]"
+                      />
+                      <span className="min-w-0 flex-1 space-y-0.5 [overflow-wrap:anywhere]">
+                        <span className="block">{member.displayName}</span>
+                        {showHandle && (
+                          <span className="block text-xs font-normal text-muted-foreground">
+                            {member.handle}
+                          </span>
+                        )}
                       </span>
-                    )}
-
-                    <div className="flex w-4 shrink-0 items-center justify-center">
-                      {isSelected && <Check className="size-4 text-primary" />}
-                    </div>
-                  </button>
+                      <span className="max-w-25 text-right text-xs font-normal tabular-nums text-muted-foreground">
+                        {member.alreadyAssigned
+                          ? 'Already on request'
+                          : `${member.activeAssignmentCount} active`}
+                      </span>
+                    </Label>
+                  </div>
                 )
-              })
+              })}
+            </RadioGroup>
+          ) : (
+            <p role="status" className="py-4 text-sm text-muted-foreground">
+              {search
+                ? 'No matching members.'
+                : 'No active club members available.'}
+            </p>
+          )}
+          {selectedCandidate &&
+            !filteredCandidates.some(
+              (member) => member.id === selectedCandidateId
+            ) && (
+              <p className="text-sm text-muted-foreground">
+                Selected: {selectedCandidate.displayName}
+              </p>
             )}
-          </div>
         </div>
 
         <DialogFooter>
@@ -243,7 +204,7 @@ export function SwapDialog({
             onClick={onConfirm}
             disabled={!selectedCandidateId || isPending}
           >
-            {isPending ? 'Sending...' : 'Send swap offer'}
+            {isPending ? 'Sending…' : 'Send swap offer'}
           </Button>
         </DialogFooter>
       </DialogContent>

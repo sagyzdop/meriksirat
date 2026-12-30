@@ -1,7 +1,6 @@
 import * as React from 'react'
 import { isPast } from 'date-fns'
 import { ChevronRight } from 'lucide-react'
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import {
   Collapsible,
   CollapsibleContent,
@@ -9,6 +8,7 @@ import {
 } from '@/components/ui/collapsible'
 import { Table, TableBody } from '@/components/ui/table'
 import { DetailRow } from '@/components/shared/detail-row'
+import { UserAvatar } from '@/components/shared/user-avatar'
 import {
   RequestStatusBadge,
   type RequestBadgeStatus,
@@ -17,25 +17,10 @@ import { formatDate } from '@/lib/format'
 import type { RequestAssignedPhotographer } from '@/lib/requests/types'
 import { cn } from '@/lib/utils'
 
-function getInitials(name: string): string {
-  return name
-    .split(' ')
-    .filter(Boolean)
-    .map((part) => part[0])
-    .join('')
-    .toUpperCase()
-    .slice(0, 2)
-}
-
-function resolveAvatarSrc(image?: string | null): string | undefined {
-  if (!image) return undefined
-  if (image.startsWith('http') || image.startsWith('/')) return image
-  return `/api/images/${image}`
-}
-
 interface RequestCollapsibleRowProps {
   eventName: string
   organization: string
+  note?: string
   eventDate: string
   eventTime: string
   status: RequestBadgeStatus
@@ -50,6 +35,7 @@ interface RequestCollapsibleRowProps {
 export function RequestCollapsibleRow({
   eventName,
   organization,
+  note,
   eventDate,
   eventTime,
   status,
@@ -63,25 +49,23 @@ export function RequestCollapsibleRow({
   return (
     <Collapsible className={cn('border-b last:border-b-0', className)}>
       <div className="flex items-center gap-2 pr-3">
-        <CollapsibleTrigger className="group flex min-w-0 flex-1 cursor-pointer items-center gap-2 px-3 py-3 text-left transition-colors hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-ring sm:gap-3">
-          <div className="min-w-0 flex-1">
-            <div className="truncate font-medium group-data-[state=open]:whitespace-normal group-data-[state=open]:break-words">
+        <CollapsibleTrigger className="group grid min-w-0 flex-1 cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 px-3 py-3 text-left transition-colors hover:bg-muted/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring sm:grid-cols-[minmax(0,1fr)_auto_auto_auto] sm:gap-x-3">
+          <span className="min-w-0">
+            <span className="block font-medium [overflow-wrap:anywhere]">
               {eventName}
-            </div>
-            <div className="flex items-center gap-1.5 truncate text-xs text-muted-foreground">
-              <span className="truncate">{organization}</span>
-              <span className="shrink-0 sm:hidden">·</span>
-              <span className="shrink-0 tabular-nums sm:hidden">
-                {formatDate(eventDate)}
+            </span>
+            <span className="block text-xs text-muted-foreground [overflow-wrap:anywhere]">
+              {organization}
+              <span className="sm:hidden"> · {formatDate(eventDate)}</span>
+            </span>
+            {note && (
+              <span className="block text-xs text-muted-foreground [overflow-wrap:anywhere]">
+                {note}
               </span>
-            </div>
-          </div>
-
-          <div
-            className={cn(
-              'ml-auto hidden shrink-0 items-center gap-1.5 text-xs tabular-nums sm:flex'
             )}
-          >
+          </span>
+
+          <span className="hidden items-center gap-1.5 text-xs tabular-nums sm:flex">
             <span className="text-muted-foreground">
               {formatDate(eventDate)}
             </span>
@@ -90,16 +74,20 @@ export function RequestCollapsibleRow({
             >
               {eventTime}
             </span>
-          </div>
+          </span>
 
-          <RequestStatusBadge
-            status={status}
-            assignedCount={assignedCount}
-            photographersNeeded={photographersNeeded}
-            mobileDot
+          <span className="col-start-1 row-start-2 sm:col-start-auto sm:row-start-auto">
+            <RequestStatusBadge
+              status={status}
+              assignedCount={assignedCount}
+              photographersNeeded={photographersNeeded}
+            />
+          </span>
+
+          <ChevronRight
+            aria-hidden="true"
+            className="col-start-2 row-span-2 row-start-1 size-4 transition-transform group-data-[state=open]:rotate-90 sm:col-start-auto sm:row-span-1 sm:row-start-auto"
           />
-
-          <ChevronRight className="w-4 shrink-0 transition-transform group-data-[state=open]:rotate-90" />
         </CollapsibleTrigger>
         {quickAction && <div className="shrink-0">{quickAction}</div>}
       </div>
@@ -115,8 +103,6 @@ interface RequestCollapsibleDetailsProps {
   reward: string
   deadline: string
   isDeadlineOverdue?: boolean
-  status: RequestBadgeStatus
-  photographersNeeded: number
   photographers: RequestAssignedPhotographer[]
   currentUserId?: string
   customerName?: string
@@ -142,8 +128,6 @@ export function RequestCollapsibleDetails({
   reward,
   deadline,
   isDeadlineOverdue = false,
-  status,
-  photographersNeeded,
   photographers,
   currentUserId,
   customerName,
@@ -151,10 +135,6 @@ export function RequestCollapsibleDetails({
   metaLine,
   footer,
 }: RequestCollapsibleDetailsProps) {
-  const showOpenSlots =
-    status === 'pending' && photographers.length < photographersNeeded
-  const openSlots = Math.max(0, photographersNeeded - photographers.length)
-
   const customerText =
     customerHandle && customerName && customerHandle !== customerName
       ? `${customerName} (${customerHandle})`
@@ -165,7 +145,10 @@ export function RequestCollapsibleDetails({
       <div className="overflow-hidden">
         <Table>
           <TableBody>
-            <DetailRow label="Schedule" valueClassName="tabular-nums">
+            <DetailRow
+              label="Schedule"
+              valueClassName="whitespace-normal tabular-nums"
+            >
               {formatDate(eventDate)} · {eventTime}
             </DetailRow>
             <DetailRow
@@ -183,7 +166,7 @@ export function RequestCollapsibleDetails({
             <DetailRow
               label="Album Deadline"
               valueClassName={cn(
-                'tabular-nums',
+                'whitespace-normal tabular-nums',
                 isDeadlineOverdue && 'font-medium text-destructive'
               )}
             >
@@ -202,7 +185,7 @@ export function RequestCollapsibleDetails({
         </Table>
       </div>
 
-      {(photographers.length > 0 || showOpenSlots) && (
+      {photographers.length > 0 && (
         <div className="space-y-2">
           {photographers.map((photographer) => {
             const isYou =
@@ -217,20 +200,11 @@ export function RequestCollapsibleDetails({
                 key={photographer.userId}
                 className="flex items-center gap-2.5 py-1 text-sm"
               >
-                <Avatar className="size-6 shrink-0">
-                  <AvatarImage
-                    src={resolveAvatarSrc(photographer.image)}
-                    alt={photographer.displayName}
-                  />
-                  <AvatarFallback
-                    className={cn(
-                      'text-[10px]',
-                      isYou && 'bg-primary text-primary-foreground'
-                    )}
-                  >
-                    {getInitials(photographer.displayName)}
-                  </AvatarFallback>
-                </Avatar>
+                <UserAvatar
+                  image={photographer.image}
+                  name={photographer.displayName}
+                  className="size-6 shrink-0 text-[10px]"
+                />
                 <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2">
                   <span className="truncate font-medium">
                     {photographer.displayName}
@@ -249,26 +223,16 @@ export function RequestCollapsibleDetails({
               </div>
             )
           })}
-
-          {showOpenSlots && (
-            <div className="py-1 text-sm text-muted-foreground">
-              <span>
-                {openSlots === 1
-                  ? '1 open photographer slot'
-                  : `${openSlots} open photographer slots`}
-              </span>
-            </div>
-          )}
         </div>
       )}
 
       {(metaLine || footer) && (
-        <div className="flex flex-col gap-2 pt-0.5 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           {metaLine && (
             <p className="text-xs text-muted-foreground">{metaLine}</p>
           )}
           {footer && (
-            <div className="flex flex-col gap-2 sm:ml-auto sm:flex-row sm:items-center">
+            <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
               {footer}
             </div>
           )}

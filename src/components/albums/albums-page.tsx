@@ -1,4 +1,3 @@
-import * as React from 'react'
 import { Plus, Images } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
@@ -40,8 +39,6 @@ export function AlbumsPage({
   onCreated,
   headerActions,
 }: AlbumsPageProps) {
-  const [createOpen, setCreateOpen] = React.useState(false)
-
   return (
     <PageContainer>
       <PageHeader
@@ -51,19 +48,23 @@ export function AlbumsPage({
           mode === 'manage' ? (
             headerActions
           ) : (
-            <Button
-              type="button"
-              onClick={() => setCreateOpen(true)}
-              disabled={!canCreate}
-              title={
-                canCreate
-                  ? undefined
-                  : 'Album creation requires clearance level 3'
+            <CreateAlbumDialog
+              onCreated={onCreated}
+              trigger={
+                <Button
+                  type="button"
+                  disabled={!canCreate}
+                  title={
+                    canCreate
+                      ? undefined
+                      : 'Album creation requires clearance level 3'
+                  }
+                >
+                  <Plus />
+                  New album
+                </Button>
               }
-            >
-              <Plus />
-              New album
-            </Button>
+            />
           )
         }
       />
@@ -97,12 +98,6 @@ export function AlbumsPage({
           fetchNextPage={fetchNextPage}
         />
       )}
-
-      <CreateAlbumDialog
-        open={createOpen}
-        onOpenChange={setCreateOpen}
-        onCreated={onCreated}
-      />
     </PageContainer>
   )
 }

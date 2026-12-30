@@ -70,7 +70,10 @@ export function MemberAdminTabs({
 }) {
   return (
     <Tabs value={active} className="mb-6">
-      <TabsList variant="line" className="max-w-full overflow-x-auto">
+      <TabsList
+        variant="line"
+        className="max-w-full justify-start overflow-x-auto gap-0 sm:gap-1 [&>[data-slot=tabs-trigger]]:shrink-0 [&>[data-slot=tabs-trigger]]:px-1.5 sm:[&>[data-slot=tabs-trigger]]:px-2"
+      >
         {access.members && (
           <TabsTrigger value="members" asChild>
             <Link to="/admin/members" search={{ tab: 'members' }}>

@@ -7,6 +7,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  DialogTrigger,
 } from '@/components/ui/dialog'
 import type { AlbumDetail } from '@/lib/albums'
 import {
@@ -16,6 +17,7 @@ import {
 } from './album-form-fields'
 
 interface EditAlbumDialogProps {
+  trigger: React.ReactElement
   album: AlbumDetail
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -24,6 +26,7 @@ interface EditAlbumDialogProps {
 }
 
 export function EditAlbumDialog({
+  trigger,
   album,
   open,
   onOpenChange,
@@ -31,8 +34,12 @@ export function EditAlbumDialog({
   onSave,
 }: EditAlbumDialogProps) {
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+    <Dialog open={open} onOpenChange={(next) => !busy && onOpenChange(next)}>
+      <DialogTrigger asChild>{trigger}</DialogTrigger>
+      <DialogContent
+        className="max-h-[calc(100dvh-2rem)] overflow-y-auto"
+        showCloseButton={!busy}
+      >
         <EditAlbumForm
           album={album}
           busy={busy}
@@ -65,11 +72,9 @@ function EditAlbumForm({
 
   return (
     <>
-      <DialogHeader>
+      <DialogHeader className="text-left">
         <DialogTitle>Edit album</DialogTitle>
-        <DialogDescription>
-          Update the title, event, date, and description.
-        </DialogDescription>
+        <DialogDescription>{album.title}</DialogDescription>
       </DialogHeader>
       <form
         onSubmit={(e) => {
@@ -90,11 +95,16 @@ function EditAlbumForm({
           onChange={(patch) => setValues((v) => ({ ...v, ...patch }))}
         />
         <DialogFooter>
-          <Button type="button" variant="outline" onClick={onCancel}>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={onCancel}
+            disabled={busy}
+          >
             Cancel
           </Button>
           <Button type="submit" disabled={busy || !isAlbumFormComplete(values)}>
-            {busy ? 'Saving...' : 'Save'}
+            {busy ? 'Saving…' : 'Save'}
           </Button>
         </DialogFooter>
       </form>

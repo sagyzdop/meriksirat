@@ -6,8 +6,17 @@ import {
   useReactTable,
 } from '@tanstack/react-table'
 import type { SortingState } from '@tanstack/react-table'
-import { Flame, HardDrive, Trash2, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, Flame, HardDrive, Trash2, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import {
   Table,
   TableBody,
@@ -22,6 +31,7 @@ import { DataTableFacetedFilter } from '@/components/shared/data-table-faceted-f
 import { DateRangeFilter } from '@/components/shared/date-range-filter'
 import { ServerDataTablePagination } from '@/components/shared/data-table/server-data-table-pagination'
 import { toDateOnlyString } from '@/lib/format'
+import { cn } from '@/lib/utils'
 import {
   ALBUM_STATUSES,
   ALBUM_STATUS_INFO,
@@ -42,11 +52,29 @@ const storageOptions = [
   { value: 'flamekeeper', label: 'By Flamekeepers' },
 ]
 
+const compactColumnClasses: Record<string, string> = {
+  select: 'w-9 @min-[44rem]:w-auto',
+  title: 'whitespace-normal @min-[44rem]:whitespace-nowrap',
+  review:
+    'w-20 whitespace-normal @min-[44rem]:w-auto @min-[44rem]:whitespace-nowrap',
+  actions:
+    'w-11 @min-[44rem]:sticky @min-[44rem]:right-0 @min-[44rem]:w-auto @min-[44rem]:border-l @min-[44rem]:bg-background',
+}
+
+const sortOptions = {
+  title: 'Title',
+  eventDate: 'Event date',
+  createdAt: 'Created',
+  photoCount: 'Photos',
+  photoBytes: 'Size',
+} satisfies Record<AlbumTableFilters['sortBy'], string>
+
 interface AlbumDataTableProps {
   albums: AdminAlbumRow[]
   pagination: PaginationMeta
   filters: AlbumTableFilters
   authorUserId?: string
+  hideDateFilter?: boolean
   isLoading?: boolean
   selectionResetToken?: number
   onBulkAction: OnBulkAction
@@ -58,6 +86,7 @@ export function AlbumDataTable({
   pagination,
   filters,
   authorUserId,
+  hideDateFilter = false,
   isLoading = false,
   selectionResetToken = 0,
   onBulkAction,
@@ -145,8 +174,10 @@ export function AlbumDataTable({
     !!filters.startDate ||
     !!filters.endDate
 
+  const SortDirectionIcon = filters.sortOrder === 'asc' ? ArrowUp : ArrowDown
+
   return (
-    <div className="space-y-4">
+    <div className="@container min-w-0 space-y-4">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center lg:flex-1">
           <SearchInput
@@ -158,6 +189,57 @@ export function AlbumDataTable({
             className="h-8 w-full sm:w-[220px] lg:w-[300px]"
           />
           <div className="flex flex-wrap gap-2">
+            <div className="@min-[44rem]:hidden">
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-8 border-dashed"
+                    aria-label={`Sort by ${sortOptions[filters.sortBy]}, ${filters.sortOrder === 'asc' ? 'ascending' : 'descending'}`}
+                  >
+                    <SortDirectionIcon aria-hidden="true" />
+                    Sort
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start">
+                  <DropdownMenuLabel>Sort by</DropdownMenuLabel>
+                  <DropdownMenuRadioGroup
+                    value={filters.sortBy}
+                    onValueChange={(sortBy) =>
+                      onFiltersChange({
+                        sortBy: sortBy as AlbumTableFilters['sortBy'],
+                        page: 1,
+                      })
+                    }
+                  >
+                    {Object.entries(sortOptions).map(([value, label]) => (
+                      <DropdownMenuRadioItem key={value} value={value}>
+                        {label}
+                      </DropdownMenuRadioItem>
+                    ))}
+                  </DropdownMenuRadioGroup>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuRadioGroup
+                    aria-label="Sort direction"
+                    value={filters.sortOrder}
+                    onValueChange={(sortOrder) =>
+                      onFiltersChange({
+                        sortOrder: sortOrder as AlbumTableFilters['sortOrder'],
+                        page: 1,
+                      })
+                    }
+                  >
+                    <DropdownMenuRadioItem value="asc">
+                      Ascending
+                    </DropdownMenuRadioItem>
+                    <DropdownMenuRadioItem value="desc">
+                      Descending
+                    </DropdownMenuRadioItem>
+                  </DropdownMenuRadioGroup>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
             <DataTableFacetedFilter
               title="Status"
               options={statusOptions}
@@ -196,22 +278,26 @@ export function AlbumDataTable({
                 })
               }
             />
-            <DateRangeFilter
-              from={
-                filters.startDate ? `${filters.startDate}T00:00:00` : undefined
-              }
-              to={filters.endDate ? `${filters.endDate}T00:00:00` : undefined}
-              onChange={(range) =>
-                onFiltersChange({
-                  startDate: range?.from
-                    ? toDateOnlyString(range.from)
-                    : undefined,
-                  endDate: range?.to ? toDateOnlyString(range.to) : undefined,
-                  page: 1,
-                })
-              }
-              className="w-full sm:w-auto"
-            />
+            {!hideDateFilter && (
+              <DateRangeFilter
+                from={
+                  filters.startDate
+                    ? `${filters.startDate}T00:00:00`
+                    : undefined
+                }
+                to={filters.endDate ? `${filters.endDate}T00:00:00` : undefined}
+                onChange={(range) =>
+                  onFiltersChange({
+                    startDate: range?.from
+                      ? toDateOnlyString(range.from)
+                      : undefined,
+                    endDate: range?.to ? toDateOnlyString(range.to) : undefined,
+                    page: 1,
+                  })
+                }
+                className="w-full sm:w-auto"
+              />
+            )}
             {isFiltered && (
               <Button
                 variant="ghost"
@@ -271,14 +357,18 @@ export function AlbumDataTable({
 
       <div className="relative overflow-x-auto rounded-md border">
         {isLoading && <LoadingOverlay />}
-        <Table>
+        <Table className="table-fixed @min-[44rem]:table-auto">
           <TableHeader>
             {table.getHeaderGroups().map((headerGroup) => (
               <TableRow key={headerGroup.id}>
                 {headerGroup.headers.map((header) => (
                   <TableHead
                     key={header.id}
-                    className="whitespace-nowrap [&:has([role=checkbox])]:pl-3"
+                    className={cn(
+                      'whitespace-nowrap [&:has([role=checkbox])]:pl-3',
+                      compactColumnClasses[header.column.id] ??
+                        'hidden @min-[44rem]:table-cell'
+                    )}
                   >
                     {header.isPlaceholder
                       ? null
@@ -301,7 +391,11 @@ export function AlbumDataTable({
                   {row.getVisibleCells().map((cell) => (
                     <TableCell
                       key={cell.id}
-                      className="whitespace-nowrap [&:has([role=checkbox])]:pl-3"
+                      className={cn(
+                        'whitespace-nowrap [&:has([role=checkbox])]:pl-3',
+                        compactColumnClasses[cell.column.id] ??
+                          'hidden @min-[44rem]:table-cell'
+                      )}
                     >
                       {flexRender(
                         cell.column.columnDef.cell,
@@ -314,8 +408,14 @@ export function AlbumDataTable({
             ) : (
               <TableRow>
                 <TableCell
+                  colSpan={4}
+                  className="h-24 text-center @min-[44rem]:hidden"
+                >
+                  No albums found.
+                </TableCell>
+                <TableCell
                   colSpan={columns.length}
-                  className="h-24 text-center"
+                  className="hidden h-24 text-center @min-[44rem]:table-cell"
                 >
                   No albums found.
                 </TableCell>

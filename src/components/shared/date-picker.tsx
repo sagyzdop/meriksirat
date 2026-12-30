@@ -11,12 +11,14 @@ import {
 import { formatDate } from '@/lib/format'
 
 interface DatePickerProps {
+  id?: string
   value?: Date
   onChange?: (date: Date | undefined) => void
   disabled?: boolean
 }
 
 export default function DatePicker({
+  id,
   value,
   onChange,
   disabled,
@@ -27,6 +29,7 @@ export default function DatePicker({
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button
+          id={id}
           variant="outline"
           className="w-full justify-between font-normal"
           type="button"

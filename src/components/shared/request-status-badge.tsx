@@ -110,7 +110,6 @@ interface RequestStatusBadgeProps {
   status: RequestBadgeStatus
   assignedCount?: number
   photographersNeeded?: number
-  mobileDot?: boolean
   className?: string
 }
 
@@ -118,7 +117,6 @@ export function RequestStatusBadge({
   status,
   assignedCount,
   photographersNeeded,
-  mobileDot = false,
   className,
 }: RequestStatusBadgeProps) {
   const config = getRequestStatusConfig(status)
@@ -133,7 +131,6 @@ export function RequestStatusBadge({
       className={cn(
         'h-6 shrink-0 rounded-full px-2.5 text-xs font-medium tabular-nums',
         config.color,
-        mobileDot && 'px-2 sm:px-2.5',
         className
       )}
       title={label}

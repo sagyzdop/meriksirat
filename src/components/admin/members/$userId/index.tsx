@@ -111,7 +111,7 @@ export function Page({
   return (
     <PageContainer>
       <PageHeader
-        title="Member Details"
+        title={userName}
         onBack={goBack}
         actions={
           canBan &&
@@ -126,7 +126,10 @@ export function Page({
         }
       />
       <Tabs value={tab} onValueChange={setTab} className="gap-4">
-        <TabsList variant="line">
+        <TabsList
+          variant="line"
+          className="max-w-full justify-start overflow-x-auto gap-0 sm:gap-1 [&>[data-slot=tabs-trigger]]:shrink-0 [&>[data-slot=tabs-trigger]]:px-1.5 sm:[&>[data-slot=tabs-trigger]]:px-2"
+        >
           <TabsTrigger value="details">Details</TabsTrigger>
           <TabsTrigger value="albums">Albums</TabsTrigger>
           {canManageRoles && <TabsTrigger value="roles">Roles</TabsTrigger>}

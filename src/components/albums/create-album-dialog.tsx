@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { Loader2, Plus } from 'lucide-react'
+import { Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import {
@@ -9,6 +9,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  DialogTrigger,
 } from '@/components/ui/dialog'
 import { useQuery } from '@tanstack/react-query'
 import { listAlbumRequestOptionsFn } from '@/lib/albums/functions'
@@ -39,16 +40,15 @@ const EMPTY: AlbumFormValues = {
 }
 
 interface CreateAlbumDialogProps {
-  open: boolean
-  onOpenChange: (open: boolean) => void
+  trigger: React.ReactElement
   onCreated?: () => void
 }
 
 export function CreateAlbumDialog({
-  open,
-  onOpenChange,
+  trigger,
   onCreated,
 }: CreateAlbumDialogProps) {
+  const [open, setOpen] = React.useState(false)
   const [values, setValues] = React.useState(EMPTY)
   const { pending, run } = useAsyncAction()
   const [submitted, setSubmitted] = React.useState(false)
@@ -88,7 +88,7 @@ export function CreateAlbumDialog({
         },
       })
       toast.success('Album created')
-      onOpenChange(false)
+      setOpen(false)
       setValues(EMPTY)
       setSubmitted(false)
       setForRequest(false)
@@ -98,9 +98,13 @@ export function CreateAlbumDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogHeader>
+    <Dialog open={open} onOpenChange={(next) => !pending && setOpen(next)}>
+      <DialogTrigger asChild>{trigger}</DialogTrigger>
+      <DialogContent
+        className="max-h-[calc(100dvh-2rem)] overflow-y-auto"
+        showCloseButton={!pending}
+      >
+        <DialogHeader className="text-left">
           <DialogTitle>New album</DialogTitle>
           <DialogDescription>
             Creates a photo folder in Google Drive.
@@ -127,7 +131,10 @@ export function CreateAlbumDialog({
                 disabled={loadingRequests || requests.length === 0}
                 required
               >
-                <SelectTrigger id="album-request" className="w-full">
+                <SelectTrigger
+                  id="album-request"
+                  className="w-full min-w-0 [&>[data-slot=select-value]]:min-w-0"
+                >
                   <SelectValue
                     placeholder={
                       loadingRequests
@@ -160,7 +167,8 @@ export function CreateAlbumDialog({
             <Button
               type="button"
               variant="outline"
-              onClick={() => onOpenChange(false)}
+              disabled={pending}
+              onClick={() => setOpen(false)}
             >
               Cancel
             </Button>
@@ -172,8 +180,8 @@ export function CreateAlbumDialog({
                 (forRequest && !requestId)
               }
             >
-              {pending ? <Loader2 className="animate-spin" /> : <Plus />}
-              Create
+              {pending && <Loader2 className="animate-spin" />}
+              {pending ? 'Creating…' : 'Create'}
             </Button>
           </DialogFooter>
         </form>

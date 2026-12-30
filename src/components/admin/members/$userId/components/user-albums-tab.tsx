@@ -127,6 +127,16 @@ export function UserAlbumsTab({
           startDate={search.albumStartDate}
           endDate={search.albumEndDate}
           onRangeChange={(filter) => {
+            if (filter.semester === 'Custom') {
+              if (filter.from && filter.through && filter.from > filter.through)
+                return
+              handleFiltersChange({
+                startDate: filter.from,
+                endDate: filter.through,
+                page: 1,
+              })
+              return
+            }
             try {
               const range = albumStatsRange(filter)
               handleFiltersChange({
@@ -144,6 +154,7 @@ export function UserAlbumsTab({
       )}
       <AlbumDataTable
         authorUserId={userId}
+        hideDateFilter={canViewMemberStats}
         albums={albums}
         pagination={pagination}
         filters={filters}
@@ -204,24 +215,43 @@ function SemesterSummary({
     setFilter(filterFromRange(startDate, endDate))
   }, [startDate, endDate, userId])
   const { data, valid, isFetching, error } = useMemberAlbumStats(filter, userId)
-  const label =
-    filter.semester === 'Custom'
-      ? 'Selected range'
-      : filter.semester + ' ' + filter.year
   const memberStats = data?.rows.find((row) => row.id === userId)
   const minimum = data?.minimum ?? 0
+  const rangeErrorId = React.useId()
+  const reversedRange =
+    filter.semester === 'Custom' &&
+    Boolean(filter.from && filter.through && filter.from > filter.through)
   return (
     <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
       <SemesterPicker
         filter={filter}
+        rangeErrorId={reversedRange ? rangeErrorId : undefined}
         onChange={(next) => {
+          if (filter.semester !== 'Custom' && next.semester === 'Custom') {
+            setFilter({ ...next, from: startDate, through: endDate })
+            return
+          }
           setFilter(next)
           onRangeChange(next)
         }}
       />
-      <p className="text-sm text-muted-foreground" aria-live="polite">
-        {!valid ? (
-          'Select a date range to count albums.'
+      <p
+        id={rangeErrorId}
+        className={
+          reversedRange
+            ? 'text-sm text-destructive'
+            : 'text-sm text-muted-foreground'
+        }
+        aria-live="polite"
+      >
+        {reversedRange ? (
+          'Through must be on or after From. The album list still uses the last applied dates.'
+        ) : !valid ? (
+          filter.semester === 'Custom' && !filter.from && !filter.through ? (
+            'Showing all dates'
+          ) : (
+            'Choose both dates to see the album count'
+          )
         ) : error ? (
           'Failed to load semester statistics'
         ) : isFetching ? (
@@ -232,7 +262,10 @@ function SemesterSummary({
               {memberStats.albumCount}
               {albumMinimumApplies(filter, minimum) ? ` / ${minimum}` : ''}
             </span>{' '}
-            counting albums · {label}
+            {memberStats.albumCount === 1 &&
+            !albumMinimumApplies(filter, minimum)
+              ? 'counted album'
+              : 'counted albums'}
           </>
         ) : data ? (
           'Member statistics unavailable'

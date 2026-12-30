@@ -46,10 +46,12 @@ export function SemesterPicker({
   filter,
   onChange,
   custom = true,
+  rangeErrorId,
 }: {
   filter: AlbumStatsFilter
   onChange: (filter: AlbumStatsFilter) => void
   custom?: boolean
+  rangeErrorId?: string
 }) {
   const id = useId()
   return (
@@ -96,6 +98,8 @@ export function SemesterPicker({
             <Label htmlFor={`${id}-through`}>Through</Label>
             <Input
               id={`${id}-through`}
+              aria-invalid={rangeErrorId ? true : undefined}
+              aria-describedby={rangeErrorId}
               type="date"
               value={filter.through ?? ''}
               onChange={(e) =>

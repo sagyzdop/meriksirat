@@ -266,15 +266,23 @@ export function AlbumManager({
             <Share2 />
             Share
           </Button>
-          <Button
-            type="button"
-            variant="secondary"
-            className="w-full justify-start sm:w-auto"
-            onClick={() => setEditOpen(true)}
-          >
-            <Pencil />
-            Edit details
-          </Button>
+          <EditAlbumDialog
+            album={album}
+            open={editOpen}
+            onOpenChange={setEditOpen}
+            busy={busy}
+            onSave={handleUpdate}
+            trigger={
+              <Button
+                type="button"
+                variant="secondary"
+                className="w-full justify-start sm:w-auto"
+              >
+                <Pencil />
+                Edit details
+              </Button>
+            }
+          />
           {extraActions}
         </div>
 
@@ -359,14 +367,6 @@ export function AlbumManager({
         onOpenChange={setShareOpen}
         album={album}
         onChanged={onChanged}
-      />
-
-      <EditAlbumDialog
-        album={album}
-        open={editOpen}
-        onOpenChange={setEditOpen}
-        busy={busy}
-        onSave={handleUpdate}
       />
 
       <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
