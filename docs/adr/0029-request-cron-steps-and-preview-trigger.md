@@ -26,7 +26,7 @@ member stats, the leaderboard and the weekly report.
 
 The hourly trigger adds `sendRequestDeadlineReminders` (3 days before at 12:00,
 due day at 12:00 and overdue next day at 09:00 to the assigned photographer,
-plus overdue alerts to users with the relevant permission) and
+plus overdue alerts to users with `canManageRequests`) and
 `sendWeeklyReport` (Sundays at or after 21:00 to users with
 `canReceiveWeeklyReport`, never to hardcoded position names). Both run before
 `reconcileAlbums` so its leftover-budget sweep does not starve them, and

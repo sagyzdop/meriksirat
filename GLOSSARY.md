@@ -130,7 +130,7 @@ A member granted edit rights on someone else's album by presenting its edit link
 _Avoid_: Editor, collaborator, member
 
 **Album manager**:
-An admin or manager, who may act on any album.
+An admin or member holding `canManageAlbums`, who may act on any album ([ADR-0027](docs/adr/0027-roles-as-data-with-fixed-permissions.md)).
 _Avoid_: Admin, when the album context is meant
 
 **Folder state**:
