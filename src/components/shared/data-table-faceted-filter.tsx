@@ -107,17 +107,18 @@ export function DataTableFacetedFilter({
                     }}
                   >
                     <div
+                      aria-hidden="true"
                       className={cn(
-                        'mr-2 flex h-4 w-4 items-center justify-center rounded-sm border border-primary',
+                        'flex size-4 shrink-0 items-center justify-center rounded-[4px] border shadow-xs transition-colors',
                         isSelected
-                          ? 'bg-primary text-primary-foreground'
-                          : 'opacity-50 [&_svg]:invisible'
+                          ? 'border-primary bg-primary text-primary-foreground'
+                          : 'border-input dark:bg-input/30 [&_svg]:invisible'
                       )}
                     >
-                      <Check className={cn('h-4 w-4')} />
+                      <Check className="size-3.5 text-current" />
                     </div>
                     {option.icon && (
-                      <option.icon className="mr-2 h-4 w-4 text-muted-foreground" />
+                      <option.icon className="size-4 shrink-0 text-muted-foreground" />
                     )}
                     <span>{option.label}</span>
                   </CommandItem>
