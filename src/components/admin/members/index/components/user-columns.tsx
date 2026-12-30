@@ -11,7 +11,8 @@ import {
 import { DataTableColumnHeader } from '@/components/shared/data-table/data-table-column-header'
 import { UserAvatar } from '@/components/shared/user-avatar'
 import { Badge } from '@/components/ui/badge'
-import { RoleBadges } from '@/components/admin/members/components/user-badges'
+import { RolePickerPopover } from '@/components/admin/members/components/role-picker-popover'
+import type { RoleWithCount } from '@/lib/roles'
 import { User } from '@/lib/user/types'
 import { fullName } from '@/lib/utils'
 
@@ -23,6 +24,9 @@ interface UserColumnsOptions {
     field: UserField,
     value: string
   ) => Promise<void>
+  availableRoles?: RoleWithCount[]
+  canManageRoles?: boolean
+  viewerId?: string
 }
 
 interface InlineSelectProps {
@@ -60,6 +64,9 @@ export function InlineSelect({
 
 export const createUserColumns = ({
   onUpdateField,
+  availableRoles = [],
+  canManageRoles = false,
+  viewerId,
 }: UserColumnsOptions = {}): ColumnDef<User>[] => [
   {
     id: 'select',
@@ -124,7 +131,19 @@ export const createUserColumns = ({
     ),
     cell: ({ row }) => {
       const user = row.original
-      return <RoleBadges role={user.role} roles={user.roles} />
+      return (
+        <RolePickerPopover
+          user={{
+            id: user.id,
+            name: fullName(user) || user.email,
+            role: user.role,
+            roles: user.roles,
+          }}
+          allRoles={availableRoles}
+          canManageRoles={canManageRoles}
+          viewerId={viewerId}
+        />
+      )
     },
   },
   {

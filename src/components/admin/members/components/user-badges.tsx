@@ -6,7 +6,7 @@ export function RoleBadge({ role }: { role: string | null | undefined }) {
     return <span className="text-muted-foreground">—</span>
   }
   if (role === 'admin') {
-    return <Badge variant="destructive">Admin</Badge>
+    return <Badge variant="secondary">Admin</Badge>
   }
   return <Badge variant="outline">Member</Badge>
 }
@@ -27,7 +27,7 @@ export function RoleBadges({
 
   return (
     <div className="flex flex-wrap gap-1.5">
-      {isAdminUser && <Badge variant="destructive">Admin</Badge>}
+      {isAdminUser && <Badge variant="secondary">Admin</Badge>}
       {customRoles.map((item) => (
         <Badge key={item.id} variant="secondary">
           {item.name}

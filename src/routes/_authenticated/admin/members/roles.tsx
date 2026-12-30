@@ -1,10 +1,10 @@
 import { createFileRoute, useRouterState } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
-import { Page } from '@/components/admin/roles'
+import { Page } from '@/components/admin/members/roles'
 import { isAdmin, roleQueries } from '@/lib/roles'
 import { UserError } from '@/lib/user-error'
 
-export const Route = createFileRoute('/_authenticated/admin/roles')({
+export const Route = createFileRoute('/_authenticated/admin/members/roles')({
   beforeLoad: ({ context }) => {
     if (!isAdmin(context.adminUser)) {
       throw new UserError('Page not found')

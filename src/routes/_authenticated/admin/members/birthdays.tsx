@@ -2,7 +2,7 @@ import { createFileRoute, useRouterState } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
 import { Page } from '@/components/admin/members/birthdays/index'
 import { birthdayQueries } from '@/lib/birthdays/queries'
-import { hasPermission } from '@/lib/roles'
+import { hasPermission, isAdmin } from '@/lib/roles'
 import { booleanArrayParam } from '@/lib/search-params'
 import { UserError } from '@/lib/user-error'
 import { z } from 'zod'
@@ -51,6 +51,7 @@ export const Route = createFileRoute('/_authenticated/admin/members/birthdays')(
 
 function RouteComponent() {
   const search = Route.useSearch()
+  const { adminUser } = Route.useRouteContext()
   const { data, isFetching } = useQuery(birthdayQueries.adminList(search))
   const isRouterPending = useRouterState({
     select: (state) => state.status === 'pending',
@@ -68,6 +69,7 @@ function RouteComponent() {
         }
       }
       filters={search}
+      canManageRoles={isAdmin(adminUser)}
       isLoading={isRouterPending || isFetching}
     />
   )

@@ -2,7 +2,7 @@ import { createFileRoute, useRouterState } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
 import { Page } from '@/components/admin/members/index'
 import { usersQueries } from '@/lib/user'
-import { hasPermission, roleQueries } from '@/lib/roles'
+import { hasPermission, isAdmin, roleQueries } from '@/lib/roles'
 import { numberArrayParam, stringArrayParam } from '@/lib/search-params'
 import { UserError } from '@/lib/user-error'
 import { z } from 'zod'
@@ -54,6 +54,7 @@ export const Route = createFileRoute('/_authenticated/admin/members/')({
 
 function RouteComponent() {
   const search = Route.useSearch()
+  const { adminUser } = Route.useRouteContext()
   const { data, isFetching } = useQuery(usersQueries.adminList(search))
   const { data: availableRoles = [] } = useQuery(roleQueries.list())
   const isRouterPending = useRouterState({
@@ -73,6 +74,8 @@ function RouteComponent() {
       }
       filters={search}
       availableRoles={availableRoles}
+      canManageRoles={isAdmin(adminUser)}
+      viewerId={adminUser?.id}
       isLoading={isRouterPending || isFetching}
     />
   )

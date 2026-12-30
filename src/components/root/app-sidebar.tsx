@@ -1,7 +1,6 @@
 import * as React from 'react'
 import {
   Info,
-  KeyRound,
   Layers,
   Camera,
   Flame,
@@ -34,7 +33,6 @@ import {
   canAccessSettings,
   hasAnyPermission,
   hasPermission,
-  isAdmin,
   type Permission,
   type PermissionSubject,
 } from '@/lib/roles'
@@ -118,12 +116,6 @@ const data = {
       icon: Users,
       allow: (subject: PermissionSubject) =>
         hasPermission(subject, 'canManageMembers'),
-    },
-    {
-      title: 'Roles',
-      url: '/admin/roles',
-      icon: KeyRound,
-      allow: (subject: PermissionSubject) => isAdmin(subject),
     },
     {
       title: 'Flamekeepers',

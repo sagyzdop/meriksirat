@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { z } from 'zod'
 import { Page } from '@/components/admin/members/violations'
 import { adminDashboardQueries } from '@/lib/admin/dashboard-queries'
-import { hasPermission } from '@/lib/roles'
+import { hasPermission, isAdmin } from '@/lib/roles'
 import { stringArrayParam } from '@/lib/search-params'
 import { UserError } from '@/lib/user-error'
 import type { ViolationsFilters } from '@/lib/admin/dashboard-types'
@@ -66,6 +66,7 @@ export const Route = createFileRoute(
 
 function RouteComponent() {
   const search = Route.useSearch()
+  const { adminUser } = Route.useRouteContext()
   const filters = violationsFilters(search)
   const { data, isFetching } = useQuery(
     adminDashboardQueries.violations(filters)
@@ -84,6 +85,7 @@ function RouteComponent() {
       }
       filters={filters}
       search={search}
+      canManageRoles={isAdmin(adminUser)}
       isLoading={isFetching}
     />
   )

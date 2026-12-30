@@ -13,6 +13,12 @@ export const memberTabs: AdminTab[] = [
   { label: 'Violations', to: '/admin/members/violations' },
 ]
 
+export function getMemberTabs(canManageRoles = false): AdminTab[] {
+  return canManageRoles
+    ? [...memberTabs, { label: 'Roles', to: '/admin/members/roles' }]
+    : memberTabs
+}
+
 export const equipmentTabs: AdminTab[] = [
   { label: 'Equipment', to: '/admin/equipment' },
   { label: 'Categories', to: '/admin/equipment/categories' },

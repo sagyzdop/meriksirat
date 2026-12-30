@@ -26,7 +26,6 @@ import { Route as ApiTelegramRouteImport } from './routes/api/telegram'
 import { Route as ApiTelegramCustomerRouteImport } from './routes/api/telegram-customer'
 import { Route as AuthenticatedAdminAlbumsRouteImport } from './routes/_authenticated/admin/albums'
 import { Route as AuthenticatedAdminDashboardRouteImport } from './routes/_authenticated/admin/dashboard'
-import { Route as AuthenticatedAdminRolesRouteImport } from './routes/_authenticated/admin/roles'
 import { Route as AuthenticatedAdminSettingsRouteImport } from './routes/_authenticated/admin/settings'
 import { Route as AuthenticatedAdminStorageRouteImport } from './routes/_authenticated/admin/storage'
 import { Route as AuthenticatedBookingsIndexRouteImport } from './routes/_authenticated/bookings/index'
@@ -59,6 +58,7 @@ import { Route as AuthenticatedAdminFlamekeepersUserIdRouteImport } from './rout
 import { Route as AuthenticatedAdminMembersIndexRouteImport } from './routes/_authenticated/admin/members/index'
 import { Route as AuthenticatedAdminMembersUserIdRouteImport } from './routes/_authenticated/admin/members/$userId'
 import { Route as AuthenticatedAdminMembersBirthdaysRouteImport } from './routes/_authenticated/admin/members/birthdays'
+import { Route as AuthenticatedAdminMembersRolesRouteImport } from './routes/_authenticated/admin/members/roles'
 import { Route as AuthenticatedAdminMembersViolationsRouteImport } from './routes/_authenticated/admin/members/violations'
 import { Route as AuthenticatedAdminSettingsIndexRouteImport } from './routes/_authenticated/admin/settings/index'
 import { Route as AuthenticatedAdminSettingsAlbumsRouteImport } from './routes/_authenticated/admin/settings/albums'
@@ -160,11 +160,6 @@ const AuthenticatedAdminDashboardRoute =
     path: '/dashboard',
     getParentRoute: () => AuthenticatedAdminRoute,
   } as any)
-const AuthenticatedAdminRolesRoute = AuthenticatedAdminRolesRouteImport.update({
-  id: '/roles',
-  path: '/roles',
-  getParentRoute: () => AuthenticatedAdminRoute,
-} as any)
 const AuthenticatedAdminSettingsRoute =
   AuthenticatedAdminSettingsRouteImport.update({
     id: '/settings',
@@ -352,6 +347,12 @@ const AuthenticatedAdminMembersBirthdaysRoute =
     path: '/members/birthdays',
     getParentRoute: () => AuthenticatedAdminRoute,
   } as any)
+const AuthenticatedAdminMembersRolesRoute =
+  AuthenticatedAdminMembersRolesRouteImport.update({
+    id: '/members/roles',
+    path: '/members/roles',
+    getParentRoute: () => AuthenticatedAdminRoute,
+  } as any)
 const AuthenticatedAdminMembersViolationsRoute =
   AuthenticatedAdminMembersViolationsRouteImport.update({
     id: '/members/violations',
@@ -442,7 +443,6 @@ export interface FileRoutesByFullPath {
   '/albums/': typeof AlbumsIndexRoute
   '/admin/albums': typeof AuthenticatedAdminAlbumsRouteWithChildren
   '/admin/dashboard': typeof AuthenticatedAdminDashboardRouteWithChildren
-  '/admin/roles': typeof AuthenticatedAdminRolesRoute
   '/admin/settings': typeof AuthenticatedAdminSettingsRouteWithChildren
   '/admin/storage': typeof AuthenticatedAdminStorageRoute
   '/bookings/new': typeof AuthenticatedBookingsNewRoute
@@ -469,6 +469,7 @@ export interface FileRoutesByFullPath {
   '/admin/flamekeepers/$userId': typeof AuthenticatedAdminFlamekeepersUserIdRoute
   '/admin/members/$userId': typeof AuthenticatedAdminMembersUserIdRoute
   '/admin/members/birthdays': typeof AuthenticatedAdminMembersBirthdaysRoute
+  '/admin/members/roles': typeof AuthenticatedAdminMembersRolesRoute
   '/admin/members/violations': typeof AuthenticatedAdminMembersViolationsRoute
   '/admin/settings/albums': typeof AuthenticatedAdminSettingsAlbumsRoute
   '/admin/settings/bookings': typeof AuthenticatedAdminSettingsBookingsRoute
@@ -502,7 +503,6 @@ export interface FileRoutesByTo {
   '/api/telegram': typeof ApiTelegramRoute
   '/api/telegram-customer': typeof ApiTelegramCustomerRoute
   '/albums': typeof AlbumsIndexRoute
-  '/admin/roles': typeof AuthenticatedAdminRolesRoute
   '/admin/storage': typeof AuthenticatedAdminStorageRoute
   '/bookings/new': typeof AuthenticatedBookingsNewRoute
   '/equipment/$': typeof AuthenticatedEquipmentSplatRoute
@@ -528,6 +528,7 @@ export interface FileRoutesByTo {
   '/admin/flamekeepers/$userId': typeof AuthenticatedAdminFlamekeepersUserIdRoute
   '/admin/members/$userId': typeof AuthenticatedAdminMembersUserIdRoute
   '/admin/members/birthdays': typeof AuthenticatedAdminMembersBirthdaysRoute
+  '/admin/members/roles': typeof AuthenticatedAdminMembersRolesRoute
   '/admin/members/violations': typeof AuthenticatedAdminMembersViolationsRoute
   '/admin/settings/albums': typeof AuthenticatedAdminSettingsAlbumsRoute
   '/admin/settings/bookings': typeof AuthenticatedAdminSettingsBookingsRoute
@@ -566,7 +567,6 @@ export interface FileRoutesById {
   '/albums/': typeof AlbumsIndexRoute
   '/_authenticated/admin/albums': typeof AuthenticatedAdminAlbumsRouteWithChildren
   '/_authenticated/admin/dashboard': typeof AuthenticatedAdminDashboardRouteWithChildren
-  '/_authenticated/admin/roles': typeof AuthenticatedAdminRolesRoute
   '/_authenticated/admin/settings': typeof AuthenticatedAdminSettingsRouteWithChildren
   '/_authenticated/admin/storage': typeof AuthenticatedAdminStorageRoute
   '/_authenticated/bookings/new': typeof AuthenticatedBookingsNewRoute
@@ -593,6 +593,7 @@ export interface FileRoutesById {
   '/_authenticated/admin/flamekeepers/$userId': typeof AuthenticatedAdminFlamekeepersUserIdRoute
   '/_authenticated/admin/members/$userId': typeof AuthenticatedAdminMembersUserIdRoute
   '/_authenticated/admin/members/birthdays': typeof AuthenticatedAdminMembersBirthdaysRoute
+  '/_authenticated/admin/members/roles': typeof AuthenticatedAdminMembersRolesRoute
   '/_authenticated/admin/members/violations': typeof AuthenticatedAdminMembersViolationsRoute
   '/_authenticated/admin/settings/albums': typeof AuthenticatedAdminSettingsAlbumsRoute
   '/_authenticated/admin/settings/bookings': typeof AuthenticatedAdminSettingsBookingsRoute
@@ -631,7 +632,6 @@ export interface FileRouteTypes {
     | '/albums/'
     | '/admin/albums'
     | '/admin/dashboard'
-    | '/admin/roles'
     | '/admin/settings'
     | '/admin/storage'
     | '/bookings/new'
@@ -658,6 +658,7 @@ export interface FileRouteTypes {
     | '/admin/flamekeepers/$userId'
     | '/admin/members/$userId'
     | '/admin/members/birthdays'
+    | '/admin/members/roles'
     | '/admin/members/violations'
     | '/admin/settings/albums'
     | '/admin/settings/bookings'
@@ -691,7 +692,6 @@ export interface FileRouteTypes {
     | '/api/telegram'
     | '/api/telegram-customer'
     | '/albums'
-    | '/admin/roles'
     | '/admin/storage'
     | '/bookings/new'
     | '/equipment/$'
@@ -717,6 +717,7 @@ export interface FileRouteTypes {
     | '/admin/flamekeepers/$userId'
     | '/admin/members/$userId'
     | '/admin/members/birthdays'
+    | '/admin/members/roles'
     | '/admin/members/violations'
     | '/admin/settings/albums'
     | '/admin/settings/bookings'
@@ -754,7 +755,6 @@ export interface FileRouteTypes {
     | '/albums/'
     | '/_authenticated/admin/albums'
     | '/_authenticated/admin/dashboard'
-    | '/_authenticated/admin/roles'
     | '/_authenticated/admin/settings'
     | '/_authenticated/admin/storage'
     | '/_authenticated/bookings/new'
@@ -781,6 +781,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/flamekeepers/$userId'
     | '/_authenticated/admin/members/$userId'
     | '/_authenticated/admin/members/birthdays'
+    | '/_authenticated/admin/members/roles'
     | '/_authenticated/admin/members/violations'
     | '/_authenticated/admin/settings/albums'
     | '/_authenticated/admin/settings/bookings'
@@ -937,13 +938,6 @@ declare module '@tanstack/react-router' {
       path: '/dashboard'
       fullPath: '/admin/dashboard'
       preLoaderRoute: typeof AuthenticatedAdminDashboardRouteImport
-      parentRoute: typeof AuthenticatedAdminRoute
-    }
-    '/_authenticated/admin/roles': {
-      id: '/_authenticated/admin/roles'
-      path: '/roles'
-      fullPath: '/admin/roles'
-      preLoaderRoute: typeof AuthenticatedAdminRolesRouteImport
       parentRoute: typeof AuthenticatedAdminRoute
     }
     '/_authenticated/admin/settings': {
@@ -1170,6 +1164,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminMembersBirthdaysRouteImport
       parentRoute: typeof AuthenticatedAdminRoute
     }
+    '/_authenticated/admin/members/roles': {
+      id: '/_authenticated/admin/members/roles'
+      path: '/members/roles'
+      fullPath: '/admin/members/roles'
+      preLoaderRoute: typeof AuthenticatedAdminMembersRolesRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
+    }
     '/_authenticated/admin/members/violations': {
       id: '/_authenticated/admin/members/violations'
       path: '/members/violations'
@@ -1335,7 +1336,6 @@ const AuthenticatedAdminSettingsRouteWithChildren =
 interface AuthenticatedAdminRouteChildren {
   AuthenticatedAdminAlbumsRoute: typeof AuthenticatedAdminAlbumsRouteWithChildren
   AuthenticatedAdminDashboardRoute: typeof AuthenticatedAdminDashboardRouteWithChildren
-  AuthenticatedAdminRolesRoute: typeof AuthenticatedAdminRolesRoute
   AuthenticatedAdminSettingsRoute: typeof AuthenticatedAdminSettingsRouteWithChildren
   AuthenticatedAdminStorageRoute: typeof AuthenticatedAdminStorageRoute
   AuthenticatedAdminEquipmentCategoriesRoute: typeof AuthenticatedAdminEquipmentCategoriesRoute
@@ -1343,6 +1343,7 @@ interface AuthenticatedAdminRouteChildren {
   AuthenticatedAdminFlamekeepersUserIdRoute: typeof AuthenticatedAdminFlamekeepersUserIdRoute
   AuthenticatedAdminMembersUserIdRoute: typeof AuthenticatedAdminMembersUserIdRoute
   AuthenticatedAdminMembersBirthdaysRoute: typeof AuthenticatedAdminMembersBirthdaysRoute
+  AuthenticatedAdminMembersRolesRoute: typeof AuthenticatedAdminMembersRolesRoute
   AuthenticatedAdminMembersViolationsRoute: typeof AuthenticatedAdminMembersViolationsRoute
   AuthenticatedAdminBookingsIndexRoute: typeof AuthenticatedAdminBookingsIndexRoute
   AuthenticatedAdminEquipmentIndexRoute: typeof AuthenticatedAdminEquipmentIndexRoute
@@ -1357,7 +1358,6 @@ const AuthenticatedAdminRouteChildren: AuthenticatedAdminRouteChildren = {
   AuthenticatedAdminAlbumsRoute: AuthenticatedAdminAlbumsRouteWithChildren,
   AuthenticatedAdminDashboardRoute:
     AuthenticatedAdminDashboardRouteWithChildren,
-  AuthenticatedAdminRolesRoute: AuthenticatedAdminRolesRoute,
   AuthenticatedAdminSettingsRoute: AuthenticatedAdminSettingsRouteWithChildren,
   AuthenticatedAdminStorageRoute: AuthenticatedAdminStorageRoute,
   AuthenticatedAdminEquipmentCategoriesRoute:
@@ -1368,6 +1368,7 @@ const AuthenticatedAdminRouteChildren: AuthenticatedAdminRouteChildren = {
   AuthenticatedAdminMembersUserIdRoute: AuthenticatedAdminMembersUserIdRoute,
   AuthenticatedAdminMembersBirthdaysRoute:
     AuthenticatedAdminMembersBirthdaysRoute,
+  AuthenticatedAdminMembersRolesRoute: AuthenticatedAdminMembersRolesRoute,
   AuthenticatedAdminMembersViolationsRoute:
     AuthenticatedAdminMembersViolationsRoute,
   AuthenticatedAdminBookingsIndexRoute: AuthenticatedAdminBookingsIndexRoute,

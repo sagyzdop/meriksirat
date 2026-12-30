@@ -24,9 +24,12 @@ Custom roles live in two tables:
 
 Permissions stay a fixed list in code because server functions, routes and cron
 jobs check them directly, while admins create, rename and delete roles and
-choose their permissions on an admin role-management screen (similar to
-`/admin/equipment/categories`). `/admin/members` keeps a Roles column with no
-extra subpage, and admins assign roles on `/admin/members/$userId`.
+choose their permissions on the admin-only **Roles** tab under Club Members
+(`/admin/members/roles`, mirroring `/admin/equipment/categories`). Admins assign
+roles inline via a multi-select popover in the **Roles** column on
+`/admin/members` or on the dedicated **Roles** tab of `/admin/members/$userId`
+(where the **Details** tab displays roles as read-only badges alongside
+clearance and status).
 
 Anyone who is `admin` or holds at least one admin-UI permission can enter
 `/admin`; sidebar items and `/admin/dashboard` widgets and alerts filter by the
