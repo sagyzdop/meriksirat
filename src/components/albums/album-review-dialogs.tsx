@@ -30,6 +30,7 @@ import {
 } from '@/lib/albums'
 import type { AlbumAuthor, AlbumReviewStatus } from '@/lib/albums'
 import { formatUtcDate } from '@/lib/format'
+import { formatTelegramUsername } from '@/lib/utils'
 
 export interface ReviewableAlbumTarget {
   id: string
@@ -421,10 +422,8 @@ export function PublishAlbumDialog({
                     }
                   />
                   <span>
-                    {coAuthor.name}
-                    {coAuthor.telegramUsername
-                      ? ` (@${coAuthor.telegramUsername})`
-                      : ''}
+                    {formatTelegramUsername(coAuthor.telegramUsername) ??
+                      coAuthor.name}
                   </span>
                 </label>
               ))}

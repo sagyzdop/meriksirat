@@ -271,6 +271,7 @@ export const getReviewQueueFn = createServerFn({ method: 'GET' }).handler(
       ownerUserId: schema.album.ownerUserId,
       ownerName: schema.user.name,
       ownerTelegramUsername: schema.user.telegramUsername,
+      ownerTelegramChatId: schema.user.telegramChatId,
       requestId: schema.album.requestId,
       requestEventName: schema.photoRequest.eventName,
       requestDefaultDeadline: schema.photoRequest.defaultDeadline,
@@ -361,6 +362,7 @@ export const getReviewQueueFn = createServerFn({ method: 'GET' }).handler(
               userId: schema.user.id,
               name: schema.user.name,
               telegramUsername: schema.user.telegramUsername,
+              telegramChatId: schema.user.telegramChatId,
               coAuthorApproved: schema.albumMember.coAuthorApproved,
             })
             .from(schema.albumMember)
@@ -396,6 +398,7 @@ export const getReviewQueueFn = createServerFn({ method: 'GET' }).handler(
         id: m.userId,
         name: m.name,
         telegramUsername: m.telegramUsername,
+        telegramChatId: m.telegramChatId,
         coAuthorApproved: m.coAuthorApproved,
       })
       membersByAlbum.set(m.albumId, list)
@@ -408,6 +411,7 @@ export const getReviewQueueFn = createServerFn({ method: 'GET' }).handler(
           id: row.ownerUserId,
           name: row.ownerName,
           telegramUsername: row.ownerTelegramUsername,
+          telegramChatId: row.ownerTelegramChatId,
           coAuthorApproved: true,
         },
         ...coAuthors,

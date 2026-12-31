@@ -48,7 +48,11 @@ export async function buildAlbumCore(
 
   const [owner, members, linkedRequest, staffUsers] = await Promise.all([
     database
-      .select({ name: user.name, telegramUsername: user.telegramUsername })
+      .select({
+        name: user.name,
+        telegramUsername: user.telegramUsername,
+        telegramChatId: user.telegramChatId,
+      })
       .from(user)
       .where(eq(user.id, row.ownerUserId))
       .get(),
@@ -57,6 +61,7 @@ export async function buildAlbumCore(
         userId: albumMember.userId,
         name: user.name,
         telegramUsername: user.telegramUsername,
+        telegramChatId: user.telegramChatId,
         coAuthorApproved: albumMember.coAuthorApproved,
       })
       .from(albumMember)
@@ -96,12 +101,14 @@ export async function buildAlbumCore(
       id: row.ownerUserId,
       name: owner?.name ?? 'Unknown',
       telegramUsername: owner?.telegramUsername ?? null,
+      telegramChatId: owner?.telegramChatId ?? null,
       coAuthorApproved: true,
     },
     ...members.map((m) => ({
       id: m.userId,
       name: m.name,
       telegramUsername: m.telegramUsername,
+      telegramChatId: m.telegramChatId,
       coAuthorApproved: m.coAuthorApproved,
     })),
   ]
