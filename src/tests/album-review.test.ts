@@ -196,15 +196,21 @@ describe('QT vs Internal schemas', () => {
 })
 
 describe('albumTelegramPostHtml', () => {
-  it('formats title bold, description spoiler, authors italic, and bare link', () => {
+  it('formats title bold, description spoiler, authors italic with linked telegrams, and bare link', () => {
     const html = albumTelegramPostHtml(
       {
         id: 'abc123',
         title: 'NU Spring <Hackathon> & Gala',
         description: 'Photos from C2 & atrium',
         authors: [
-          { id: 'u1', name: 'Amina Nur', telegramUsername: 'amina_n' },
-          { id: 'u2', name: 'Dana <S>', telegramUsername: null },
+          { id: 'u1', name: 'Amina Nur', telegramUsername: '@amina_n' },
+          {
+            id: 'u2',
+            name: 'Dana <S>',
+            telegramUsername: null,
+            telegramChatId: '987654321',
+          },
+          { id: 'u3', name: 'Madiyar', telegramUsername: null },
         ],
       },
       'https://nuimg.sagyzdop.com'
@@ -213,7 +219,7 @@ describe('albumTelegramPostHtml', () => {
       [
         '<b>NU Spring &lt;Hackathon&gt; &amp; Gala</b>',
         '<tg-spoiler>Photos from C2 &amp; atrium</tg-spoiler>',
-        '<i>by @amina_n, Dana &lt;S&gt;</i>',
+        '<i>by @amina_n, <a href="tg://user?id=987654321">Dana &lt;S&gt;</a>, Madiyar</i>',
         'https://nuimg.sagyzdop.com/albums/abc123',
       ].join('\n\n')
     )

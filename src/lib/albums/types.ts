@@ -155,6 +155,7 @@ export interface AlbumAuthor {
   id: string
   name: string
   telegramUsername: string | null
+  telegramChatId?: string | null
   coAuthorApproved?: boolean
 }
 

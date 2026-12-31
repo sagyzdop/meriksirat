@@ -1,4 +1,5 @@
-import type { AlbumDetail, AlbumSummary } from './types'
+import { formatTelegramUsername } from '@/lib/utils'
+import type { AlbumAuthor, AlbumDetail, AlbumSummary } from './types'
 
 /**
  * Public view link for an album.
@@ -46,7 +47,7 @@ export function albumShareText(
 
   if (album.authors.length > 0) {
     const authors = album.authors
-      .map((a) => (a.telegramUsername ? `@${a.telegramUsername}` : a.name))
+      .map((a) => formatTelegramUsername(a.telegramUsername) ?? a.name)
       .join(', ')
     parts.push(`by ${authors}`)
   }
@@ -57,6 +58,16 @@ export function albumShareText(
 
 function escapeTelegramHtml(text: string): string {
   return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+}
+
+function formatTelegramAuthorHtml(author: AlbumAuthor): string {
+  const handle = formatTelegramUsername(author.telegramUsername)
+  if (handle) return escapeTelegramHtml(handle)
+  const chatId = author.telegramChatId?.trim()
+  if (chatId) {
+    return `<a href="tg://user?id=${escapeTelegramHtml(chatId)}">${escapeTelegramHtml(author.name)}</a>`
+  }
+  return escapeTelegramHtml(author.name)
 }
 
 export function albumTelegramPostHtml(
@@ -73,10 +84,8 @@ export function albumTelegramPostHtml(
   }
 
   if (album.authors.length > 0) {
-    const authors = album.authors
-      .map((a) => (a.telegramUsername ? `@${a.telegramUsername}` : a.name))
-      .join(', ')
-    parts.push(`<i>by ${escapeTelegramHtml(authors)}</i>`)
+    const authors = album.authors.map(formatTelegramAuthorHtml).join(', ')
+    parts.push(`<i>by ${authors}</i>`)
   }
 
   parts.push(albumViewUrl(origin, album.id))
