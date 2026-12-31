@@ -10,11 +10,16 @@ There are no `semester` or `member_minimum` tables and no `maintainSemesters`
 cron step. Semesters come from one pure Almaty-time helper
 (`src/lib/requests/semesters.ts`): **Spring** is Jan 1 – May 31, **Summer** is
 Jun 1 – Jul 31 and **Fall** is Aug 1 – Dec 31. An album counts in the semester
-its `event_date` falls in if it is approved and marked as counting
+its `event_date` falls in if it is approved and marked as counting by Internal
 ([ADR-0028](0028-album-review-and-unlisted-listing-on-website.md)), listed or not.
-Every author counts equally (co-authors included, with no graduating-year
-exception). Lost albums and scheduled deletions still count, because their row
-stays; an album removed with the Delete album button does not. The total is
+Every author counts equally (confirmed co-authors included, with no
+graduating-year exception). As a fallback for private request shoots delivered
+outside Meriksirat, a completed `photo_request` marked as counting by Internal
+([ADR-0030](0030-requests-are-closed-by-hand.md)) also counts in the semester of
+its `event_date` for each assigned photographer who does not already have a
+counting album linked to that request (preventing double-counting). Lost albums
+and scheduled deletions still count, because their row stays; an album removed
+with the Delete album button does not. The total is
 counted when shown and never stored. The minimum is one setting in Settings >
 Members ("Minimum albums per semester"; `0` disables it). One shared count query
 drives the **Albums** tab on `/admin/members` (one row per member including zero-album members, semester

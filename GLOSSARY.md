@@ -245,19 +245,19 @@ The album owner or a co-author. Every author of an album is credited equally.
 _Avoid_: Photographer, when the album's people are meant
 
 **Review**:
-The check every album goes through on the website: Draft, Awaiting review, Revision required or Approved. Approving also decides whether the album is listed and whether it counts ([ADR-0028](docs/adr/0028-album-review-and-unlisted-listing-on-website.md)).
+The quality check every album goes through on the website by Quality & Technical (`canReviewAlbums`): Draft, Awaiting review, Revision required or Approved ([ADR-0028](docs/adr/0028-album-review-and-unlisted-listing-on-website.md)).
 _Avoid_: Album status (that is storage health), moderation, publication
 
 **Listed**:
-An approved album shown in the `/albums` gallery. An unlisted album is only hidden from the gallery; anyone with its link can open it.
+A quality-approved album that Internal (`canApprovePublication`) shows in the `/albums` gallery. An unlisted album is only hidden from the gallery; anyone with its link can open it.
 _Avoid_: Published, public, private
 
 **Posted**:
-A listed album that staff have sent to the NU Image Telegram channel through the member bot.
+A listed album that Internal (`canApprovePublication`) has sent to the NU Image Telegram channel through the member bot.
 _Avoid_: Published, released
 
 **Semester total**:
-The number of approved albums marked "Counts toward semester total" that a member authored, with an event date in that semester. Counted when shown, never stored ([ADR-0029](docs/adr/0029-request-cron-steps-and-preview-trigger.md)).
+The number of approved albums marked "Counts toward semester total" by Internal that a member authored (confirmed co-authors included), plus any completed off-platform requests marked as counting by Internal for which the member has no counting album linked, with an event date in that semester. Counted when shown, never stored ([ADR-0029](docs/adr/0029-request-cron-steps-and-preview-trigger.md), [ADR-0030](docs/adr/0030-requests-are-closed-by-hand.md)).
 _Avoid_: Official record, minimum (that is the target)
 
 **Semester minimum**:
