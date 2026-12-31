@@ -1,11 +1,14 @@
 # Club roles are stored as data with a fixed permission list in code
 
 Meriksirat's flat `user.role` (`user`, `manager`, `admin`) cannot express the
-club's permission structure: Quality & Technical members review albums, Internal
-members post listed albums to Telegram, and other board roles manage equipment,
-bookings, members, albums, storage or requests without all sharing the same
-gate. Hard-coding club positions and departments as schema enums was also
-rejected because role names and responsibilities change from board to board.
+club's permission structure: Quality & Technical members check album quality
+(approving quality or requesting revisions), Internal members handle everything
+else on the editorial and request side (managing requests, deciding website
+listing, semester-minimum credit, co-author confirmation, and Telegram posting),
+and other board roles manage equipment, bookings, members, albums or storage
+without all sharing the same gate. Hard-coding club positions and departments as
+schema enums was also rejected because role names and responsibilities change
+from board to board.
 
 `admin` stays a system super-user (`user.role = 'admin'`) that passes every
 check; existing admins are not migrated to a club post. `manager` is retired:
@@ -47,13 +50,17 @@ request and album workflows:
   offload/move-to-buffer operations) and `canManageSettings` (general settings,
   operating hours and minimum albums per semester).
 - **Request and editorial capabilities**: `canManageRequests` (requests,
-  photographers, deadlines, closing/reopening requests per
+  photographers, deadlines, closing/reopening requests — including marking
+  off-platform private shoots as counting toward semester totals — per
   [ADR-0030](0030-requests-are-closed-by-hand.md) and receiving overdue deadline
   escalations per [ADR-0029](0029-request-cron-steps-and-preview-trigger.md)),
-  `canReviewAlbums` (album review queue, listing and semester-counting decisions
+  `canReviewAlbums` (Quality & Technical review queue: checking photo quality,
+  approving quality or requesting revisions with feedback and deadline updates
   per [ADR-0028](0028-album-review-and-unlisted-listing-on-website.md)),
-  `canApprovePublication` (posting listed albums to the public NU Image Telegram
-  channel per [ADR-0028](0028-album-review-and-unlisted-listing-on-website.md))
+  `canApprovePublication` (Internal publish & credit queue: deciding website
+  listing, semester-total counting, co-author confirmation, and posting listed
+  albums to the public NU Image Telegram channel per
+  [ADR-0028](0028-album-review-and-unlisted-listing-on-website.md))
   and `canReceiveWeeklyReport` (recipients of the Sunday weekly report,
   replacing hardcoded role names per
   [ADR-0029](0029-request-cron-steps-and-preview-trigger.md)).
