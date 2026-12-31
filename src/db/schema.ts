@@ -375,6 +375,36 @@ export const album = sqliteTable(
     editShareToken: text('edit_share_token').notNull().unique(),
     event: text('event').notNull().default(''),
     eventDate: integer('event_date', { mode: 'timestamp_ms' }).notNull(),
+    requestId: integer('request_id').references(() => photoRequest.id, {
+      onDelete: 'set null',
+    }),
+    reviewStatus: text('review_status', {
+      enum: ['draft', 'awaiting_review', 'revision_required', 'approved'],
+    })
+      .default('draft')
+      .notNull(),
+    reviewFeedback: text('review_feedback'),
+    reviewedAt: integer('reviewed_at', { mode: 'timestamp_ms' }),
+    reviewedBy: text('reviewed_by').references(() => user.id, {
+      onDelete: 'set null',
+    }),
+    listed: integer('listed', { mode: 'boolean' }).default(false).notNull(),
+    countsTowardSemesterTotal: integer('counts_toward_semester_total', {
+      mode: 'boolean',
+    })
+      .default(false)
+      .notNull(),
+    publicationDecidedAt: integer('publication_decided_at', {
+      mode: 'timestamp_ms',
+    }),
+    publicationDecidedBy: text('publication_decided_by').references(
+      () => user.id,
+      { onDelete: 'set null' }
+    ),
+    postedAt: integer('posted_at', { mode: 'timestamp_ms' }),
+    postedBy: text('posted_by').references(() => user.id, {
+      onDelete: 'set null',
+    }),
     createdAt: integer('created_at', { mode: 'timestamp_ms' })
       .default(sql`(cast(unixepoch('subsecond') * 1000 as integer))`)
       .notNull(),
@@ -390,6 +420,8 @@ export const album = sqliteTable(
     index('album_photosCheckedAt_live_idx')
       .on(table.photosCheckedAt)
       .where(sql`${table.deletedAt} IS NULL`),
+    index('album_requestId_idx').on(table.requestId),
+    index('album_reviewStatus_idx').on(table.reviewStatus, table.eventDate),
   ]
 )
 
@@ -403,6 +435,9 @@ export const albumMember = sqliteTable(
     userId: text('user_id')
       .notNull()
       .references(() => user.id, { onDelete: 'cascade' }),
+    coAuthorApproved: integer('co_author_approved', { mode: 'boolean' })
+      .default(false)
+      .notNull(),
     createdAt: integer('created_at', { mode: 'timestamp_ms' })
       .default(sql`(cast(unixepoch('subsecond') * 1000 as integer))`)
       .notNull(),
@@ -462,6 +497,10 @@ export const albumRelations = relations(album, ({ one, many }) => ({
   owner: one(user, {
     fields: [album.ownerUserId],
     references: [user.id],
+  }),
+  request: one(photoRequest, {
+    fields: [album.requestId],
+    references: [photoRequest.id],
   }),
   members: many(albumMember),
 }))
@@ -704,6 +743,9 @@ export const settings = sqliteTable('settings', {
   // Dedicated Google Calendar for member birthdays (overrides the default)
   birthdaysCalendarId: text('birthdays_calendar_id'),
 
+  // Public Telegram channel where approved listed albums are posted
+  publicTelegramChannelId: text('public_telegram_channel_id'),
+
   // Daily operating hours (minutes since midnight: 0-1439)
   operatingHoursStart: integer('operating_hours_start').default(0),
   operatingHoursEnd: integer('operating_hours_end').default(1439),
@@ -785,6 +827,7 @@ export const photoRequestRelations = relations(
       references: [user.id],
     }),
     photographers: many(requestPhotographer),
+    albums: many(album),
   })
 )
 

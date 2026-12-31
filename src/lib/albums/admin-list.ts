@@ -14,7 +14,14 @@ import {
 } from 'drizzle-orm'
 import type { SQL } from 'drizzle-orm'
 import type { Database } from '@/db'
-import { album, albumMember, flamekeeper, user, volume } from '@/db/schema'
+import {
+  album,
+  albumMember,
+  flamekeeper,
+  photoRequest,
+  user,
+  volume,
+} from '@/db/schema'
 import { buildPagination } from '@/lib/pagination'
 import { chunk } from '@/lib/utils'
 import { albumStatus, albumStorageHolder } from './status'
@@ -92,6 +99,10 @@ function filterConditions(
         sql`${album.id} in ${memberAlbums}`
       )!
     )
+  }
+
+  if (filters.reviewStatus?.length) {
+    conditions.push(inArray(album.reviewStatus, filters.reviewStatus))
   }
 
   const search = (filters.search ?? '').trim().toLowerCase()
@@ -172,9 +183,18 @@ export async function listAdminAlbums(
         scheduledDeletionAt: album.scheduledDeletionAt,
         deletedAt: album.deletedAt,
         tombstoneReason: album.tombstoneReason,
+        requestId: album.requestId,
+        requestEventName: photoRequest.eventName,
+        reviewStatus: album.reviewStatus,
+        reviewFeedback: album.reviewFeedback,
+        listed: album.listed,
+        countsTowardSemesterTotal: album.countsTowardSemesterTotal,
+        publicationDecidedAt: album.publicationDecidedAt,
+        postedAt: album.postedAt,
       })
       .from(album)
       .leftJoin(user, eq(user.id, album.ownerUserId))
+      .leftJoin(photoRequest, eq(photoRequest.id, album.requestId))
       .where(where)
       .orderBy(dir(sortColumns[filters.sortBy]), asc(album.id))
       .limit(filters.limit)
@@ -237,6 +257,16 @@ export async function listAdminAlbums(
         : null,
       status: albumStatus({ ...row, volumes: own }),
       storage,
+      requestId: row.requestId ?? null,
+      requestEventName: row.requestEventName ?? null,
+      reviewStatus: row.reviewStatus,
+      reviewFeedback: row.reviewFeedback ?? null,
+      listed: row.listed,
+      countsTowardSemesterTotal: row.countsTowardSemesterTotal,
+      publicationDecidedAt: row.publicationDecidedAt
+        ? row.publicationDecidedAt.toISOString()
+        : null,
+      postedAt: row.postedAt ? row.postedAt.toISOString() : null,
     }
   })
 

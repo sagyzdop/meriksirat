@@ -11,6 +11,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { DataTableColumnHeader } from '@/components/shared/data-table/data-table-column-header'
+import { AlbumReviewBadge } from '@/components/albums/album-review-badge'
 import { AlbumStatusBadge } from '@/components/albums/album-status-badge'
 import { AlbumStorageBadge } from '@/components/albums/album-storage-badge'
 import { Badge } from '@/components/ui/badge'
@@ -135,6 +136,34 @@ export const createAlbumColumns = ({
         {formatBytes(row.original.photoBytes)}
       </span>
     ),
+  },
+  {
+    id: 'review',
+    header: () => <span>Review</span>,
+    cell: ({ row }) => (
+      <div className="flex flex-wrap items-center gap-1.5">
+        <AlbumReviewBadge status={row.original.reviewStatus} />
+        {row.original.reviewStatus === 'approved' &&
+          !row.original.publicationDecidedAt && (
+            <Badge variant="outline" className="text-xs">
+              Awaiting Internal
+            </Badge>
+          )}
+        {row.original.reviewStatus === 'approved' &&
+          !!row.original.publicationDecidedAt &&
+          !row.original.listed && (
+            <Badge variant="outline" className="text-xs">
+              Unlisted
+            </Badge>
+          )}
+        {row.original.postedAt && (
+          <Badge variant="secondary" className="text-xs">
+            Posted
+          </Badge>
+        )}
+      </div>
+    ),
+    enableSorting: false,
   },
   {
     id: 'status',

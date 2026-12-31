@@ -45,6 +45,8 @@ function RouteComponent() {
       isLoading={isRouterPending || isFetching}
       canManageAlbums={hasPermission(adminUser, 'canManageAlbums')}
       canManageStorage={hasPermission(adminUser, 'canManageStorage')}
+      canReviewAlbums={hasPermission(adminUser, 'canReviewAlbums')}
+      canApprovePublication={hasPermission(adminUser, 'canApprovePublication')}
       onFiltersChange={(patch) =>
         navigate({ search: (prev) => ({ ...prev, ...patch }) })
       }

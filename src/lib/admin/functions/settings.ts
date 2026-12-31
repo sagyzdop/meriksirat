@@ -8,6 +8,7 @@ import { UserError } from '@/lib/user-error'
 export const UpdateSettingsSchema = z.object({
   globalBookingNote: z.string().optional(),
   birthdaysCalendarId: z.string().optional(),
+  publicTelegramChannelId: z.string().max(120).optional(),
   operatingHoursStart: z.number().min(0).max(1439).optional(),
   operatingHoursEnd: z.number().min(0).max(1439).optional(),
   bufferLimitBytes: z.number().min(1).max(1_000_000).optional(),
@@ -23,6 +24,7 @@ export interface SettingsData {
   id: string
   globalBookingNote: string | null
   birthdaysCalendarId: string | null
+  publicTelegramChannelId: string | null
   operatingHoursStart: number | null
   operatingHoursEnd: number | null
   bufferLimitBytes: number
@@ -107,6 +109,10 @@ export const updateSettingsFn = createServerFn({ method: 'POST' })
     }
     if (data.birthdaysCalendarId !== undefined) {
       updateData.birthdaysCalendarId = data.birthdaysCalendarId
+    }
+    if (data.publicTelegramChannelId !== undefined) {
+      const trimmed = data.publicTelegramChannelId.trim()
+      updateData.publicTelegramChannelId = trimmed || null
     }
     if (data.operatingHoursStart !== undefined) {
       updateData.operatingHoursStart = data.operatingHoursStart
