@@ -767,7 +767,7 @@ export const publishAlbumFn = createServerFn({ method: 'POST' })
       }
       const telegram = new TelegramAPI(env.TELEGRAM_MEMBER_BOT_TOKEN)
       try {
-        await telegram.sendMessage(channelId, postText)
+        await telegram.sendMessage(channelId, postText, { parse_mode: 'HTML' })
       } catch (error) {
         throw new UserError(
           `Could not post to Telegram channel (${channelId}): ${error instanceof Error ? error.message : 'delivery failed'}`
