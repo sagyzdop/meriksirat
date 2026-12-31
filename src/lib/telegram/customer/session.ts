@@ -16,6 +16,8 @@ export interface CustomerFormDraft {
   organization?: string
   eventDateIso?: string
   eventTime?: string
+  eventStartMinutes?: number
+  eventEndMinutes?: number | null
   location?: string
   photographersNeeded?: number
   reward?: string

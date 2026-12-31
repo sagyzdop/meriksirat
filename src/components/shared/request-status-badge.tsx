@@ -1,13 +1,13 @@
 import { Badge } from '@/components/ui/badge'
 import {
-  ASSIGNMENT_DISPLAY_STATUSES,
+  MY_REQUEST_DISPLAY_STATUSES,
   PHOTO_REQUEST_STATUSES,
-  type AssignmentDisplayStatus,
+  type MyRequestDisplayStatus,
   type PhotoRequestStatus,
 } from '@/lib/requests/status'
 import { cn } from '@/lib/utils'
 
-export type RequestBadgeStatus = PhotoRequestStatus | AssignmentDisplayStatus
+export type RequestBadgeStatus = PhotoRequestStatus | MyRequestDisplayStatus
 
 export interface RequestStatusConfigEntry {
   label: string
@@ -21,38 +21,23 @@ export const requestStatusConfig: Record<
 > = {
   pending: {
     label: 'Pending',
-    color: 'bg-muted text-muted-foreground border-border',
-    dot: 'bg-muted-foreground',
-  },
-  partially_taken: {
-    label: 'Partially taken',
     color: 'bg-warning-subtle text-warning border-warning',
     dot: 'bg-warning',
   },
   taken: {
     label: 'Taken',
-    color: 'bg-success-subtle text-success border-success',
-    dot: 'bg-success',
-  },
-  submitted: {
-    label: 'Submitted',
     color: 'bg-info-subtle text-info border-info',
     dot: 'bg-info',
   },
-  revision_required: {
-    label: 'Revision required',
-    color: 'bg-warning-subtle text-warning border-warning',
-    dot: 'bg-warning',
-  },
-  quality_approved: {
-    label: 'Quality approved',
-    color: 'bg-primary-subtle text-primary border-primary',
-    dot: 'bg-primary',
-  },
-  published: {
-    label: 'Published',
+  completed: {
+    label: 'Completed',
     color: 'bg-success-subtle text-success border-success',
     dot: 'bg-success',
+  },
+  rejected: {
+    label: 'Rejected',
+    color: 'bg-destructive-subtle text-destructive border-destructive',
+    dot: 'bg-destructive',
   },
   replaced: {
     label: 'Replaced',
@@ -74,19 +59,19 @@ export function getRequestStatusConfig(
 
 export function formatRequestStatusBadgeLabel(
   status: RequestBadgeStatus,
-  assignedCount?: number,
+  photographerCount?: number,
   photographersNeeded?: number
 ): string {
   const hasSlots =
-    assignedCount !== undefined &&
+    photographerCount !== undefined &&
     photographersNeeded !== undefined &&
     photographersNeeded > 0
   if (hasSlots) {
     if (status === 'pending') {
-      return `${assignedCount}/${photographersNeeded} pending`
+      return `${photographerCount}/${photographersNeeded} pending`
     }
-    if (status === 'partially_taken' || status === 'taken') {
-      return `${assignedCount}/${photographersNeeded} taken`
+    if (status === 'taken') {
+      return `${photographerCount}/${photographersNeeded} taken`
     }
   }
   return getRequestStatusConfig(status).label
@@ -113,7 +98,7 @@ export const REQUEST_STATUS_FILTER_OPTIONS = PHOTO_REQUEST_STATUSES.map(
   })
 )
 
-export const ASSIGNMENT_STATUS_FILTER_OPTIONS = ASSIGNMENT_DISPLAY_STATUSES.map(
+export const MY_REQUEST_STATUS_FILTER_OPTIONS = MY_REQUEST_DISPLAY_STATUSES.map(
   (status) => ({
     value: status,
     label: requestStatusConfig[status].label,
@@ -123,7 +108,7 @@ export const ASSIGNMENT_STATUS_FILTER_OPTIONS = ASSIGNMENT_DISPLAY_STATUSES.map(
 
 interface RequestStatusBadgeProps {
   status: RequestBadgeStatus
-  assignedCount?: number
+  photographerCount?: number
   photographersNeeded?: number
   mobileDot?: boolean
   className?: string
@@ -131,7 +116,7 @@ interface RequestStatusBadgeProps {
 
 export function RequestStatusBadge({
   status,
-  assignedCount,
+  photographerCount,
   photographersNeeded,
   mobileDot = false,
   className,
@@ -139,14 +124,14 @@ export function RequestStatusBadge({
   const config = getRequestStatusConfig(status)
   const label = formatRequestStatusBadgeLabel(
     status,
-    assignedCount,
+    photographerCount,
     photographersNeeded
   )
   const hasSlotFraction =
-    assignedCount !== undefined &&
+    photographerCount !== undefined &&
     photographersNeeded !== undefined &&
     photographersNeeded > 0 &&
-    (status === 'pending' || status === 'partially_taken' || status === 'taken')
+    (status === 'pending' || status === 'taken')
 
   return (
     <Badge
@@ -165,7 +150,7 @@ export function RequestStatusBadge({
       {mobileDot && hasSlotFraction ? (
         <>
           <span className="sm:hidden">
-            {assignedCount}/{photographersNeeded}
+            {photographerCount}/{photographersNeeded}
           </span>
           <span className="hidden sm:inline">{label}</span>
         </>

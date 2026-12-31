@@ -15,7 +15,7 @@ import {
   type RequestBadgeStatus,
 } from '@/components/shared/request-status-badge'
 import { formatDate } from '@/lib/format'
-import type { RequestAssignedPhotographer } from '@/lib/requests/types'
+import type { RequestPhotographerInfo } from '@/lib/requests/types'
 import { cn } from '@/lib/utils'
 
 function getInitials(name: string): string {
@@ -40,7 +40,7 @@ interface RequestCollapsibleRowProps {
   eventDate: string
   eventTime: string
   status: RequestBadgeStatus
-  assignedCount: number
+  photographerCount: number
   photographersNeeded: number
   isOverdue?: boolean
   quickAction?: React.ReactNode
@@ -54,7 +54,7 @@ export function RequestCollapsibleRow({
   eventDate,
   eventTime,
   status,
-  assignedCount,
+  photographerCount,
   photographersNeeded,
   isOverdue = false,
   quickAction,
@@ -105,7 +105,7 @@ export function RequestCollapsibleRow({
 
           <RequestStatusBadge
             status={status}
-            assignedCount={assignedCount}
+            photographerCount={photographerCount}
             photographersNeeded={photographersNeeded}
             mobileDot
           />
@@ -137,10 +137,11 @@ interface RequestCollapsibleDetailsProps {
   isDeadlineOverdue?: boolean
   status: RequestBadgeStatus
   photographersNeeded: number
-  photographers: RequestAssignedPhotographer[]
+  photographers: RequestPhotographerInfo[]
   currentUserId?: string
   customerName?: string
   customerHandle?: string
+  rejectionReason?: string | null
   metaLine?: string
   footer?: React.ReactNode
 }
@@ -150,11 +151,10 @@ export function isRequestDeadlineOverdue(
   status: RequestBadgeStatus
 ): boolean {
   if (
-    status === 'published' ||
+    status === 'completed' ||
+    status === 'rejected' ||
     status === 'cancelled' ||
-    status === 'replaced' ||
-    status === 'submitted' ||
-    status === 'quality_approved'
+    status === 'replaced'
   ) {
     return false
   }
@@ -176,14 +176,12 @@ export function RequestCollapsibleDetails({
   currentUserId,
   customerName,
   customerHandle,
+  rejectionReason,
   metaLine,
   footer,
 }: RequestCollapsibleDetailsProps) {
   const showOpenSlots =
-    status !== 'cancelled' &&
-    status !== 'published' &&
-    status !== 'replaced' &&
-    photographers.length < photographersNeeded
+    status === 'pending' && photographers.length < photographersNeeded
   const openSlots = Math.max(0, photographersNeeded - photographers.length)
 
   const customerText =
@@ -227,6 +225,14 @@ export function RequestCollapsibleDetails({
                 valueClassName="whitespace-normal break-words"
               >
                 {customerText}
+              </DetailRow>
+            )}
+            {rejectionReason && (
+              <DetailRow
+                label="Rejection Reason"
+                valueClassName="whitespace-normal break-words text-destructive"
+              >
+                {rejectionReason}
               </DetailRow>
             )}
           </TableBody>

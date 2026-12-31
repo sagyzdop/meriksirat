@@ -485,11 +485,11 @@ export const userRelations = relations(user, ({ many }) => ({
   albums: many(album),
   albumMemberships: many(albumMember),
   photoRequests: many(photoRequest),
-  requestAssignments: many(requestAssignment, {
-    relationName: 'assignmentPhotographer',
+  requestPhotographers: many(requestPhotographer, {
+    relationName: 'requestPhotographer',
   }),
-  incomingReplacements: many(requestAssignment, {
-    relationName: 'assignmentReplacement',
+  incomingReplacements: many(requestPhotographer, {
+    relationName: 'requestPhotographerReplacement',
   }),
 }))
 
@@ -731,6 +731,8 @@ export const photoRequest = sqliteTable(
     organization: text('organization').notNull(),
     eventDate: integer('event_date', { mode: 'timestamp_ms' }).notNull(),
     eventTime: text('event_time').notNull(),
+    eventStartMinutes: integer('event_start_minutes'),
+    eventEndMinutes: integer('event_end_minutes'),
     location: text('location').notNull(),
     photographersNeeded: integer('photographers_needed').notNull(),
     reward: text('reward').notNull(),
@@ -739,6 +741,15 @@ export const photoRequest = sqliteTable(
     }).notNull(),
     groupChatId: text('group_chat_id'),
     groupMessageId: text('group_message_id'),
+    completedAt: integer('completed_at', { mode: 'timestamp_ms' }),
+    completedBy: text('completed_by').references(() => user.id, {
+      onDelete: 'set null',
+    }),
+    rejectedAt: integer('rejected_at', { mode: 'timestamp_ms' }),
+    rejectedBy: text('rejected_by').references(() => user.id, {
+      onDelete: 'set null',
+    }),
+    rejectionReason: text('rejection_reason'),
     cancelledAt: integer('cancelled_at', { mode: 'timestamp_ms' }),
     cancelledBy: text('cancelled_by'),
     createdAt: integer('created_at', { mode: 'timestamp_ms' })
@@ -768,12 +779,12 @@ export const photoRequestRelations = relations(
       fields: [photoRequest.customerUserId],
       references: [user.id],
     }),
-    assignments: many(requestAssignment),
+    photographers: many(requestPhotographer),
   })
 )
 
-export const requestAssignment = sqliteTable(
-  'request_assignment',
+export const requestPhotographer = sqliteTable(
+  'request_photographer',
   {
     id: integer('id').primaryKey({ autoIncrement: true }),
     requestId: integer('request_id')
@@ -810,36 +821,36 @@ export const requestAssignment = sqliteTable(
     }),
   },
   (table) => [
-    uniqueIndex('request_assignment_active_uniq')
+    uniqueIndex('request_photographer_active_uniq')
       .on(table.requestId, table.photographerUserId)
       .where(sql`${table.status} = 'assigned'`),
-    index('request_assignment_photographer_status_idx').on(
+    index('request_photographer_photographer_status_idx').on(
       table.photographerUserId,
       table.status
     ),
-    index('request_assignment_replacementTo_idx')
+    index('request_photographer_replacementTo_idx')
       .on(table.replacementToUserId)
       .where(sql`${table.replacementToUserId} IS NOT NULL`),
-    index('request_assignment_requestId_idx').on(table.requestId),
+    index('request_photographer_requestId_idx').on(table.requestId),
   ]
 )
 
-export const requestAssignmentRelations = relations(
-  requestAssignment,
+export const requestPhotographerRelations = relations(
+  requestPhotographer,
   ({ one }) => ({
     request: one(photoRequest, {
-      fields: [requestAssignment.requestId],
+      fields: [requestPhotographer.requestId],
       references: [photoRequest.id],
     }),
     photographer: one(user, {
-      fields: [requestAssignment.photographerUserId],
+      fields: [requestPhotographer.photographerUserId],
       references: [user.id],
-      relationName: 'assignmentPhotographer',
+      relationName: 'requestPhotographer',
     }),
     replacementTo: one(user, {
-      fields: [requestAssignment.replacementToUserId],
+      fields: [requestPhotographer.replacementToUserId],
       references: [user.id],
-      relationName: 'assignmentReplacement',
+      relationName: 'requestPhotographerReplacement',
     }),
   })
 )

@@ -331,6 +331,50 @@ export function formatBanLog(data: BanLogData): string {
   ])
 }
 
+const REQUEST_ACTIONS = {
+  created: '🆕 Request submitted',
+  taken: '📸 Request taken',
+  swap_offered: '🔄 Swap offered',
+  swap_cancelled: '↩️ Swap cancelled',
+  swap_accepted: '✅ Swap accepted',
+  swap_declined: '❌ Swap declined',
+  completed: '✅ Request completed',
+  rejected: '⛔ Request rejected',
+  reopened: '🔓 Request reopened',
+  cancelled: '❌ Request cancelled',
+} as const
+
+export type RequestLogAction = keyof typeof REQUEST_ACTIONS
+
+export interface RequestLogData {
+  requestId: number
+  eventName: string
+  organization?: string | null
+  action: RequestLogAction
+  actorName: string
+  details?: string[]
+  reason?: string | null
+  url?: string
+}
+
+export function formatRequestLog(data: RequestLogData): string {
+  const label = REQUEST_ACTIONS[data.action]
+  const title = data.organization
+    ? `${escapeHtml(data.eventName)} (${escapeHtml(data.organization)})`
+    : escapeHtml(data.eventName)
+
+  return joinSections([
+    [`${label} by ${escapeHtml(data.actorName)}`],
+    [`📸 ${title}`],
+    [
+      ...(data.details ?? []).map((detail) => escapeHtml(clip(detail))),
+      ...(data.reason ? [`Reason: ${escapeHtml(clip(data.reason))}`] : []),
+      ...linkLine(data.url),
+      `#request${data.requestId}`,
+    ],
+  ])
+}
+
 /**
  * Length Telegram counts for a caption: visible text after HTML parsing.
  */

@@ -1,6 +1,6 @@
 import {
-  cancelAssignmentSwap,
-  respondToAssignmentSwap,
+  cancelPhotographerSwap,
+  respondToPhotographerSwap,
 } from '@/lib/requests/swaps'
 import { takePhotoRequestByTelegramChat } from '@/lib/requests/take'
 import type { BotContext } from '../context'
@@ -8,11 +8,11 @@ import { backToMenuMarkup } from '../menu'
 import { getLinkedUserId } from '../server-utils'
 import { setSession } from '../session'
 import {
-  buildAssignmentDetailMessage,
-  buildAssignmentsListMessage,
+  buildMyRequestDetailMessage,
+  buildMyRequestsListMessage,
   fetchIncomingSwapOffers,
-  fetchMemberActiveAssignments,
-} from './assignments'
+  fetchMemberActiveRequests,
+} from './my-requests'
 
 export async function handleMemberCallback(ctx: BotContext): Promise<void> {
   const cb = ctx.callbackQuery
@@ -46,7 +46,7 @@ export async function handleMemberCallback(ctx: BotContext): Promise<void> {
     }
 
     await ctx.telegram.answerCallbackQuery(cb.id, {
-      text: `You took Request #${result.requestId} (${result.assignedCount}/${result.photographersNeeded})!`,
+      text: `You took Request #${result.requestId} (${result.photographerCount}/${result.photographersNeeded})!`,
     })
     return
   }
@@ -67,17 +67,17 @@ export async function handleMemberCallback(ctx: BotContext): Promise<void> {
 
   const d1 = ctx.env.meriksirat_d1 as D1Database
 
-  if (data.startsWith('massign:')) {
+  if (data.startsWith('myreq:') || data.startsWith('massign:')) {
     const parts = data.split(':')
     const action = parts[1]
 
     if (action === 'list') {
       const page = Number.parseInt(parts[2] ?? '0', 10) || 0
       const [active, incoming] = await Promise.all([
-        fetchMemberActiveAssignments(d1, userId),
+        fetchMemberActiveRequests(d1, userId),
         fetchIncomingSwapOffers(d1, userId),
       ])
-      const view = buildAssignmentsListMessage(active, incoming, page)
+      const view = buildMyRequestsListMessage(active, incoming, page)
       await ctx.telegram
         .editMessageText(chatId, msg.message_id, view.text, {
           parse_mode: 'HTML',
@@ -89,18 +89,18 @@ export async function handleMemberCallback(ctx: BotContext): Promise<void> {
     }
 
     if (action === 'view') {
-      const assignmentId = Number.parseInt(parts[2] ?? '', 10)
+      const slotId = Number.parseInt(parts[2] ?? '', 10)
       const page = Number.parseInt(parts[3] ?? '0', 10) || 0
-      const active = await fetchMemberActiveAssignments(d1, userId)
-      const item = active.find((a) => a.id === assignmentId)
+      const active = await fetchMemberActiveRequests(d1, userId)
+      const item = active.find((a) => a.id === slotId)
       if (!item) {
         await ctx.telegram.answerCallbackQuery(cb.id, {
-          text: 'Assignment is no longer active.',
+          text: 'This request is no longer active.',
           show_alert: true,
         })
         return
       }
-      const view = buildAssignmentDetailMessage(item, page)
+      const view = buildMyRequestDetailMessage(item, page)
       await ctx.telegram
         .editMessageText(chatId, msg.message_id, view.text, {
           parse_mode: 'HTML',
@@ -112,19 +112,19 @@ export async function handleMemberCallback(ctx: BotContext): Promise<void> {
     }
 
     if (action === 'swap') {
-      const assignmentId = Number.parseInt(parts[2] ?? '', 10)
-      const active = await fetchMemberActiveAssignments(d1, userId)
-      const item = active.find((a) => a.id === assignmentId)
+      const slotId = Number.parseInt(parts[2] ?? '', 10)
+      const active = await fetchMemberActiveRequests(d1, userId)
+      const item = active.find((a) => a.id === slotId)
       if (!item) {
         await ctx.telegram.answerCallbackQuery(cb.id, {
-          text: 'Assignment is no longer active.',
+          text: 'This request is no longer active.',
           show_alert: true,
         })
         return
       }
       if (item.replacementToUserId) {
         await ctx.telegram.answerCallbackQuery(cb.id, {
-          text: 'A swap is already pending for this assignment.',
+          text: 'A swap is already pending for this request.',
           show_alert: true,
         })
         return
@@ -133,7 +133,7 @@ export async function handleMemberCallback(ctx: BotContext): Promise<void> {
       await setSession(chatId, {
         step: 'awaiting_swap_username',
         userId,
-        swapAssignmentId: item.id,
+        swapSlotId: item.id,
       })
       await ctx.telegram.answerCallbackQuery(cb.id)
       await ctx.telegram.sendMessage(
@@ -145,20 +145,20 @@ export async function handleMemberCallback(ctx: BotContext): Promise<void> {
     }
   }
 
-  if (data.startsWith('aswap:')) {
+  if (data.startsWith('pswap:') || data.startsWith('aswap:')) {
     const parts = data.split(':')
     const action = parts[1]
-    const assignmentId = Number.parseInt(parts[2] ?? '', 10)
+    const slotId = Number.parseInt(parts[2] ?? '', 10)
 
-    if (!Number.isInteger(assignmentId)) {
+    if (!Number.isInteger(slotId)) {
       await ctx.telegram.answerCallbackQuery(cb.id, { text: 'Invalid swap.' })
       return
     }
 
     if (action === 'cancel') {
       const page = Number.parseInt(parts[3] ?? '0', 10) || 0
-      const result = await cancelAssignmentSwap(ctx.env, {
-        assignmentId,
+      const result = await cancelPhotographerSwap(ctx.env, {
+        slotId,
         requesterUserId: userId,
       })
       await ctx.telegram.answerCallbackQuery(cb.id, {
@@ -166,10 +166,10 @@ export async function handleMemberCallback(ctx: BotContext): Promise<void> {
         show_alert: !result.ok,
       })
       if (result.ok) {
-        const active = await fetchMemberActiveAssignments(d1, userId)
-        const item = active.find((a) => a.id === assignmentId)
+        const active = await fetchMemberActiveRequests(d1, userId)
+        const item = active.find((a) => a.id === slotId)
         if (item) {
-          const view = buildAssignmentDetailMessage(item, page)
+          const view = buildMyRequestDetailMessage(item, page)
           await ctx.telegram
             .editMessageText(chatId, msg.message_id, view.text, {
               parse_mode: 'HTML',
@@ -182,8 +182,8 @@ export async function handleMemberCallback(ctx: BotContext): Promise<void> {
     }
 
     if (action === 'accept' || action === 'decline') {
-      const result = await respondToAssignmentSwap(ctx.env, {
-        assignmentId,
+      const result = await respondToPhotographerSwap(ctx.env, {
+        slotId,
         targetUserId: userId,
         accept: action === 'accept',
       })

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   computeDefaultDeadline,
+  formatMinutesAsTime,
+  hasRequestEventPassed,
   parseEventDate,
   parseEventName,
   parseEventTime,
@@ -44,6 +46,110 @@ describe('parseEventDate', () => {
   })
 })
 
+describe('parseEventTime', () => {
+  it('parses single 24-hour times and normalizes leading zeros', () => {
+    expect(parseEventTime('9:30')).toEqual({
+      ok: true,
+      value: { formatted: '09:30', startMinutes: 570, endMinutes: null },
+    })
+    expect(parseEventTime('12:00')).toEqual({
+      ok: true,
+      value: { formatted: '12:00', startMinutes: 720, endMinutes: null },
+    })
+    expect(parseEventTime('00:00')).toEqual({
+      ok: true,
+      value: { formatted: '00:00', startMinutes: 0, endMinutes: null },
+    })
+    expect(parseEventTime('23:59')).toEqual({
+      ok: true,
+      value: { formatted: '23:59', startMinutes: 1439, endMinutes: null },
+    })
+  })
+
+  it('parses 24-hour ranges with hyphen, en-dash, em-dash, or "to"', () => {
+    expect(parseEventTime('12:00 - 14:00')).toEqual({
+      ok: true,
+      value: { formatted: '12:00–14:00', startMinutes: 720, endMinutes: 840 },
+    })
+    expect(parseEventTime('9:00–11:30')).toEqual({
+      ok: true,
+      value: { formatted: '09:00–11:30', startMinutes: 540, endMinutes: 690 },
+    })
+    expect(parseEventTime('18:00 to 21:00')).toEqual({
+      ok: true,
+      value: { formatted: '18:00–21:00', startMinutes: 1080, endMinutes: 1260 },
+    })
+    expect(parseEventTime('22:00—01:00')).toEqual({
+      ok: true,
+      value: { formatted: '22:00–01:00', startMinutes: 1320, endMinutes: 60 },
+    })
+  })
+
+  it('rejects invalid times, non-24h formats, and zero-length ranges', () => {
+    expect(parseEventTime('25:00').ok).toBe(false)
+    expect(parseEventTime('12:60').ok).toBe(false)
+    expect(parseEventTime('12pm').ok).toBe(false)
+    expect(parseEventTime('afternoon').ok).toBe(false)
+    expect(parseEventTime('14:00 - 14:00').ok).toBe(false)
+    expect(parseEventTime('12:00 - 14:00 - 16:00').ok).toBe(false)
+    expect(parseEventTime('').ok).toBe(false)
+  })
+
+  it('formats minutes cleanly as HH:MM', () => {
+    expect(formatMinutesAsTime(0)).toBe('00:00')
+    expect(formatMinutesAsTime(570)).toBe('09:30')
+    expect(formatMinutesAsTime(1439)).toBe('23:59')
+  })
+})
+
+describe('hasRequestEventPassed', () => {
+  const eventDate = new Date('2026-12-19T00:00:00.000Z')
+
+  it('uses end time on the event day when a same-day range is set', () => {
+    // Asia/Almaty is UTC+5: 08:59Z = 13:59 Almaty, 09:00Z = 14:00 Almaty.
+    const req = { eventDate, eventStartMinutes: 720, eventEndMinutes: 840 }
+    expect(hasRequestEventPassed(req, new Date('2026-12-19T08:59:00Z'))).toBe(
+      false
+    )
+    expect(hasRequestEventPassed(req, new Date('2026-12-19T09:00:00Z'))).toBe(
+      true
+    )
+  })
+
+  it('handles overnight ranges ending on the next day', () => {
+    // 22:00–01:00 ends at Dec 20 01:00 Almaty (Dec 19 20:00Z).
+    const req = { eventDate, eventStartMinutes: 1320, eventEndMinutes: 60 }
+    expect(hasRequestEventPassed(req, new Date('2026-12-19T19:59:00Z'))).toBe(
+      false
+    )
+    expect(hasRequestEventPassed(req, new Date('2026-12-19T20:00:00Z'))).toBe(
+      true
+    )
+  })
+
+  it('waits until end of event day when only start time or legacy text exists', () => {
+    // Dec 20 00:00 Almaty = Dec 19 19:00Z.
+    const startOnly = {
+      eventDate,
+      eventStartMinutes: 720,
+      eventEndMinutes: null,
+    }
+    const legacy = { eventDate }
+    expect(
+      hasRequestEventPassed(startOnly, new Date('2026-12-19T18:59:00Z'))
+    ).toBe(false)
+    expect(
+      hasRequestEventPassed(startOnly, new Date('2026-12-19T19:00:00Z'))
+    ).toBe(true)
+    expect(
+      hasRequestEventPassed(legacy, new Date('2026-12-19T18:59:00Z'))
+    ).toBe(false)
+    expect(
+      hasRequestEventPassed(legacy, new Date('2026-12-19T19:00:00Z'))
+    ).toBe(true)
+  })
+})
+
 describe('computeDefaultDeadline', () => {
   it('adds 14 days to eventDate', () => {
     const deadline = computeDefaultDeadline(
@@ -65,10 +171,6 @@ describe('form field validators', () => {
       value: 'NU Image',
     })
     expect(parseOrganization('   ').ok).toBe(false)
-    expect(parseEventTime('18:00 - 21:00')).toEqual({
-      ok: true,
-      value: '18:00 - 21:00',
-    })
     expect(parseLocation('Main Hall')).toEqual({
       ok: true,
       value: 'Main Hall',

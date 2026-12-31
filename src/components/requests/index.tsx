@@ -1,7 +1,16 @@
 import * as React from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
-import { ArrowDown, ArrowUp, ArrowUpDown, ClipboardList, X } from 'lucide-react'
+import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
+  CheckCircle2,
+  ClipboardList,
+  RotateCcw,
+  X,
+  XCircle,
+} from 'lucide-react'
 import { toast } from 'sonner'
 import { PageContainer } from '@/components/layout/page-container'
 import { PageHeader } from '@/components/layout/page-header'
@@ -18,6 +27,8 @@ import {
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
+import { Label } from '@/components/ui/label'
+import { Textarea } from '@/components/ui/textarea'
 import { DataTableFacetedFilter } from '@/components/shared/data-table-faceted-filter'
 import { DateRangeFilter } from '@/components/shared/date-range-filter'
 import { LoadingOverlay } from '@/components/shared/loading-overlay'
@@ -31,7 +42,12 @@ import {
 import { REQUEST_STATUS_FILTER_OPTIONS } from '@/components/shared/request-status-badge'
 import { formatDate } from '@/lib/format'
 import type { PageInfo } from '@/lib/pagination'
-import { takeRequestFn } from '@/lib/requests/functions'
+import {
+  completeRequestFn,
+  rejectRequestFn,
+  reopenRequestFn,
+  takeRequestFn,
+} from '@/lib/requests/functions'
 import { isRequestFilterActive } from '@/lib/requests/list-filters'
 import type {
   RequestFilters,
@@ -47,6 +63,7 @@ interface PageProps {
   pagination: PageInfo
   filters: RequestFilters
   canTakeRequests: boolean
+  canManageRequests: boolean
   currentUserId: string
   isLoading?: boolean
   error?: unknown
@@ -71,11 +88,33 @@ function SortIcon({
   )
 }
 
+function buildMetaLine(item: RequestSummary): string {
+  const parts = [`Submitted on ${formatDate(item.createdAt)}`]
+  if (item.completedAt) {
+    parts.push(
+      `Completed on ${formatDate(item.completedAt)}${item.completedByName ? ` by ${item.completedByName}` : ''}`
+    )
+  } else if (item.rejectedAt) {
+    parts.push(
+      `Rejected on ${formatDate(item.rejectedAt)}${item.rejectedByName ? ` by ${item.rejectedByName}` : ''}`
+    )
+  } else if (item.cancelledAt) {
+    parts.push(`Cancelled on ${formatDate(item.cancelledAt)}`)
+  }
+  if (item.myPendingSwapTarget) {
+    parts.push(
+      `Swap pending with ${item.myPendingSwapTarget.displayName} (${item.myPendingSwapTarget.handle})`
+    )
+  }
+  return parts.join(' · ')
+}
+
 export function Page({
   requests,
   pagination,
   filters,
   canTakeRequests,
+  canManageRequests,
   currentUserId,
   isLoading = false,
   error,
@@ -85,19 +124,55 @@ export function Page({
   const [takeTarget, setTakeTarget] = React.useState<RequestSummary | null>(
     null
   )
+  const [manageTarget, setManageTarget] = React.useState<{
+    request: RequestSummary
+    action: 'complete' | 'reject' | 'reopen'
+  } | null>(null)
+  const [rejectionReason, setRejectionReason] = React.useState('')
+
+  const invalidateRequests = () =>
+    queryClient.invalidateQueries({ queryKey: ['requests'] })
 
   const takeMutation = useMutation({
     mutationFn: (requestId: number) => takeRequestFn({ data: { requestId } }),
     onSuccess: async (res) => {
       toast.success(res.message)
       setTakeTarget(null)
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['requests'] }),
-        queryClient.invalidateQueries({ queryKey: ['assignments'] }),
-      ])
+      await invalidateRequests()
     },
     onError: (err) => {
       toast.error(errorMessage(err, 'Could not take request.'))
+    },
+  })
+
+  const manageMutation = useMutation({
+    mutationFn: async (input: {
+      requestId: number
+      action: 'complete' | 'reject' | 'reopen'
+      reason?: string
+    }) => {
+      if (input.action === 'complete') {
+        return await completeRequestFn({
+          data: { requestId: input.requestId },
+        })
+      }
+      if (input.action === 'reject') {
+        return await rejectRequestFn({
+          data: { requestId: input.requestId, reason: input.reason ?? '' },
+        })
+      }
+      return await reopenRequestFn({
+        data: { requestId: input.requestId },
+      })
+    },
+    onSuccess: async (res) => {
+      toast.success(res.message)
+      setManageTarget(null)
+      setRejectionReason('')
+      await invalidateRequests()
+    },
+    onError: (err) => {
+      toast.error(errorMessage(err, 'Could not update request.'))
     },
   })
 
@@ -232,10 +307,14 @@ export function Page({
             </div>
           ) : (
             requests.map((item) => {
-              const hasOpenSlot =
-                item.status === 'pending' || item.status === 'partially_taken'
-              const isMine = item.myAssignmentId !== null
+              const isOpen =
+                item.status === 'pending' || item.status === 'taken'
+              const hasOpenSlot = item.status === 'pending'
+              const isMine = item.mySlotId !== null
               const canTake = hasOpenSlot && !isMine && canTakeRequests
+              const canReopen =
+                canManageRequests &&
+                (item.status === 'completed' || item.status === 'rejected')
               const isOverdue = isRequestDeadlineOverdue(
                 item.defaultDeadline,
                 item.status
@@ -249,7 +328,7 @@ export function Page({
                   eventDate={item.eventDate}
                   eventTime={item.eventTime}
                   status={item.status}
-                  assignedCount={item.assignedPhotographers.length}
+                  photographerCount={item.photographers.length}
                   photographersNeeded={item.photographersNeeded}
                   isOverdue={isOverdue}
                   quickAction={
@@ -279,15 +358,12 @@ export function Page({
                     isDeadlineOverdue={isOverdue}
                     status={item.status}
                     photographersNeeded={item.photographersNeeded}
-                    photographers={item.assignedPhotographers}
+                    photographers={item.photographers}
                     currentUserId={currentUserId}
                     customerName={item.customerName}
                     customerHandle={item.customerHandle}
-                    metaLine={`Submitted on ${formatDate(item.createdAt)}${
-                      item.myPendingSwapTarget
-                        ? ` · Swap pending with ${item.myPendingSwapTarget.displayName} (${item.myPendingSwapTarget.handle})`
-                        : ''
-                    }`}
+                    rejectionReason={item.rejectionReason}
+                    metaLine={buildMetaLine(item)}
                     footer={
                       <>
                         {isMine && (
@@ -297,9 +373,9 @@ export function Page({
                             className="w-full sm:w-auto"
                             asChild
                           >
-                            <Link to="/assignments">
+                            <Link to="/my-requests">
                               <ClipboardList className="mr-1.5 h-3.5 w-3.5" />
-                              Manage in My Assignments
+                              Manage in My Requests
                             </Link>
                           </Button>
                         )}
@@ -311,6 +387,57 @@ export function Page({
                             onClick={() => setTakeTarget(item)}
                           >
                             Take request
+                          </Button>
+                        )}
+                        {canManageRequests && isOpen && (
+                          <>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="w-full sm:w-auto"
+                              disabled={manageMutation.isPending}
+                              onClick={() => {
+                                setRejectionReason('')
+                                setManageTarget({
+                                  request: item,
+                                  action: 'reject',
+                                })
+                              }}
+                            >
+                              <XCircle className="mr-1.5 h-3.5 w-3.5" />
+                              Reject
+                            </Button>
+                            <Button
+                              size="sm"
+                              className="w-full sm:w-auto"
+                              disabled={manageMutation.isPending}
+                              onClick={() =>
+                                setManageTarget({
+                                  request: item,
+                                  action: 'complete',
+                                })
+                              }
+                            >
+                              <CheckCircle2 className="mr-1.5 h-3.5 w-3.5" />
+                              Complete
+                            </Button>
+                          </>
+                        )}
+                        {canReopen && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="w-full sm:w-auto"
+                            disabled={manageMutation.isPending}
+                            onClick={() =>
+                              setManageTarget({
+                                request: item,
+                                action: 'reopen',
+                              })
+                            }
+                          >
+                            <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
+                            Reopen
                           </Button>
                         )}
                       </>
@@ -346,7 +473,7 @@ export function Page({
             </AlertDialogTitle>
             <AlertDialogDescription>
               {takeTarget
-                ? `You will be assigned as a photographer for ${takeTarget.eventName} (${formatDate(takeTarget.eventDate)} · ${takeTarget.eventTime}). Default album deadline is ${formatDate(takeTarget.defaultDeadline)}.`
+                ? `You will take a photographer slot for ${takeTarget.eventName} (${formatDate(takeTarget.eventDate)} · ${takeTarget.eventTime}). Default album deadline is ${formatDate(takeTarget.defaultDeadline)}.`
                 : ''}
             </AlertDialogDescription>
           </AlertDialogHeader>
@@ -363,6 +490,84 @@ export function Page({
               }}
             >
               {takeMutation.isPending ? 'Taking...' : 'Take request'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog
+        open={manageTarget !== null}
+        onOpenChange={(open) => {
+          if (!open && !manageMutation.isPending) {
+            setManageTarget(null)
+            setRejectionReason('')
+          }
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {manageTarget?.action === 'complete'
+                ? `Complete "${manageTarget.request.eventName}"?`
+                : manageTarget?.action === 'reject'
+                  ? `Reject "${manageTarget.request.eventName}"?`
+                  : `Reopen "${manageTarget?.request.eventName ?? ''}"?`}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {manageTarget?.action === 'complete'
+                ? 'The customer will be notified that this request is completed, and deadline reminders will stop.'
+                : manageTarget?.action === 'reject'
+                  ? 'All current photographer slots will be released, and the customer will receive the rejection reason below.'
+                  : manageTarget?.request.status === 'rejected'
+                    ? 'The request will return to Pending with no photographers, and the customer will be notified.'
+                    : 'The request will reopen with its current photographers, and the customer will be notified.'}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+
+          {manageTarget?.action === 'reject' && (
+            <div className="space-y-2 py-1">
+              <Label htmlFor="request-rejection-reason">Rejection reason</Label>
+              <Textarea
+                id="request-rejection-reason"
+                value={rejectionReason}
+                onChange={(event) => setRejectionReason(event.target.value)}
+                maxLength={1000}
+                rows={3}
+                placeholder="Explain why this request cannot be accepted..."
+              />
+            </div>
+          )}
+
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={manageMutation.isPending}>
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              disabled={
+                manageMutation.isPending ||
+                !manageTarget ||
+                (manageTarget.action === 'reject' && !rejectionReason.trim())
+              }
+              onClick={(event) => {
+                event.preventDefault()
+                if (!manageTarget) return
+                manageMutation.mutate({
+                  requestId: manageTarget.request.id,
+                  action: manageTarget.action,
+                  reason:
+                    manageTarget.action === 'reject'
+                      ? rejectionReason
+                      : undefined,
+                })
+              }}
+            >
+              {manageMutation.isPending
+                ? 'Saving...'
+                : manageTarget?.action === 'complete'
+                  ? 'Complete request'
+                  : manageTarget?.action === 'reject'
+                    ? 'Reject request'
+                    : 'Reopen request'}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
