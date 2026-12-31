@@ -2,6 +2,7 @@ import { createServerFn } from '@tanstack/react-start'
 import { UserError } from '@/lib/user-error'
 import { buildPageInfo } from '@/lib/pagination'
 import {
+  CompleteRequestSchema,
   ProposeSwapSchema,
   RejectRequestSchema,
   RequestFiltersSchema,
@@ -574,6 +575,8 @@ export const getAllRequestsFn = createServerFn({ method: 'GET' })
         createdAt: req.createdAt.toISOString(),
         completedAt: req.completedAt ? req.completedAt.toISOString() : null,
         completedByName: completedByInfo?.displayName ?? null,
+        countsTowardSemesterTotal: req.countsTowardSemesterTotal,
+        hasApprovedAlbum: false,
         rejectedAt: req.rejectedAt ? req.rejectedAt.toISOString() : null,
         rejectedByName: rejectedByInfo?.displayName ?? null,
         rejectionReason: req.rejectionReason,
@@ -676,13 +679,14 @@ export const respondSwapFn = createServerFn({ method: 'POST' })
   })
 
 export const completeRequestFn = createServerFn({ method: 'POST' })
-  .inputValidator(RequestIdSchema)
+  .inputValidator(CompleteRequestSchema)
   .handler(async ({ data }) => {
     const { member, env } = await requireRequestManagerSession()
     const { completePhotoRequest } = await import('./manage')
     return await completePhotoRequest(env, {
       requestId: data.requestId,
       actor: member,
+      countsTowardSemesterTotal: data.countsTowardSemesterTotal,
     })
   })
 

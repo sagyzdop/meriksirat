@@ -27,6 +27,7 @@ import {
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { DataTableFacetedFilter } from '@/components/shared/data-table-faceted-filter'
@@ -94,6 +95,9 @@ function buildMetaLine(item: RequestSummary): string {
     parts.push(
       `Completed on ${formatDate(item.completedAt)}${item.completedByName ? ` by ${item.completedByName}` : ''}`
     )
+    if (item.countsTowardSemesterTotal && !item.hasApprovedAlbum) {
+      parts.push('Counts toward semester total (off-platform)')
+    }
   } else if (item.rejectedAt) {
     parts.push(
       `Rejected on ${formatDate(item.rejectedAt)}${item.rejectedByName ? ` by ${item.rejectedByName}` : ''}`
@@ -129,6 +133,8 @@ export function Page({
     action: 'complete' | 'reject' | 'reopen'
   } | null>(null)
   const [rejectionReason, setRejectionReason] = React.useState('')
+  const [completeCountsTowardSemester, setCompleteCountsTowardSemester] =
+    React.useState(false)
 
   const invalidateRequests = () =>
     queryClient.invalidateQueries({ queryKey: ['requests'] })
@@ -150,10 +156,14 @@ export function Page({
       requestId: number
       action: 'complete' | 'reject' | 'reopen'
       reason?: string
+      countsTowardSemesterTotal?: boolean
     }) => {
       if (input.action === 'complete') {
         return await completeRequestFn({
-          data: { requestId: input.requestId },
+          data: {
+            requestId: input.requestId,
+            countsTowardSemesterTotal: input.countsTowardSemesterTotal ?? false,
+          },
         })
       }
       if (input.action === 'reject') {
@@ -169,6 +179,7 @@ export function Page({
       toast.success(res.message)
       setManageTarget(null)
       setRejectionReason('')
+      setCompleteCountsTowardSemester(false)
       await invalidateRequests()
     },
     onError: (err) => {
@@ -411,12 +422,13 @@ export function Page({
                               size="sm"
                               className="w-full sm:w-auto"
                               disabled={manageMutation.isPending}
-                              onClick={() =>
+                              onClick={() => {
+                                setCompleteCountsTowardSemester(false)
                                 setManageTarget({
                                   request: item,
                                   action: 'complete',
                                 })
-                              }
+                              }}
                             >
                               <CheckCircle2 className="mr-1.5 h-3.5 w-3.5" />
                               Complete
@@ -501,6 +513,7 @@ export function Page({
           if (!open && !manageMutation.isPending) {
             setManageTarget(null)
             setRejectionReason('')
+            setCompleteCountsTowardSemester(false)
           }
         }}
       >
@@ -523,6 +536,33 @@ export function Page({
                     : 'The request will reopen with its current photographers, and the customer will be notified.'}
             </AlertDialogDescription>
           </AlertDialogHeader>
+
+          {manageTarget?.action === 'complete' &&
+            manageTarget.request.photographers.length > 0 &&
+            !manageTarget.request.hasApprovedAlbum && (
+              <div className="rounded-md border p-3">
+                <label className="flex items-start gap-3 text-sm">
+                  <Checkbox
+                    checked={completeCountsTowardSemester}
+                    onCheckedChange={(checked) =>
+                      setCompleteCountsTowardSemester(!!checked)
+                    }
+                  />
+                  <span className="space-y-0.5 leading-snug">
+                    <span className="block font-medium">
+                      Count toward photographers&apos; semester total
+                      (off-platform delivery)
+                    </span>
+                    <span className="block text-xs text-muted-foreground">
+                      Enable for private shoots delivered outside Meriksirat so
+                      assigned photographers still receive credit. Automatically
+                      superseded if a counting album is later approved for this
+                      request.
+                    </span>
+                  </span>
+                </label>
+              </div>
+            )}
 
           {manageTarget?.action === 'reject' && (
             <div className="space-y-2 py-1">
@@ -557,6 +597,10 @@ export function Page({
                   reason:
                     manageTarget.action === 'reject'
                       ? rejectionReason
+                      : undefined,
+                  countsTowardSemesterTotal:
+                    manageTarget.action === 'complete'
+                      ? completeCountsTowardSemester
                       : undefined,
                 })
               }}

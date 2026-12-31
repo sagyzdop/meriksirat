@@ -11,6 +11,7 @@ ALTER TABLE `photo_request` ADD `event_start_minutes` integer;--> statement-brea
 ALTER TABLE `photo_request` ADD `event_end_minutes` integer;--> statement-breakpoint
 ALTER TABLE `photo_request` ADD `completed_at` integer;--> statement-breakpoint
 ALTER TABLE `photo_request` ADD `completed_by` text REFERENCES user(id) ON DELETE set null;--> statement-breakpoint
+ALTER TABLE `photo_request` ADD `counts_toward_semester_total` integer DEFAULT false NOT NULL;--> statement-breakpoint
 ALTER TABLE `photo_request` ADD `rejected_at` integer;--> statement-breakpoint
 ALTER TABLE `photo_request` ADD `rejected_by` text REFERENCES user(id) ON DELETE set null;--> statement-breakpoint
 ALTER TABLE `photo_request` ADD `rejection_reason` text;

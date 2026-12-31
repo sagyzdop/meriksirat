@@ -36,16 +36,19 @@ export async function completePhotoRequest(
   input: {
     requestId: number
     actor: ManageRequestActor
+    countsTowardSemesterTotal?: boolean
   }
 ): Promise<{ requestId: number; message: string }> {
   const database = db(env.meriksirat_d1)
   const now = new Date()
+  const counts = Boolean(input.countsTowardSemesterTotal)
 
   const updated = await database
     .update(photoRequest)
     .set({
       completedAt: now,
       completedBy: input.actor.id,
+      countsTowardSemesterTotal: counts,
       updatedAt: now,
     })
     .where(
@@ -109,6 +112,9 @@ export async function completePhotoRequest(
     organization: updated.organization,
     action: 'completed',
     actorName: formatActorLabel(input.actor),
+    details: counts
+      ? ['Counts toward semester total (off-platform delivery)']
+      : undefined,
   })
 
   return {
@@ -255,6 +261,7 @@ export async function reopenPhotoRequest(
     .set({
       completedAt: null,
       completedBy: null,
+      countsTowardSemesterTotal: false,
       rejectedAt: null,
       rejectedBy: null,
       rejectionReason: null,
