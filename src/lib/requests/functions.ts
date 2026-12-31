@@ -414,7 +414,7 @@ export const getAllRequestsFn = createServerFn({ method: 'GET' })
     const { userId, member, database, schema, canManageRequests } =
       await requireMemberSession()
     const [
-      { and, asc, eq, gte, inArray, lte },
+      { and, asc, eq, gte, inArray, isNotNull, isNull, lte },
       { formatUserDisplayName },
       cardSync,
       eligibilityMod,
@@ -538,6 +538,24 @@ export const getAllRequestsFn = createServerFn({ method: 'GET' })
       }
     }
 
+    const approvedAlbumRequestIds = new Set<number>()
+    if (requestRows.length > 0) {
+      const approvedAlbumRows = await database
+        .select({ requestId: schema.album.requestId })
+        .from(schema.album)
+        .where(
+          and(
+            isNotNull(schema.album.requestId),
+            isNull(schema.album.deletedAt),
+            eq(schema.album.reviewStatus, 'approved')
+          )
+        )
+        .all()
+      for (const a of approvedAlbumRows) {
+        if (a.requestId !== null) approvedAlbumRequestIds.add(a.requestId)
+      }
+    }
+
     const allSummaries: RequestSummary[] = requestRows.map((req) => {
       const entry = photographersByRequest.get(req.id) ?? {
         photographers: [],
@@ -576,7 +594,7 @@ export const getAllRequestsFn = createServerFn({ method: 'GET' })
         completedAt: req.completedAt ? req.completedAt.toISOString() : null,
         completedByName: completedByInfo?.displayName ?? null,
         countsTowardSemesterTotal: req.countsTowardSemesterTotal,
-        hasApprovedAlbum: false,
+        hasApprovedAlbum: approvedAlbumRequestIds.has(req.id),
         rejectedAt: req.rejectedAt ? req.rejectedAt.toISOString() : null,
         rejectedByName: rejectedByInfo?.displayName ?? null,
         rejectionReason: req.rejectionReason,

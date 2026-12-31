@@ -86,14 +86,16 @@ export const createAlbumFn = createServerFn({ method: 'POST' })
     const { getRequestHeaders } = await import('@tanstack/react-start/server')
     const { env } = await import('cloudflare:workers')
     const { db } = await import('@/db')
-    const { album, user } = await import('@/db/schema')
+    const { album, photoRequest, requestPhotographer, user } =
+      await import('@/db/schema')
     const { getGoogleAccessToken } =
       await import('@/lib/google/google-calendar-auth')
     const { createDriveFolder, setAnyoneReader } =
       await import('@/lib/google/google-drive')
     const { getSessionUser } = await import('./server')
+    const { hasAnyPermission } = await import('@/lib/roles/permissions')
     const { newAlbumId, newShareToken } = await import('./ids')
-    const { sql, eq } = await import('drizzle-orm')
+    const { and, sql, eq, isNull } = await import('drizzle-orm')
 
     const headers = getRequestHeaders()
     const currentUser = await getSessionUser(headers)
@@ -104,13 +106,73 @@ export const createAlbumFn = createServerFn({ method: 'POST' })
       )
     }
 
+    const database = db(env.meriksirat_d1 as D1Database)
     const { assertAccess } = await import('@/lib/access/server')
     await assertAccess(
-      db(env.meriksirat_d1 as D1Database),
+      database,
       currentUser.id,
       'canCreateAlbum',
       'Only club members can create albums'
     )
+
+    let eventName = data.event.trim()
+    let eventDate: Date
+    let linkedRequestId: number | null = null
+
+    if (data.requestId != null) {
+      const req = await database
+        .select({
+          id: photoRequest.id,
+          eventName: photoRequest.eventName,
+          eventDate: photoRequest.eventDate,
+        })
+        .from(photoRequest)
+        .where(
+          and(
+            eq(photoRequest.id, data.requestId),
+            isNull(photoRequest.cancelledAt),
+            isNull(photoRequest.rejectedAt)
+          )
+        )
+        .get()
+      if (!req) {
+        throw new UserError('Selected photography request was not found.')
+      }
+
+      const isStaff = hasAnyPermission(currentUser, [
+        'canManageAlbums',
+        'canReviewAlbums',
+        'canManageRequests',
+      ])
+      if (!isStaff) {
+        const slot = await database
+          .select({ id: requestPhotographer.id })
+          .from(requestPhotographer)
+          .where(
+            and(
+              eq(requestPhotographer.requestId, req.id),
+              eq(requestPhotographer.photographerUserId, currentUser.id),
+              eq(requestPhotographer.status, 'assigned')
+            )
+          )
+          .get()
+        if (!slot) {
+          throw new UserError(
+            'You can only link an album to a request you are a photographer on.'
+          )
+        }
+      }
+
+      linkedRequestId = req.id
+      eventName = req.eventName
+      eventDate = req.eventDate
+    } else {
+      if (!eventName) throw new UserError('Event is required')
+      eventDate = new Date(data.eventDate)
+      if (!data.eventDate.trim() || Number.isNaN(eventDate.getTime())) {
+        throw new UserError('Event date is required')
+      }
+    }
 
     const accessToken = await getGoogleAccessToken()
     const monthFolder = await resolveMonthFolder(accessToken)
@@ -124,7 +186,6 @@ export const createAlbumFn = createServerFn({ method: 'POST' })
     // Public folder: photos are served straight from Google's CDN.
     await setAnyoneReader(accessToken, folder.id)
 
-    const database = db(env.meriksirat_d1 as D1Database)
     const albumId = newAlbumId()
 
     await database.insert(album).values({
@@ -132,8 +193,12 @@ export const createAlbumFn = createServerFn({ method: 'POST' })
       ownerUserId: currentUser.id,
       title: data.title,
       description: data.description ?? '',
-      event: data.event,
-      eventDate: new Date(data.eventDate),
+      event: eventName,
+      eventDate,
+      requestId: linkedRequestId,
+      reviewStatus: 'draft',
+      listed: false,
+      countsTowardSemesterTotal: linkedRequestId !== null,
       driveFolderId: folder.id,
       editShareToken: newShareToken(),
     })
@@ -151,6 +216,9 @@ export const createAlbumFn = createServerFn({ method: 'POST' })
       albumId,
       albumTitle: data.title,
       action: 'created',
+      details: linkedRequestId
+        ? [`Linked to Request #${linkedRequestId}`]
+        : undefined,
     })
 
     return { id: albumId }
@@ -223,8 +291,14 @@ export const getPublicAlbumsFn = createServerFn({ method: 'GET' })
     const cachedPage = (await getCachedPublicPage(data)) as AlbumListPage | null
     if (cachedPage) return withLiveHeartCounts(database, cachedPage)
 
+    const { album } = await import('@/db/schema')
+    const { and, eq } = await import('drizzle-orm')
     const page = await listAlbumsPaginated({
       database,
+      baseWhere: and(
+        eq(album.reviewStatus, 'approved'),
+        eq(album.listed, true)
+      ),
       ownershipWhere: () => undefined,
       ownershipOverride: 'co-author',
       query: data,
@@ -241,6 +315,8 @@ export const getAllAlbumsFn = createServerFn({ method: 'GET' })
     const { database } = await adminContext([
       'canManageAlbums',
       'canManageStorage',
+      'canReviewAlbums',
+      'canApprovePublication',
     ])
     return listAdminAlbums(database, data)
   })
@@ -255,6 +331,8 @@ export const getAlbumAuthorsFn = createServerFn({ method: 'GET' })
     const { database } = await adminContext([
       'canManageAlbums',
       'canManageStorage',
+      'canReviewAlbums',
+      'canApprovePublication',
     ])
 
     const row = await database
@@ -282,7 +360,10 @@ export const getAlbumAuthorsFn = createServerFn({ method: 'GET' })
         .where(eq(user.id, row.ownerUserId))
         .get(),
       database
-        .select(columns)
+        .select({
+          ...columns,
+          coAuthorApproved: albumMember.coAuthorApproved,
+        })
         .from(albumMember)
         .innerJoin(user, eq(albumMember.userId, user.id))
         .where(eq(albumMember.albumId, data.albumId))
@@ -298,13 +379,15 @@ export const getAlbumAuthorsFn = createServerFn({ method: 'GET' })
 
     const toRow = (
       u: NonNullable<typeof owner>,
-      authorRole: AlbumAuthorRow['authorRole']
+      authorRole: AlbumAuthorRow['authorRole'],
+      coAuthorApproved: boolean
     ): AlbumAuthorRow => ({
       userId: u.userId,
       name: u.name,
       email: u.email,
       image: u.image,
       authorRole,
+      coAuthorApproved,
       role: u.role,
       roles: rolesByUser.get(u.userId) ?? [],
       status: u.status,
@@ -314,10 +397,10 @@ export const getAlbumAuthorsFn = createServerFn({ method: 'GET' })
     })
 
     return [
-      ...(owner ? [toRow(owner, 'owner')] : []),
+      ...(owner ? [toRow(owner, 'owner', true)] : []),
       ...members
         .filter((m) => m.userId !== row.ownerUserId)
-        .map((m) => toRow(m, 'co-author')),
+        .map((m) => toRow(m, 'co-author', m.coAuthorApproved)),
     ]
   })
 
@@ -510,9 +593,12 @@ export const deleteGoneAlbumFn = createServerFn({ method: 'POST' })
 export const updateAlbumFn = createServerFn({ method: 'POST' })
   .validator(UpdateAlbumSchema)
   .handler(async ({ data }) => {
-    const { album } = await import('@/db/schema')
-    const { eq } = await import('drizzle-orm')
+    const { album, photoRequest, requestPhotographer } =
+      await import('@/db/schema')
+    const { and, eq, isNull } = await import('drizzle-orm')
     const { invalidatePublicAlbumList } = await import('./server')
+    const { canEditAlbumRequestLink } = await import('./review')
+    const { hasAnyPermission } = await import('@/lib/roles/permissions')
     const { getGoogleAccessToken } =
       await import('@/lib/google/google-calendar-auth')
     const { renameDriveFile, DriveNotFoundError } =
@@ -523,6 +609,76 @@ export const updateAlbumFn = createServerFn({ method: 'POST' })
       row,
       user: currentUser,
     } = await albumContext(data.albumId, ['owner', 'editor', 'manager'])
+
+    const canManageOrReview = hasAnyPermission(currentUser, [
+      'canManageAlbums',
+      'canReviewAlbums',
+      'canManageRequests',
+    ])
+
+    let nextRequestId: number | null | undefined = undefined
+    let lockedEvent: string | undefined = undefined
+    let lockedEventDate: Date | undefined = undefined
+
+    if (data.requestId !== undefined && data.requestId !== row.requestId) {
+      if (
+        !canEditAlbumRequestLink({
+          reviewStatus: row.reviewStatus,
+          canManageOrReview,
+        })
+      ) {
+        throw new UserError(
+          'Only staff can change the linked request after an album is approved.'
+        )
+      }
+
+      if (data.requestId === null) {
+        nextRequestId = null
+      } else {
+        const req = await database
+          .select({
+            id: photoRequest.id,
+            eventName: photoRequest.eventName,
+            eventDate: photoRequest.eventDate,
+          })
+          .from(photoRequest)
+          .where(
+            and(
+              eq(photoRequest.id, data.requestId),
+              isNull(photoRequest.cancelledAt),
+              isNull(photoRequest.rejectedAt)
+            )
+          )
+          .get()
+        if (!req) {
+          throw new UserError('Selected photography request was not found.')
+        }
+        if (!canManageOrReview && currentUser) {
+          const slot = await database
+            .select({ id: requestPhotographer.id })
+            .from(requestPhotographer)
+            .where(
+              and(
+                eq(requestPhotographer.requestId, req.id),
+                eq(requestPhotographer.photographerUserId, currentUser.id),
+                eq(requestPhotographer.status, 'assigned')
+              )
+            )
+            .get()
+          if (!slot) {
+            throw new UserError(
+              'You can only link an album to a request you are a photographer on.'
+            )
+          }
+        }
+        nextRequestId = req.id
+        lockedEvent = req.eventName
+        lockedEventDate = req.eventDate
+      }
+    }
+
+    const effectiveRequestId =
+      nextRequestId !== undefined ? nextRequestId : row.requestId
 
     // Keep the Drive folder name in sync with the album title.
     if (data.title !== undefined && data.title.trim() !== row.title) {
@@ -558,13 +714,25 @@ export const updateAlbumFn = createServerFn({ method: 'POST' })
     const updates: Record<string, unknown> = {}
     if (data.title !== undefined) updates.title = data.title
     if (data.description !== undefined) updates.description = data.description
-    if (data.event !== undefined) updates.event = data.event
-    if (data.eventDate !== undefined) {
-      const eventDate = new Date(data.eventDate)
-      if (!data.eventDate.trim() || Number.isNaN(eventDate.getTime())) {
-        throw new UserError('Event date is required')
+    if (nextRequestId !== undefined) {
+      updates.requestId = nextRequestId
+      if (lockedEvent !== undefined && lockedEventDate !== undefined) {
+        updates.event = lockedEvent
+        updates.eventDate = lockedEventDate
       }
-      updates.eventDate = eventDate
+    }
+    if (effectiveRequestId === null) {
+      if (data.event !== undefined) {
+        if (!data.event.trim()) throw new UserError('Event is required')
+        updates.event = data.event.trim()
+      }
+      if (data.eventDate !== undefined) {
+        const eventDate = new Date(data.eventDate)
+        if (!data.eventDate.trim() || Number.isNaN(eventDate.getTime())) {
+          throw new UserError('Event date is required')
+        }
+        updates.eventDate = eventDate
+      }
     }
 
     if (Object.keys(updates).length > 0) {
@@ -580,13 +748,27 @@ export const updateAlbumFn = createServerFn({ method: 'POST' })
     if (data.title !== undefined && data.title.trim() !== row.title) {
       detailParts.push(`Title: ${row.title} → ${data.title.trim()}`)
     }
-    if (data.description !== undefined) {
+    if (
+      data.description !== undefined &&
+      data.description !== row.description
+    ) {
       detailParts.push('Description updated')
     }
-    if (data.event !== undefined) {
-      detailParts.push(`Event: ${row.event} → ${data.event}`)
+    if (nextRequestId !== undefined) {
+      detailParts.push(
+        nextRequestId === null
+          ? `Unlinked from Request #${row.requestId}`
+          : `Linked to Request #${nextRequestId}`
+      )
     }
-    if (data.eventDate !== undefined) {
+    if (
+      effectiveRequestId === null &&
+      data.event !== undefined &&
+      data.event.trim() !== row.event
+    ) {
+      detailParts.push(`Event: ${row.event} → ${data.event.trim()}`)
+    }
+    if (effectiveRequestId === null && data.eventDate !== undefined) {
       detailParts.push('Event date updated')
     }
 
@@ -594,7 +776,7 @@ export const updateAlbumFn = createServerFn({ method: 'POST' })
       const { logAlbumActivityByUser } = await import('@/lib/telegram/logging')
       await logAlbumActivityByUser(currentUser.id, {
         albumId: data.albumId,
-        albumTitle: row.title,
+        albumTitle: data.title?.trim() || row.title,
         action: 'updated',
         details: detailParts,
       })
@@ -657,7 +839,12 @@ export const claimEditAccessFn = createServerFn({ method: 'POST' })
     if (row.ownerUserId !== currentUser.id) {
       await database
         .insert(albumMember)
-        .values({ id: newId(12), albumId: row.id, userId: currentUser.id })
+        .values({
+          id: newId(12),
+          albumId: row.id,
+          userId: currentUser.id,
+          coAuthorApproved: false,
+        })
         .onConflictDoNothing()
 
       await database

@@ -3,8 +3,10 @@ import { stringArrayParam } from '@/lib/search-params'
 import type { AdminAlbumSearchSchema } from '@/lib/search-params'
 import type { PaginationMeta } from '@/lib/pagination'
 import type { TombstoneReason } from '@/lib/albums/tombstone'
+import type { PhotoRequestStatus } from '@/lib/requests/status'
 import type { AssignedRole, SystemRole } from '@/lib/roles/permissions'
 import type { CountWarning } from './count-warning'
+import type { AlbumReviewStatus } from './review'
 import type { AlbumStatus } from './status'
 
 export const ALBUM_CREATE_MIN_CLEARANCE = 3
@@ -41,16 +43,48 @@ export const AlbumIdSchema = z.object({
 export const CreateAlbumSchema = z.object({
   title: z.string().min(1, 'Title is required').max(200),
   description: z.string().max(1000).optional().default(''),
-  event: z.string().min(1, 'Event is required').max(200),
-  eventDate: z.string().min(1, 'Event date is required'),
+  event: z.string().max(200).optional().default(''),
+  eventDate: z.string().optional().default(''),
+  requestId: z.number().int().positive().nullable().optional(),
 })
 
 export const UpdateAlbumSchema = z.object({
   albumId: z.string(),
   title: z.string().min(1, 'Title is required').max(200).optional(),
   description: z.string().max(1000).optional(),
-  event: z.string().min(1, 'Event is required').max(200).optional(),
-  eventDate: z.string().min(1, 'Event date is required').optional(),
+  event: z.string().max(200).optional(),
+  eventDate: z.string().optional(),
+  requestId: z.number().int().positive().nullable().optional(),
+})
+
+export const ApproveAlbumSchema = z.object({
+  albumId: z.string().min(1),
+})
+
+export const PublishAlbumSchema = z.object({
+  albumId: z.string().min(1),
+  listed: z.boolean(),
+  countsTowardSemesterTotal: z.boolean(),
+  confirmedCoAuthorIds: z.array(z.string()).default([]),
+  postToTelegram: z.boolean().default(false),
+  telegramText: z
+    .string()
+    .trim()
+    .max(4000, 'Post text must be 4000 characters or fewer.')
+    .optional(),
+})
+
+export const RequestAlbumRevisionSchema = z.object({
+  albumId: z.string().min(1),
+  feedback: z
+    .string()
+    .trim()
+    .min(1, 'Enter feedback for the authors.')
+    .max(2000, 'Feedback must be 2000 characters or fewer.'),
+  revisionDeadline: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Invalid deadline date.')
+    .optional(),
 })
 
 export const ClaimEditAccessSchema = z.object({
@@ -114,22 +148,14 @@ export const CreateUploadSessionsSchema = z.object({
 
 export type AlbumAccessLevel = 'none' | 'owner' | 'editor' | 'manager'
 
-/**
- * Health of the Google Drive folder behind an album.
- * - `ok`: folder exists and is usable.
- * - `trashed`: folder is in the Drive bin — uploads are blocked and a warning links to it.
- * - `missing`: folder was permanently deleted — a warning links to it and an admin can delete the album.
- */
 export type AlbumFolderState =
   import('@/lib/google/google-drive').DriveFolderState
 
 export interface AlbumAuthor {
   id: string
   name: string
-  /**
-   * Telegram @username, used when composing a share message ("by @user").
-   */
   telegramUsername: string | null
+  coAuthorApproved?: boolean
 }
 
 export interface AlbumPhotoExif {
@@ -144,11 +170,6 @@ export interface AlbumPhotoExif {
   whiteBalance?: string
 }
 
-/**
- * What a grid needs of one photo. Album pages ship one per photo, so it stays
- * this small: the image URLs come from `albumPhotoUrls(id)` and the rest is
- * fetched as `AlbumPhotoDetails` when the details panel opens.
- */
 export interface AlbumPhoto {
   id: string
   name: string
@@ -177,6 +198,15 @@ export interface AlbumSummary {
   coAuthorCount: number
   authors: AlbumAuthor[]
   heartCount: number
+  requestId: number | null
+  requestEventName: string | null
+  reviewStatus: AlbumReviewStatus
+  reviewFeedback: string | null
+  reviewedAt: string | null
+  listed: boolean
+  countsTowardSemesterTotal: boolean
+  publicationDecidedAt: string | null
+  postedAt: string | null
 }
 
 export interface AlbumStorage {
@@ -204,6 +234,14 @@ export interface AdminAlbumRow {
   scheduledDeletionAt: string | null
   status: AlbumStatus
   storage: AlbumStorage
+  requestId: number | null
+  requestEventName: string | null
+  reviewStatus: AlbumReviewStatus
+  reviewFeedback: string | null
+  listed: boolean
+  countsTowardSemesterTotal: boolean
+  publicationDecidedAt: string | null
+  postedAt: string | null
 }
 
 export interface AdminAlbumListResponse {
@@ -217,6 +255,7 @@ export interface AlbumAuthorRow {
   email: string
   image: string | null
   authorRole: 'owner' | 'co-author'
+  coAuthorApproved: boolean
   role: SystemRole | null
   roles: AssignedRole[]
   status: string | null
@@ -225,26 +264,63 @@ export interface AlbumAuthorRow {
   telegramLinked: boolean
 }
 
+export interface LinkableRequestOption {
+  id: number
+  eventName: string
+  organization: string
+  eventDate: string
+  status: PhotoRequestStatus
+}
+
+export interface ReviewQueueItem {
+  id: string
+  title: string
+  description: string
+  event: string
+  eventDate: string
+  coverUrl: string | null
+  photoCount: number
+  ownerUserId: string
+  ownerName: string
+  authors: AlbumAuthor[]
+  requestId: number | null
+  requestEventName: string | null
+  requestIsOpen: boolean
+  currentDeadline: string | null
+  reviewStatus: AlbumReviewStatus
+  reviewFeedback: string | null
+  reviewedAt: string | null
+  listed: boolean
+  countsTowardSemesterTotal: boolean
+  publicationDecidedAt: string | null
+  postedAt: string | null
+  createdAt: string
+  canApprove: boolean
+}
+
+export interface ReviewQueueResponse {
+  awaitingReview: ReviewQueueItem[]
+  readyToPublish: ReviewQueueItem[]
+  recentlyPublished: ReviewQueueItem[]
+  publicChannelId: string | null
+}
+
 export interface AlbumDetail extends AlbumSummary {
   photos: AlbumPhoto[]
   photoBytes: number
   access: AlbumAccessLevel
   editShareToken: string | null
-  /**
-   * Health of the album's Google Drive folder. `missing` means the folder was
-   * permanently deleted in Drive, `trashed` means it is sitting in the bin.
-   */
   folderState: AlbumFolderState
   rescuedAt: string | null
   scheduledDeletionAt: string | null
   status: AlbumStatus
   storage: AlbumStorage
   tombstone: { reason: TombstoneReason; deletedAt: string } | null
-  /**
-   * Fewer photos listed than a volume expects. Only set for the album owner
-   * and admins; the volume link and holder inside only for admins.
-   */
   countWarning: CountWarning | null
+  reviewedByName: string | null
+  postedByName: string | null
+  requestIsOpen: boolean
+  currentDeadline: string | null
 }
 
 export type UploadSessionResult =

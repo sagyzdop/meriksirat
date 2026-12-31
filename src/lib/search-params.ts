@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { ALBUM_REVIEW_STATUSES } from '@/lib/albums/review'
 import { ALBUM_STATUSES } from '@/lib/albums/status'
 
 /**
@@ -80,6 +81,7 @@ export const ADMIN_ALBUM_SORT_FIELDS = [
 export const AdminAlbumFiltersShape = {
   search: z.string().optional(),
   status: stringArrayParam(z.enum(ALBUM_STATUSES)),
+  reviewStatus: stringArrayParam(z.enum(ALBUM_REVIEW_STATUSES)),
   storage: stringArrayParam(z.enum(['buffer', 'flamekeeper'])),
   startDate: dateOnlyParam,
   endDate: dateOnlyParam,

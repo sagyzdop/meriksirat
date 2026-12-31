@@ -1,6 +1,16 @@
-import { eq } from 'drizzle-orm'
+import { and, eq, inArray } from 'drizzle-orm'
 import type { Database } from '@/db'
-import { album, albumMember, flamekeeper, user, volume } from '@/db/schema'
+import {
+  album,
+  albumMember,
+  flamekeeper,
+  photoRequest,
+  requestPhotographer,
+  user,
+  volume,
+} from '@/db/schema'
+import { isRequestOpen } from '@/lib/requests/status'
+import { formatUserDisplayName } from '@/lib/utils'
 import { planCountWarning } from './count-warning'
 import { listingBytes, listingPhotos } from './listing'
 import type { ListingFile } from './listing'
@@ -32,7 +42,11 @@ export async function buildAlbumCore(
   database: Database,
   row: AlbumRecord
 ): Promise<Record<string, unknown>> {
-  const [owner, members] = await Promise.all([
+  const staffIds = [row.reviewedBy, row.postedBy].filter(
+    (id): id is string => !!id
+  )
+
+  const [owner, members, linkedRequest, staffUsers] = await Promise.all([
     database
       .select({ name: user.name, telegramUsername: user.telegramUsername })
       .from(user)
@@ -43,11 +57,38 @@ export async function buildAlbumCore(
         userId: albumMember.userId,
         name: user.name,
         telegramUsername: user.telegramUsername,
+        coAuthorApproved: albumMember.coAuthorApproved,
       })
       .from(albumMember)
       .innerJoin(user, eq(albumMember.userId, user.id))
       .where(eq(albumMember.albumId, row.id))
       .all(),
+    row.requestId
+      ? database
+          .select({
+            id: photoRequest.id,
+            eventName: photoRequest.eventName,
+            defaultDeadline: photoRequest.defaultDeadline,
+            cancelledAt: photoRequest.cancelledAt,
+            completedAt: photoRequest.completedAt,
+            rejectedAt: photoRequest.rejectedAt,
+          })
+          .from(photoRequest)
+          .where(eq(photoRequest.id, row.requestId))
+          .get()
+      : Promise.resolve(undefined),
+    staffIds.length > 0
+      ? database
+          .select({
+            id: user.id,
+            name: user.name,
+            firstName: user.firstName,
+            lastName: user.lastName,
+          })
+          .from(user)
+          .where(inArray(user.id, staffIds))
+          .all()
+      : Promise.resolve([]),
   ])
 
   const authors: AlbumAuthor[] = [
@@ -55,13 +96,42 @@ export async function buildAlbumCore(
       id: row.ownerUserId,
       name: owner?.name ?? 'Unknown',
       telegramUsername: owner?.telegramUsername ?? null,
+      coAuthorApproved: true,
     },
     ...members.map((m) => ({
       id: m.userId,
       name: m.name,
       telegramUsername: m.telegramUsername,
+      coAuthorApproved: m.coAuthorApproved,
     })),
   ]
+
+  let currentDeadline: string | null = null
+  if (linkedRequest) {
+    const authorIds = authors.map((a) => a.id)
+    const slots =
+      authorIds.length > 0
+        ? await database
+            .select({ deadline: requestPhotographer.deadline })
+            .from(requestPhotographer)
+            .where(
+              and(
+                eq(requestPhotographer.requestId, linkedRequest.id),
+                eq(requestPhotographer.status, 'assigned'),
+                inArray(requestPhotographer.photographerUserId, authorIds)
+              )
+            )
+            .all()
+        : []
+    const effective =
+      slots.find((s) => s.deadline !== null)?.deadline ??
+      linkedRequest.defaultDeadline
+    currentDeadline = effective.toISOString()
+  }
+
+  const staffMap = new Map(
+    staffUsers.map((u) => [u.id, formatUserDisplayName(u)])
+  )
 
   return {
     id: row.id,
@@ -75,6 +145,23 @@ export async function buildAlbumCore(
     updatedAt: row.updatedAt.toISOString(),
     coAuthorCount: members.length,
     authors,
+    requestId: row.requestId ?? null,
+    requestEventName: linkedRequest?.eventName ?? null,
+    requestIsOpen: linkedRequest ? isRequestOpen(linkedRequest) : false,
+    currentDeadline,
+    reviewStatus: row.reviewStatus,
+    reviewFeedback: row.reviewFeedback ?? null,
+    reviewedAt: row.reviewedAt ? row.reviewedAt.toISOString() : null,
+    reviewedByName: row.reviewedBy
+      ? (staffMap.get(row.reviewedBy) ?? null)
+      : null,
+    listed: row.listed,
+    countsTowardSemesterTotal: row.countsTowardSemesterTotal,
+    publicationDecidedAt: row.publicationDecidedAt
+      ? row.publicationDecidedAt.toISOString()
+      : null,
+    postedAt: row.postedAt ? row.postedAt.toISOString() : null,
+    postedByName: row.postedBy ? (staffMap.get(row.postedBy) ?? null) : null,
   }
 }
 
@@ -195,5 +282,20 @@ export function buildTombstoneDetail(row: AlbumRecord): AlbumDetail {
       deletedAt: (row.deletedAt ?? row.updatedAt).toISOString(),
     },
     countWarning: null,
+    requestId: row.requestId ?? null,
+    requestEventName: null,
+    requestIsOpen: false,
+    currentDeadline: null,
+    reviewStatus: row.reviewStatus,
+    reviewFeedback: row.reviewFeedback ?? null,
+    reviewedAt: row.reviewedAt ? row.reviewedAt.toISOString() : null,
+    reviewedByName: null,
+    listed: row.listed,
+    countsTowardSemesterTotal: row.countsTowardSemesterTotal,
+    publicationDecidedAt: row.publicationDecidedAt
+      ? row.publicationDecidedAt.toISOString()
+      : null,
+    postedAt: row.postedAt ? row.postedAt.toISOString() : null,
+    postedByName: null,
   }
 }

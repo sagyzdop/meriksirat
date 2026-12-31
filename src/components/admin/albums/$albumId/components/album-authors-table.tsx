@@ -47,6 +47,17 @@ export function AlbumAuthorsTable({ authors }: { authors: AlbumAuthorRow[] }) {
                       <Badge variant="secondary">
                         {author.authorRole === 'owner' ? 'Owner' : 'Co-author'}
                       </Badge>
+                      {author.authorRole === 'co-author' && (
+                        <Badge
+                          variant={
+                            author.coAuthorApproved ? 'secondary' : 'outline'
+                          }
+                        >
+                          {author.coAuthorApproved
+                            ? 'Confirmed'
+                            : 'Unconfirmed'}
+                        </Badge>
+                      )}
                     </span>
                     <span className="text-sm text-muted-foreground">
                       {author.email}

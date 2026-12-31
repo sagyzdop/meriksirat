@@ -48,6 +48,7 @@ interface AlbumManagerProps {
   album: AlbumDetail
   currentUserId?: string
   isAdmin?: boolean
+  canManageOrReview?: boolean
   onChanged: () => void
   onRefreshed: (detail: AlbumDetail | null) => void
   onDeleted: () => void
@@ -58,6 +59,7 @@ export function AlbumManager({
   album,
   currentUserId,
   isAdmin = false,
+  canManageOrReview = false,
   onChanged,
   onRefreshed,
   onDeleted,
@@ -102,6 +104,7 @@ export function AlbumManager({
           eventDate: values.eventDate
             ? toDateOnlyString(values.eventDate)
             : undefined,
+          requestId: values.requestId,
         },
       })
       toast.success('Album updated')
@@ -365,6 +368,9 @@ export function AlbumManager({
         open={editOpen}
         onOpenChange={setEditOpen}
         busy={busy}
+        canManageOrReview={
+          isAdmin || canManageOrReview || album.access === 'manager'
+        }
         onSave={handleUpdate}
       />
 

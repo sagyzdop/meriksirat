@@ -1,4 +1,5 @@
 import type { AdminAlbumRow } from '@/lib/albums/types'
+import type { AlbumReviewStatus } from '@/lib/albums/review'
 import type { AlbumStatus } from '@/lib/albums/status'
 
 export type AlbumBulkAction =
@@ -10,6 +11,7 @@ export type AlbumBulkAction =
 export interface AlbumTableFilters {
   search?: string
   status?: AlbumStatus[]
+  reviewStatus?: AlbumReviewStatus[]
   storage?: ('buffer' | 'flamekeeper')[]
   startDate?: string
   endDate?: string

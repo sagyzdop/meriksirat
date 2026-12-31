@@ -56,6 +56,14 @@ function toRow(
     scheduledDeletionAt: album.scheduledDeletionAt,
     status: album.status,
     storage: album.storage,
+    requestId: album.requestId,
+    requestEventName: album.requestEventName,
+    reviewStatus: album.reviewStatus,
+    reviewFeedback: album.reviewFeedback,
+    listed: album.listed,
+    countsTowardSemesterTotal: album.countsTowardSemesterTotal,
+    publicationDecidedAt: album.publicationDecidedAt,
+    postedAt: album.postedAt,
   }
 }
 

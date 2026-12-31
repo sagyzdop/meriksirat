@@ -12,7 +12,7 @@ import {
 } from 'drizzle-orm'
 import type { SQL } from 'drizzle-orm'
 import type { Database } from '@/db'
-import { album, albumMember, user } from '@/db/schema'
+import { album, albumMember, photoRequest, user } from '@/db/schema'
 import { chunk } from '@/lib/utils'
 import type {
   AlbumAuthor,
@@ -25,6 +25,7 @@ import { albumCoverUrl } from './urls'
 type Ownership = 'owner' | 'co-author'
 
 type AlbumRowWithAuthors = typeof album.$inferSelect & {
+  requestEventName: string | null
   owner: AlbumAuthor | null
   members: { user: AlbumAuthor | null }[]
 }
@@ -67,20 +68,22 @@ function toAlbumSummary(
             id: row.owner.id,
             name: row.owner.name,
             telegramUsername: row.owner.telegramUsername,
+            coAuthorApproved: true,
           },
         ]
       : []),
     ...(row.members ?? [])
-      .map((m) =>
+      .map((m): AlbumAuthor | null =>
         m.user
           ? {
               id: m.user.id,
               name: m.user.name,
               telegramUsername: m.user.telegramUsername,
+              coAuthorApproved: m.user.coAuthorApproved,
             }
           : null
       )
-      .filter((a): a is AlbumAuthor => !!a),
+      .filter((a): a is AlbumAuthor => a !== null),
   ]
   return {
     id: row.id,
@@ -100,6 +103,17 @@ function toAlbumSummary(
     coAuthorCount: (row.members ?? []).length,
     authors,
     heartCount: row.heartCount,
+    requestId: row.requestId ?? null,
+    requestEventName: row.requestEventName ?? null,
+    reviewStatus: row.reviewStatus,
+    reviewFeedback: row.reviewFeedback ?? null,
+    reviewedAt: row.reviewedAt ? row.reviewedAt.toISOString() : null,
+    listed: row.listed,
+    countsTowardSemesterTotal: row.countsTowardSemesterTotal,
+    publicationDecidedAt: row.publicationDecidedAt
+      ? row.publicationDecidedAt.toISOString()
+      : null,
+    postedAt: row.postedAt ? row.postedAt.toISOString() : null,
   }
 }
 
@@ -161,19 +175,19 @@ export async function listAlbumsPaginated({
   const albumRows = await database
     .select({
       ...getTableColumns(album),
+      requestEventName: photoRequest.eventName,
       ownerId: user.id,
       ownerName: user.name,
       ownerTelegramUsername: user.telegramUsername,
     })
     .from(album)
     .leftJoin(user, eq(album.ownerUserId, user.id))
+    .leftJoin(photoRequest, eq(album.requestId, photoRequest.id))
     .where(where)
     .orderBy(desc(album.createdAt), desc(album.id))
     .limit(limit + 1)
     .all()
 
-  // A page can carry limit + 1 (up to 101) ids and D1 caps bound parameters
-  // at 100/query, so the ids are sent in chunks of 100.
   const albumIds = albumRows.map((r) => r.id)
   const memberRows = (
     await Promise.all(
@@ -184,6 +198,7 @@ export async function listAlbumsPaginated({
             userId: user.id,
             userName: user.name,
             userTelegramUsername: user.telegramUsername,
+            coAuthorApproved: albumMember.coAuthorApproved,
           })
           .from(albumMember)
           .innerJoin(user, eq(albumMember.userId, user.id))
@@ -207,6 +222,7 @@ export async function listAlbumsPaginated({
           id: r.ownerId,
           name: r.ownerName,
           telegramUsername: r.ownerTelegramUsername,
+          coAuthorApproved: true,
         }
       : null,
     members: (membersByAlbum.get(r.id) || []).map((m) => ({
@@ -215,6 +231,7 @@ export async function listAlbumsPaginated({
             id: m.userId,
             name: m.userName,
             telegramUsername: m.userTelegramUsername,
+            coAuthorApproved: m.coAuthorApproved,
           }
         : null,
     })),

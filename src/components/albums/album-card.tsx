@@ -14,6 +14,7 @@ import { useAlbumHearts } from '@/lib/favorites/use-album-hearts'
 import { albumCoverSrcSet } from '@/lib/albums/urls'
 import { albumStorageWarning } from '@/lib/albums/warning'
 import { AlbumHeartButton } from './album-heart-button'
+import { AlbumReviewBadge } from './album-review-badge'
 import { PhotoImage } from './photo-image'
 
 const ALBUM_CARD_SIZES =
@@ -63,15 +64,32 @@ export function AlbumCard({ album, showWarning }: AlbumCardProps) {
             <Images className="text-muted-foreground/50 size-10" />
           </div>
         )}
-        {showWarning && albumStorageWarning(album.eventDate, new Date()) && (
-          <Badge
-            variant="secondary"
-            className="absolute top-2 left-2"
-            title="Over 2 years old; may be deleted if storage runs low"
-          >
-            2+ years
-          </Badge>
-        )}
+        <div className="absolute top-2 left-2 flex flex-wrap gap-1.5">
+          {showWarning && (
+            <AlbumReviewBadge
+              status={album.reviewStatus}
+              className="bg-background/90 backdrop-blur-xs"
+            />
+          )}
+          {showWarning &&
+            album.reviewStatus === 'approved' &&
+            !album.listed && (
+              <Badge
+                variant="secondary"
+                className="bg-background/90 backdrop-blur-xs"
+              >
+                Unlisted
+              </Badge>
+            )}
+          {showWarning && albumStorageWarning(album.eventDate, new Date()) && (
+            <Badge
+              variant="secondary"
+              title="Over 2 years old; may be deleted if storage runs low"
+            >
+              2+ years
+            </Badge>
+          )}
+        </div>
       </div>
 
       <CardHeader>

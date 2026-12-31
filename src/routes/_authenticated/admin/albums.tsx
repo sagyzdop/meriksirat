@@ -11,6 +11,8 @@ export const Route = createFileRoute('/_authenticated/admin/albums')({
       !hasAnyPermission(context.adminUser, [
         'canManageAlbums',
         'canManageStorage',
+        'canReviewAlbums',
+        'canApprovePublication',
       ])
     ) {
       throw new UserError('Page not found')
