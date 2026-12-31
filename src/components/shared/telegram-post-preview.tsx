@@ -14,13 +14,13 @@ function SpoilerSpan({ children }: { children: React.ReactNode }) {
       onClick={() => setRevealed((r) => !r)}
       title={revealed ? 'Click to hide spoiler' : 'Click to reveal spoiler'}
       className={cn(
-        'inline rounded px-1 py-0.5 text-left transition-all',
+        'inline rounded px-1 py-0.5 text-left transition-colors',
         revealed
           ? 'bg-muted/80 text-foreground'
-          : 'bg-foreground/20 text-transparent blur-[3px] select-none hover:bg-foreground/25'
+          : 'bg-muted-foreground/35 select-none hover:bg-muted-foreground/45'
       )}
     >
-      {children}
+      <span className={cn(!revealed && 'invisible')}>{children}</span>
     </button>
   )
 }
@@ -41,6 +41,24 @@ function renderNodes(
           className="text-info underline decoration-info/60 underline-offset-2 break-all"
         >
           {node.url}
+        </span>
+      )
+    }
+    if (node.type === 'mention') {
+      return (
+        <span key={key} className="text-info">
+          {node.handle}
+        </span>
+      )
+    }
+    if (node.type === 'anchor') {
+      return (
+        <span
+          key={key}
+          title={node.href}
+          className="text-info underline decoration-info/60 underline-offset-2"
+        >
+          {renderNodes(node.children, key)}
         </span>
       )
     }

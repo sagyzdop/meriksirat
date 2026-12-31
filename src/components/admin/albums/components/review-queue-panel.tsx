@@ -18,6 +18,7 @@ import {
 } from '@/components/albums/album-review-dialogs'
 import { formatUtcDate } from '@/lib/format'
 import type { ReviewQueueItem } from '@/lib/albums/types'
+import { formatTelegramUsername } from '@/lib/utils'
 
 interface ReviewQueuePanelProps {
   mode: 'review' | 'publish'
@@ -155,7 +156,9 @@ function QueueRowCard({
   showPublicationBadges?: boolean
   action: React.ReactNode
 }) {
-  const authorNames = item.authors.map((a) => a.name).join(', ')
+  const authorNames = item.authors
+    .map((a) => formatTelegramUsername(a.telegramUsername) ?? a.name)
+    .join(', ')
 
   return (
     <div className="flex flex-col gap-3 rounded-lg border bg-card p-4 sm:flex-row sm:items-center sm:justify-between">

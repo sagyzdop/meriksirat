@@ -68,6 +68,7 @@ function toAlbumSummary(
             id: row.owner.id,
             name: row.owner.name,
             telegramUsername: row.owner.telegramUsername,
+            telegramChatId: row.owner.telegramChatId ?? null,
             coAuthorApproved: true,
           },
         ]
@@ -79,6 +80,7 @@ function toAlbumSummary(
               id: m.user.id,
               name: m.user.name,
               telegramUsername: m.user.telegramUsername,
+              telegramChatId: m.user.telegramChatId ?? null,
               coAuthorApproved: m.user.coAuthorApproved,
             }
           : null
@@ -179,6 +181,7 @@ export async function listAlbumsPaginated({
       ownerId: user.id,
       ownerName: user.name,
       ownerTelegramUsername: user.telegramUsername,
+      ownerTelegramChatId: user.telegramChatId,
     })
     .from(album)
     .leftJoin(user, eq(album.ownerUserId, user.id))
@@ -198,6 +201,7 @@ export async function listAlbumsPaginated({
             userId: user.id,
             userName: user.name,
             userTelegramUsername: user.telegramUsername,
+            userTelegramChatId: user.telegramChatId,
             coAuthorApproved: albumMember.coAuthorApproved,
           })
           .from(albumMember)
@@ -222,6 +226,7 @@ export async function listAlbumsPaginated({
           id: r.ownerId,
           name: r.ownerName,
           telegramUsername: r.ownerTelegramUsername,
+          telegramChatId: r.ownerTelegramChatId,
           coAuthorApproved: true,
         }
       : null,
@@ -231,6 +236,7 @@ export async function listAlbumsPaginated({
             id: m.userId,
             name: m.userName,
             telegramUsername: m.userTelegramUsername,
+            telegramChatId: m.userTelegramChatId,
             coAuthorApproved: m.coAuthorApproved,
           }
         : null,
