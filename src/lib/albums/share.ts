@@ -54,3 +54,31 @@ export function albumShareText(
   parts.push(albumViewUrl(origin, album.id))
   return parts.join('\n\n')
 }
+
+function escapeTelegramHtml(text: string): string {
+  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+}
+
+export function albumTelegramPostHtml(
+  album: Pick<AlbumSummary, 'id' | 'title' | 'description' | 'authors'>,
+  origin: string
+): string {
+  const parts: string[] = []
+  const title = album.title.trim()
+  if (title) parts.push(`<b>${escapeTelegramHtml(title)}</b>`)
+
+  const description = album.description?.trim()
+  if (description) {
+    parts.push(`<tg-spoiler>${escapeTelegramHtml(description)}</tg-spoiler>`)
+  }
+
+  if (album.authors.length > 0) {
+    const authors = album.authors
+      .map((a) => (a.telegramUsername ? `@${a.telegramUsername}` : a.name))
+      .join(', ')
+    parts.push(`<i>by ${escapeTelegramHtml(authors)}</i>`)
+  }
+
+  parts.push(albumViewUrl(origin, album.id))
+  return parts.join('\n\n')
+}

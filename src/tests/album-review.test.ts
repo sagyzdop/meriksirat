@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { albumTelegramPostHtml } from '@/lib/albums/share'
 import { ApproveAlbumSchema, PublishAlbumSchema } from '@/lib/albums/types'
 import { CompleteRequestSchema } from '@/lib/requests/types'
 import {
@@ -191,5 +192,49 @@ describe('QT vs Internal schemas', () => {
       requestId: 104,
       countsTowardSemesterTotal: true,
     })
+  })
+})
+
+describe('albumTelegramPostHtml', () => {
+  it('formats title bold, description spoiler, authors italic, and bare link', () => {
+    const html = albumTelegramPostHtml(
+      {
+        id: 'abc123',
+        title: 'NU Spring <Hackathon> & Gala',
+        description: 'Photos from C2 & atrium',
+        authors: [
+          { id: 'u1', name: 'Amina Nur', telegramUsername: 'amina_n' },
+          { id: 'u2', name: 'Dana <S>', telegramUsername: null },
+        ],
+      },
+      'https://nuimg.sagyzdop.com'
+    )
+    expect(html).toBe(
+      [
+        '<b>NU Spring &lt;Hackathon&gt; &amp; Gala</b>',
+        '<tg-spoiler>Photos from C2 &amp; atrium</tg-spoiler>',
+        '<i>by @amina_n, Dana &lt;S&gt;</i>',
+        'https://nuimg.sagyzdop.com/albums/abc123',
+      ].join('\n\n')
+    )
+  })
+
+  it('omits the spoiler section when description is empty', () => {
+    const html = albumTelegramPostHtml(
+      {
+        id: 'xyz789',
+        title: 'Campus Walk',
+        description: '   ',
+        authors: [{ id: 'u1', name: 'Timur', telegramUsername: 'timur' }],
+      },
+      'https://nuimg.sagyzdop.com'
+    )
+    expect(html).toBe(
+      [
+        '<b>Campus Walk</b>',
+        '<i>by @timur</i>',
+        'https://nuimg.sagyzdop.com/albums/xyz789',
+      ].join('\n\n')
+    )
   })
 })
