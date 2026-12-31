@@ -91,6 +91,8 @@ export interface RequestSummary {
   createdAt: string
   completedAt: string | null
   completedByName: string | null
+  countsTowardSemesterTotal: boolean
+  hasApprovedAlbum: boolean
   rejectedAt: string | null
   rejectedByName: string | null
   rejectionReason: string | null
@@ -158,6 +160,11 @@ export type MyRequestFilters = z.infer<typeof MyRequestFiltersSchema>
 
 export const RequestIdSchema = z.object({
   requestId: z.number().int().positive(),
+})
+
+export const CompleteRequestSchema = z.object({
+  requestId: z.number().int().positive(),
+  countsTowardSemesterTotal: z.boolean().optional().default(false),
 })
 
 export const RejectRequestSchema = z.object({

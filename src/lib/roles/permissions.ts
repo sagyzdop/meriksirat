@@ -81,7 +81,7 @@ export const PERMISSION_DEFINITIONS: readonly PermissionDefinition[] = [
     key: 'canManageRequests',
     label: 'Manage requests',
     description:
-      'Manage photography requests, photographers, deadlines, closing/reopening and overdue alerts.',
+      'Manage photography requests, photographers, deadlines, closing/reopening (including off-platform semester credit), and overdue alerts.',
     group: 'requests',
   },
   {

@@ -745,6 +745,11 @@ export const photoRequest = sqliteTable(
     completedBy: text('completed_by').references(() => user.id, {
       onDelete: 'set null',
     }),
+    countsTowardSemesterTotal: integer('counts_toward_semester_total', {
+      mode: 'boolean',
+    })
+      .default(false)
+      .notNull(),
     rejectedAt: integer('rejected_at', { mode: 'timestamp_ms' }),
     rejectedBy: text('rejected_by').references(() => user.id, {
       onDelete: 'set null',
