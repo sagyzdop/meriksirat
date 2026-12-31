@@ -19,7 +19,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
 import { useAsyncAction } from '@/hooks/use-async-action'
 import {
-  albumShareText,
+  albumTelegramPostHtml,
   approveAlbumFn,
   defaultCountsTowardSemesterTotal,
   defaultRevisionDeadlineIso,
@@ -288,13 +288,13 @@ export function PublishAlbumDialog({
     setPostToTelegram(false)
     const origin = getShareOrigin()
     setTelegramText(
-      albumShareText(
+      albumTelegramPostHtml(
         {
           id: album.id,
           title: album.title,
           description: album.description,
           authors: album.authors,
-        } as Parameters<typeof albumShareText>[0],
+        },
         origin
       )
     )
@@ -484,6 +484,10 @@ export function PublishAlbumDialog({
                 rows={6}
                 maxLength={4000}
               />
+              <p className="text-xs text-muted-foreground">
+                Sent with Telegram HTML formatting ({'<b>bold</b>'},{' '}
+                {'<i>italic</i>'}, {'<tg-spoiler>spoiler</tg-spoiler>'}).
+              </p>
             </div>
           )}
         </div>
