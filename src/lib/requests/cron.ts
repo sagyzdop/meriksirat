@@ -49,6 +49,21 @@ const openParentRequest = sql`exists (
     and pr.rejected_at is null
 )`
 
+const noSubmittedLinkedAlbum = sql`not exists (
+  select 1 from album a
+  where a.request_id = ${requestPhotographer.requestId}
+    and a.deleted_at is null
+    and a.review_status in ('awaiting_review', 'approved')
+    and (
+      a.owner_user_id = ${requestPhotographer.photographerUserId}
+      or exists (
+        select 1 from album_member am
+        where am.album_id = a.id
+          and am.user_id = ${requestPhotographer.photographerUserId}
+      )
+    )
+)`
+
 async function getOverdueNotificationRecipients(
   database: ReturnType<typeof db>
 ) {
@@ -94,7 +109,8 @@ export async function sendRequestDeadlineReminders(
         isNull(photoRequest.cancelledAt),
         isNull(photoRequest.completedAt),
         isNull(photoRequest.rejectedAt),
-        isNull(user.bannedAt)
+        isNull(user.bannedAt),
+        noSubmittedLinkedAlbum
       )
     )
 
@@ -144,7 +160,8 @@ export async function sendRequestDeadlineReminders(
               eq(requestPhotographer.id, row.slot.id),
               eq(requestPhotographer.status, 'assigned'),
               isNull(requestPhotographer.reminder3dSentAt),
-              openParentRequest
+              openParentRequest,
+              noSubmittedLinkedAlbum
             )
           )
           .returning({ id: requestPhotographer.id })
@@ -179,7 +196,8 @@ export async function sendRequestDeadlineReminders(
               eq(requestPhotographer.id, row.slot.id),
               eq(requestPhotographer.status, 'assigned'),
               isNull(requestPhotographer.reminderDueDaySentAt),
-              openParentRequest
+              openParentRequest,
+              noSubmittedLinkedAlbum
             )
           )
           .returning({ id: requestPhotographer.id })
@@ -214,7 +232,8 @@ export async function sendRequestDeadlineReminders(
               eq(requestPhotographer.id, row.slot.id),
               eq(requestPhotographer.status, 'assigned'),
               isNull(requestPhotographer.reminderOverdueSentAt),
-              openParentRequest
+              openParentRequest,
+              noSubmittedLinkedAlbum
             )
           )
           .returning({ id: requestPhotographer.id })
@@ -254,7 +273,8 @@ export async function sendRequestDeadlineReminders(
                 eq(requestPhotographer.id, row.slot.id),
                 eq(requestPhotographer.status, 'assigned'),
                 isNull(requestPhotographer.overdueInternalNotifiedAt),
-                openParentRequest
+                openParentRequest,
+                noSubmittedLinkedAlbum
               )
             )
           continue

@@ -42,6 +42,11 @@ const ALBUM_ACTIONS = {
   member_added: '➕ Editor joined',
   member_removed: '➖ Editor removed',
   token_rotated: '🔄 Share link reset',
+  submitted_for_review: '📤 Album submitted for review',
+  approved: '✅ Album approved',
+  revision_requested: '🟠 Revision requested',
+  review_settings_updated: '⚙️ Album review settings updated',
+  posted_to_telegram: '📣 Album posted to Telegram',
 } as const
 
 export type AlbumLogAction = keyof typeof ALBUM_ACTIONS

@@ -251,6 +251,38 @@ describe('formatAlbumLog', () => {
       ].join('\n')
     )
   })
+
+  it('formats review and Telegram posting actions', () => {
+    expect(
+      formatAlbumLog({ ...album, action: 'submitted_for_review' })
+    ).toContain('📤 Album submitted for review by Aida Nurlanova (@aida_n)')
+
+    const approved = formatAlbumLog({
+      ...album,
+      action: 'approved',
+      details: ['Listed: yes', 'Counts toward semester: yes'],
+    })
+    expect(approved).toContain('✅ Album approved by Aida Nurlanova (@aida_n)')
+    expect(approved).toContain('Listed: yes')
+
+    const revision = formatAlbumLog({
+      ...album,
+      action: 'revision_requested',
+      details: ['Feedback: Straighten horizons'],
+    })
+    expect(revision).toContain(
+      '🟠 Revision requested by Aida Nurlanova (@aida_n)'
+    )
+    expect(revision).toContain('Feedback: Straighten horizons')
+
+    expect(
+      formatAlbumLog({ ...album, action: 'review_settings_updated' })
+    ).toContain('⚙️ Album review settings updated by Aida Nurlanova (@aida_n)')
+
+    expect(
+      formatAlbumLog({ ...album, action: 'posted_to_telegram' })
+    ).toContain('📣 Album posted to Telegram by Aida Nurlanova (@aida_n)')
+  })
 })
 
 describe('visibleLength', () => {

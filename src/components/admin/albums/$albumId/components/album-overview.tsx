@@ -1,7 +1,9 @@
 import { Table, TableBody } from '@/components/ui/table'
 import { DetailRow } from '@/components/shared/detail-row'
 import { AlbumStatusBadge } from '@/components/albums/album-status-badge'
-import { formatBytes, formatUtcDate } from '@/lib/format'
+import { AlbumReviewBadge } from '@/components/albums/album-review-badge'
+import { Badge } from '@/components/ui/badge'
+import { formatBytes, formatDateTime, formatUtcDate } from '@/lib/format'
 import { albumViewUrl } from '@/lib/albums/share'
 import type { AlbumDetail } from '@/lib/albums/types'
 
@@ -50,6 +52,46 @@ export function AlbumOverview({
           <DetailRow label="Status">
             <AlbumStatusBadge status={album.status} />
           </DetailRow>
+          <DetailRow label="Review">
+            <div className="flex flex-wrap items-center gap-2">
+              <AlbumReviewBadge status={album.reviewStatus} />
+              {album.reviewStatus === 'approved' && (
+                <Badge variant={album.listed ? 'secondary' : 'outline'}>
+                  {album.listed ? 'Listed' : 'Unlisted'}
+                </Badge>
+              )}
+              {album.reviewStatus === 'approved' && (
+                <Badge
+                  variant={
+                    album.countsTowardSemesterTotal ? 'secondary' : 'outline'
+                  }
+                >
+                  {album.countsTowardSemesterTotal
+                    ? 'Counts toward semester'
+                    : 'Excluded from semester'}
+                </Badge>
+              )}
+              {album.postedAt && (
+                <Badge variant="secondary">
+                  Posted {formatDateTime(album.postedAt)}
+                </Badge>
+              )}
+            </div>
+          </DetailRow>
+          {album.requestId !== null && (
+            <DetailRow label="Linked request">
+              #{album.requestId}
+              {album.requestEventName ? ` — ${album.requestEventName}` : ''}
+            </DetailRow>
+          )}
+          {album.reviewFeedback && (
+            <DetailRow
+              label="Revision feedback"
+              valueClassName="whitespace-normal"
+            >
+              {album.reviewFeedback}
+            </DetailRow>
+          )}
           {album.scheduledDeletionAt && (
             <DetailRow label="Deletes on">
               {formatUtcDate(album.scheduledDeletionAt)}

@@ -22,6 +22,10 @@ import { DateRangeFilter } from '@/components/shared/date-range-filter'
 import { ServerDataTablePagination } from '@/components/shared/data-table/server-data-table-pagination'
 import { toDateOnlyString } from '@/lib/format'
 import {
+  ALBUM_REVIEW_STATUSES,
+  ALBUM_REVIEW_STATUS_INFO,
+} from '@/lib/albums/review'
+import {
   ALBUM_STATUSES,
   ALBUM_STATUS_INFO,
   DEFAULT_ALBUM_STATUS_FILTER,
@@ -34,6 +38,11 @@ import type { AlbumTableFilters, OnBulkAction } from './album-table-types'
 const statusOptions = ALBUM_STATUSES.map((value) => ({
   value,
   label: ALBUM_STATUS_INFO[value].label,
+}))
+
+const reviewOptions = ALBUM_REVIEW_STATUSES.map((value) => ({
+  value,
+  label: ALBUM_REVIEW_STATUS_INFO[value].label,
 }))
 
 const storageOptions = [
@@ -121,6 +130,7 @@ export function AlbumDataTable({
     pagination.limit,
     filters.search,
     filters.status,
+    filters.reviewStatus,
     filters.storage,
     filters.startDate,
     filters.endDate,
@@ -145,6 +155,7 @@ export function AlbumDataTable({
   const isFiltered =
     !!filters.search ||
     isStatusFiltered ||
+    !!filters.reviewStatus?.length ||
     !!filters.storage?.length ||
     !!filters.startDate ||
     !!filters.endDate
@@ -162,6 +173,17 @@ export function AlbumDataTable({
             className="h-8 w-full sm:w-[220px] lg:w-[300px]"
           />
           <div className="flex flex-wrap gap-2">
+            <DataTableFacetedFilter
+              title="Review"
+              options={reviewOptions}
+              selectedValues={filters.reviewStatus ?? []}
+              onSelectionChange={(values) =>
+                onFiltersChange({
+                  reviewStatus: values as AlbumTableFilters['reviewStatus'],
+                  page: 1,
+                })
+              }
+            />
             <DataTableFacetedFilter
               title="Status"
               options={statusOptions}
@@ -207,6 +229,7 @@ export function AlbumDataTable({
                   onFiltersChange({
                     search: undefined,
                     status: undefined,
+                    reviewStatus: undefined,
                     storage: undefined,
                     startDate: undefined,
                     endDate: undefined,

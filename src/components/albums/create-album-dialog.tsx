@@ -1,4 +1,5 @@
 import * as React from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { Loader2, Plus } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -11,7 +12,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { useAsyncAction } from '@/hooks/use-async-action'
-import { createAlbumFn } from '@/lib/albums'
+import { albumQueries, createAlbumFn } from '@/lib/albums'
 import { toDateOnlyString } from '@/lib/format'
 import {
   AlbumFormFields,
@@ -24,6 +25,7 @@ const EMPTY: AlbumFormValues = {
   event: '',
   eventDate: undefined,
   description: '',
+  requestId: null,
 }
 
 interface CreateAlbumDialogProps {
@@ -40,11 +42,15 @@ export function CreateAlbumDialog({
   const [values, setValues] = React.useState(EMPTY)
   const { pending, run } = useAsyncAction()
   const [submitted, setSubmitted] = React.useState(false)
+  const { data: linkableRequests = [] } = useQuery({
+    ...albumQueries.linkableRequests(),
+    enabled: open,
+  })
 
   const handleCreate = (e: React.FormEvent) => {
     e.preventDefault()
     const { eventDate } = values
-    if (!eventDate) {
+    if (!eventDate && values.requestId === null) {
       setSubmitted(true)
       return
     }
@@ -54,10 +60,11 @@ export function CreateAlbumDialog({
           title: values.title.trim(),
           description: values.description.trim() || '',
           event: values.event.trim(),
-          eventDate: toDateOnlyString(eventDate),
+          eventDate: eventDate ? toDateOnlyString(eventDate) : '',
+          requestId: values.requestId,
         },
       })
-      toast.success('Album created')
+      toast.success('Album created as draft')
       onOpenChange(false)
       setValues(EMPTY)
       setSubmitted(false)
@@ -67,11 +74,12 @@ export function CreateAlbumDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>New album</DialogTitle>
           <DialogDescription>
-            Creates a photo folder in Google Drive.
+            Creates a draft photo folder in Google Drive. Submit it for review
+            when your photos are ready.
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleCreate} className="space-y-4">
@@ -81,6 +89,7 @@ export function CreateAlbumDialog({
             onChange={(patch) => setValues((v) => ({ ...v, ...patch }))}
             hints
             eventDateError={submitted}
+            linkableRequests={linkableRequests}
           />
           <DialogFooter>
             <Button

@@ -11,6 +11,7 @@ import {
   getPhotoDetailsFn,
   getPublicAlbumsFn,
 } from './functions'
+import { getLinkableRequestsFn, getReviewQueueFn } from './review-functions'
 import type {
   AdminAlbumListInput,
   AdminAlbumListResponse,
@@ -20,6 +21,8 @@ import type {
   AlbumListPage,
   AlbumPhotoDetails,
   AlbumOwnershipFilter,
+  LinkableRequestOption,
+  ReviewQueueResponse,
 } from './types'
 
 export interface AlbumListQueryInput {
@@ -90,5 +93,20 @@ export const albumQueries = {
       staleTime: Infinity,
       queryFn: async (): Promise<AlbumPhotoDetails | null> =>
         (await getPhotoDetailsFn({ data: { albumId, fileId } })) ?? null,
+    }),
+  linkableRequests: () =>
+    queryOptions({
+      queryKey: [...albumQueries.all, 'linkable-requests'],
+      staleTime: 30_000,
+      queryFn: async (): Promise<LinkableRequestOption[]> =>
+        await getLinkableRequestsFn(),
+    }),
+  reviewQueue: () =>
+    queryOptions({
+      queryKey: [...albumQueries.all, 'review-queue'],
+      staleTime: 0,
+      refetchOnWindowFocus: true,
+      queryFn: async (): Promise<ReviewQueueResponse> =>
+        await getReviewQueueFn(),
     }),
 }

@@ -1,8 +1,18 @@
 import * as React from 'react'
 import { useNavigate, useRouter } from '@tanstack/react-router'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { FolderOpen, Images, Share2, TriangleAlert, Users } from 'lucide-react'
-import { Alert, AlertDescription } from '@/components/ui/alert'
+import {
+  CheckCircle2,
+  FolderOpen,
+  Images,
+  Loader2,
+  Send,
+  Share2,
+  TriangleAlert,
+  Users,
+} from 'lucide-react'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -20,12 +30,16 @@ import {
   albumQueries,
   albumShareText,
   albumViewUrl,
+  canApproveAlbum,
+  canSubmitAlbumForReview,
   claimEditAccessFn,
   deletePhotoFn,
   setCoverPhotoFn,
+  submitAlbumForReviewFn,
 } from '@/lib/albums'
 import type { AlbumPhoto } from '@/lib/albums'
 import { getAccessRules } from '@/lib/access/access-rules'
+import { hasAnyPermission, hasPermission } from '@/lib/roles'
 import { useAlbumFavorites } from '@/lib/favorites/use-album-favorites'
 import { useAlbumHearts } from '@/lib/favorites/use-album-hearts'
 import { useUploads, revealUploadDetails } from '@/lib/albums/upload-manager'
@@ -35,6 +49,11 @@ import { tombstoneCopy } from '@/lib/albums/tombstone'
 import type { UserProfile } from '@/lib/user/types'
 import { AlbumHeartButton } from '@/components/albums/album-heart-button'
 import { AlbumManager } from '@/components/albums/album-manager'
+import { AlbumReviewBadge } from '@/components/albums/album-review-badge'
+import {
+  PublishAlbumDialog,
+  ReviewAlbumDialog,
+} from '@/components/albums/album-review-dialogs'
 import { AlbumStatusBadge } from '@/components/albums/album-status-badge'
 import { AlbumStatusLegend } from '@/components/albums/album-status-legend'
 import { AlbumStorageBadge } from '@/components/albums/album-storage-badge'
@@ -59,9 +78,25 @@ export function AlbumPage({ albumId, edit, authUser }: AlbumPageProps) {
   const queryClient = useQueryClient()
   const goBack = useBackNavigation('/albums')
   const { run } = useAsyncAction()
+  const { pending: submittingReview, run: runSubmitReview } = useAsyncAction()
   const { data: session } = authClient.useSession()
+  const [reviewOpen, setReviewOpen] = React.useState(false)
+  const [postOpen, setPostOpen] = React.useState(false)
 
   const { data: album, isLoading } = useQuery(albumQueries.detail(albumId))
+  const canReviewAlbums = hasPermission(authUser, 'canReviewAlbums')
+  const canApprovePublication = hasPermission(authUser, 'canApprovePublication')
+  const canManageOrReview = hasAnyPermission(authUser, [
+    'canManageAlbums',
+    'canReviewAlbums',
+    'canManageRequests',
+  ])
+
+  const { data: queueData } = useQuery({
+    ...albumQueries.reviewQueue(),
+    enabled: canApprovePublication && postOpen,
+  })
+
   const canFavorite = authUser
     ? getAccessRules({
         isMember: authUser.isMember,
@@ -125,6 +160,7 @@ export function AlbumPage({ albumId, edit, authUser }: AlbumPageProps) {
 
   const isLoggedIn = !!authUser
   const canManage = album ? album.access !== 'none' : false
+  const showReviewBar = canManage || canReviewAlbums || canApprovePublication
 
   const handleShare = async () => {
     const origin = window.location.origin
@@ -139,8 +175,6 @@ export function AlbumPage({ albumId, edit, authUser }: AlbumPageProps) {
         })
         return
       } catch (error) {
-        // User dismissed the sheet — not an error worth reporting. Any other
-        // failure falls through to clipboard copy.
         if (error instanceof Error && error.name === 'AbortError') return
       }
     }
@@ -151,6 +185,13 @@ export function AlbumPage({ albumId, edit, authUser }: AlbumPageProps) {
       toast.error('Could not copy link')
     }
   }
+
+  const handleSubmitForReview = () =>
+    runSubmitReview(async () => {
+      await submitAlbumForReviewFn({ data: { albumId } })
+      toast.success('Album submitted for review')
+      invalidate()
+    }, 'Failed to submit album for review')
 
   const overall =
     uploads.length === 0
@@ -247,6 +288,18 @@ export function AlbumPage({ albumId, edit, authUser }: AlbumPageProps) {
     )
   }
 
+  const coAuthorIds = album.authors
+    .filter((a) => a.id !== album.ownerUserId)
+    .map((a) => a.id)
+  const reviewerCanApprove = authUser
+    ? canApproveAlbum({
+        reviewerId: authUser.id,
+        reviewerRole: authUser.role,
+        ownerUserId: album.ownerUserId,
+        coAuthorIds,
+      })
+    : false
+
   return renderPage(
     <PageContainer>
       <PageHeader
@@ -310,6 +363,103 @@ export function AlbumPage({ albumId, edit, authUser }: AlbumPageProps) {
         )}
       </div>
 
+      {showReviewBar && (
+        <div className="mb-6 space-y-3 rounded-lg border bg-card p-4">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-wrap items-center gap-2">
+              <AlbumReviewBadge status={album.reviewStatus} />
+              {album.requestId !== null && (
+                <Badge variant="outline">
+                  Request #{album.requestId}
+                  {album.requestEventName ? ` · ${album.requestEventName}` : ''}
+                </Badge>
+              )}
+              {album.reviewStatus === 'approved' && (
+                <>
+                  {!album.publicationDecidedAt ? (
+                    <Badge variant="outline">Awaiting Internal</Badge>
+                  ) : (
+                    <>
+                      <Badge variant={album.listed ? 'secondary' : 'outline'}>
+                        {album.listed ? 'Listed' : 'Unlisted'}
+                      </Badge>
+                      {album.countsTowardSemesterTotal && (
+                        <Badge variant="secondary">
+                          Counts toward semester
+                        </Badge>
+                      )}
+                      {album.postedAt && (
+                        <Badge variant="outline">
+                          Posted {formatUtcDate(album.postedAt)}
+                        </Badge>
+                      )}
+                    </>
+                  )}
+                </>
+              )}
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              {canManage && canSubmitAlbumForReview(album.reviewStatus) && (
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={submittingReview}
+                  onClick={handleSubmitForReview}
+                >
+                  {submittingReview ? (
+                    <Loader2 className="animate-spin" />
+                  ) : (
+                    <CheckCircle2 />
+                  )}
+                  {album.reviewStatus === 'revision_required'
+                    ? 'Resubmit for review'
+                    : 'Submit for review'}
+                </Button>
+              )}
+              {canReviewAlbums &&
+                (album.reviewStatus === 'awaiting_review' ||
+                  album.reviewStatus === 'approved') && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={
+                      album.reviewStatus === 'awaiting_review'
+                        ? 'default'
+                        : 'outline'
+                    }
+                    onClick={() => setReviewOpen(true)}
+                  >
+                    {album.reviewStatus === 'awaiting_review'
+                      ? 'Review quality'
+                      : 'Request revision'}
+                  </Button>
+                )}
+              {canApprovePublication && album.reviewStatus === 'approved' && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={album.publicationDecidedAt ? 'outline' : 'default'}
+                  onClick={() => setPostOpen(true)}
+                >
+                  <Send />
+                  Publish &amp; credit
+                </Button>
+              )}
+            </div>
+          </div>
+
+          {album.reviewStatus === 'revision_required' &&
+            album.reviewFeedback && (
+              <Alert>
+                <TriangleAlert />
+                <AlertTitle>Revision requested</AlertTitle>
+                <AlertDescription>{album.reviewFeedback}</AlertDescription>
+              </Alert>
+            )}
+        </div>
+      )}
+
       {albumStorageWarning(album.eventDate, new Date()) && (
         <Alert className="mb-6">
           <TriangleAlert />
@@ -326,6 +476,7 @@ export function AlbumPage({ albumId, edit, authUser }: AlbumPageProps) {
             album={album}
             currentUserId={session?.user?.id}
             isAdmin={authUser?.role === 'admin'}
+            canManageOrReview={canManageOrReview}
             onChanged={invalidate}
             onRefreshed={(detail) => {
               queryClient.setQueryData(
@@ -370,6 +521,61 @@ export function AlbumPage({ albumId, edit, authUser }: AlbumPageProps) {
           <Progress value={overall} className="bg-primary/15" />
         </button>
       )}
+
+      <ReviewAlbumDialog
+        album={
+          album
+            ? {
+                id: album.id,
+                title: album.title,
+                description: album.description,
+                ownerUserId: album.ownerUserId,
+                authors: album.authors,
+                requestId: album.requestId,
+                requestEventName: album.requestEventName,
+                requestIsOpen: album.requestIsOpen,
+                currentDeadline: album.currentDeadline,
+                reviewStatus: album.reviewStatus,
+                listed: album.listed,
+                countsTowardSemesterTotal: album.countsTowardSemesterTotal,
+                publicationDecidedAt: album.publicationDecidedAt,
+                postedAt: album.postedAt,
+                canApprove: reviewerCanApprove,
+              }
+            : null
+        }
+        open={reviewOpen}
+        onOpenChange={setReviewOpen}
+        onCompleted={invalidate}
+      />
+
+      <PublishAlbumDialog
+        album={
+          album
+            ? {
+                id: album.id,
+                title: album.title,
+                description: album.description,
+                ownerUserId: album.ownerUserId,
+                authors: album.authors,
+                requestId: album.requestId,
+                requestEventName: album.requestEventName,
+                requestIsOpen: album.requestIsOpen,
+                currentDeadline: album.currentDeadline,
+                reviewStatus: album.reviewStatus,
+                listed: album.listed,
+                countsTowardSemesterTotal: album.countsTowardSemesterTotal,
+                publicationDecidedAt: album.publicationDecidedAt,
+                postedAt: album.postedAt,
+                canApprove: reviewerCanApprove,
+              }
+            : null
+        }
+        publicChannelId={queueData?.publicChannelId ?? null}
+        open={postOpen}
+        onOpenChange={setPostOpen}
+        onCompleted={invalidate}
+      />
     </PageContainer>
   )
 }

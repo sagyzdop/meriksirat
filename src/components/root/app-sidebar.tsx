@@ -143,7 +143,12 @@ const data = {
       url: '/admin/albums',
       icon: Images,
       allow: (subject: PermissionSubject) =>
-        hasAnyPermission(subject, ['canManageAlbums', 'canManageStorage']),
+        hasAnyPermission(subject, [
+          'canManageAlbums',
+          'canManageStorage',
+          'canReviewAlbums',
+          'canApprovePublication',
+        ]),
     },
     {
       title: 'Settings',

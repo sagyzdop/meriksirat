@@ -86,16 +86,16 @@ export const PERMISSION_DEFINITIONS: readonly PermissionDefinition[] = [
   },
   {
     key: 'canReviewAlbums',
-    label: 'Review albums',
+    label: 'Review album quality',
     description:
-      'Approve or request revisions on submitted albums, and control listing and semester credit.',
+      'Check submitted albums for quality: approve quality or request revisions with feedback and deadline updates.',
     group: 'requests',
   },
   {
     key: 'canApprovePublication',
-    label: 'Post albums to Telegram',
+    label: 'Publish & credit albums',
     description:
-      'Send approved, listed albums to the public NU Image Telegram channel.',
+      'Control website listing, semester-total counting, co-author confirmation, and Telegram posting for quality-approved albums.',
     group: 'requests',
   },
   {
