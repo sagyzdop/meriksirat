@@ -16,6 +16,7 @@ export interface RequestCardData {
   defaultDeadline: Date
   customerName: string
   customerTelegramUsername?: string | null
+  rejectionReason?: string | null
 }
 
 export interface RequestDraftData {
@@ -69,7 +70,7 @@ export function formatRequestPreview(draft: RequestDraftData): string {
 export function formatRequestCard(
   req: RequestCardData,
   status: PhotoRequestStatus,
-  assignedNames: string[] = []
+  photographerNames: string[] = []
 ): string {
   const lines = [
     `<b>📸 New Request #${req.id}</b>`,
@@ -82,15 +83,19 @@ export function formatRequestCard(
     escapeHtml(req.location),
     escapeHtml(req.reward),
     '',
-    `<b>👥 Photographers: ${assignedNames.length}/${req.photographersNeeded}</b>`,
+    `<b>👥 Photographers: ${photographerNames.length}/${req.photographersNeeded}</b>`,
     `Status: ${REQUEST_STATUS_LABELS[status]}`,
   ]
 
-  if (assignedNames.length > 0) {
+  if (status === 'rejected' && req.rejectionReason) {
+    lines.push(`Reason: ${escapeHtml(req.rejectionReason)}`)
+  }
+
+  if (photographerNames.length > 0) {
     lines.push(
       '',
-      'Assigned photographers:',
-      ...assignedNames.map((name) => `• <i>${escapeHtml(name)}</i>`)
+      'Photographers:',
+      ...photographerNames.map((name) => `• <i>${escapeHtml(name)}</i>`)
     )
   }
 
@@ -102,7 +107,7 @@ export function requestCardReplyMarkup(
   requestId: number,
   status: PhotoRequestStatus
 ): InlineKeyboardMarkup {
-  if (status === 'pending' || status === 'partially_taken') {
+  if (status === 'pending') {
     return {
       inline_keyboard: [
         [{ text: '📸 Take', callback_data: `take:${requestId}` }],
@@ -115,7 +120,7 @@ export function requestCardReplyMarkup(
 export function formatCustomerRequestDetail(
   req: RequestCardData,
   status: PhotoRequestStatus,
-  assignedNames: string[] = []
+  photographerNames: string[] = []
 ): string {
   const lines = [
     `<b>📸 Request #${req.id}</b> — ${REQUEST_STATUS_LABELS[status]}`,
@@ -126,13 +131,19 @@ export function formatCustomerRequestDetail(
     escapeHtml(req.location),
     escapeHtml(req.reward),
     '',
-    `<b>👥 Photographers (${assignedNames.length}/${req.photographersNeeded}):</b>`,
+    `<b>👥 Photographers (${photographerNames.length}/${req.photographersNeeded}):</b>`,
   ]
 
-  if (assignedNames.length > 0) {
-    lines.push(...assignedNames.map((name) => `• <i>${escapeHtml(name)}</i>`))
+  if (photographerNames.length > 0) {
+    lines.push(
+      ...photographerNames.map((name) => `• <i>${escapeHtml(name)}</i>`)
+    )
   } else {
-    lines.push('• <i>None assigned yet</i>')
+    lines.push('• <i>None yet</i>')
+  }
+
+  if (status === 'rejected' && req.rejectionReason) {
+    lines.push('', `Reason: ${escapeHtml(req.rejectionReason)}`)
   }
 
   lines.push(
@@ -147,4 +158,55 @@ export function formatCustomerRequestListLine(
   status: PhotoRequestStatus
 ): string {
   return `<b>#${req.id}</b> ${escapeHtml(req.eventName)} (${escapeHtml(formatDate(req.eventDate))}) — ${REQUEST_STATUS_LABELS[status]}`
+}
+
+export function formatCustomerTakenMessage(
+  req: Pick<RequestCardData, 'id' | 'eventName' | 'eventDate' | 'eventTime'>,
+  photographerHandles: string[]
+): string {
+  const lines = [
+    `🟢 <b>Request #${req.id} is Taken</b>`,
+    '',
+    `All photographer slots for <b>${escapeHtml(req.eventName)}</b> (${escapeHtml(formatDate(req.eventDate))} | ${escapeHtml(req.eventTime)}) are now filled.`,
+  ]
+  if (photographerHandles.length > 0) {
+    lines.push(
+      '',
+      'Photographers:',
+      ...photographerHandles.map((handle) => `• <i>${escapeHtml(handle)}</i>`)
+    )
+  }
+  return lines.join('\n')
+}
+
+export function formatCustomerCompletedMessage(
+  req: Pick<RequestCardData, 'id' | 'eventName'>
+): string {
+  return [
+    `✅ <b>Request #${req.id} is Completed</b>`,
+    '',
+    `Your photography request for <b>${escapeHtml(req.eventName)}</b> has been completed. Thank you for working with NU Image!`,
+  ].join('\n')
+}
+
+export function formatCustomerRejectedMessage(
+  req: Pick<RequestCardData, 'id' | 'eventName'>,
+  reason: string
+): string {
+  return [
+    `⛔ <b>Request #${req.id} was Rejected</b>`,
+    '',
+    `Your photography request for <b>${escapeHtml(req.eventName)}</b> could not be accepted.`,
+    `Reason: ${escapeHtml(reason)}`,
+  ].join('\n')
+}
+
+export function formatCustomerReopenedMessage(
+  req: Pick<RequestCardData, 'id' | 'eventName'>
+): string {
+  return [
+    `🔓 <b>Request #${req.id} was Reopened</b>`,
+    '',
+    `Your photography request for <b>${escapeHtml(req.eventName)}</b> has been reopened by NU Image.`,
+  ].join('\n')
 }

@@ -68,8 +68,8 @@ const data = {
           icon: Inbox,
         },
         {
-          title: 'My Assignments',
-          url: '/assignments',
+          title: 'My Requests',
+          url: '/my-requests',
           icon: ClipboardList,
         },
       ],

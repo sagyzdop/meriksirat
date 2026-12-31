@@ -1,19 +1,36 @@
-import { and, eq, isNull } from 'drizzle-orm'
+import { and, eq, isNull, sql } from 'drizzle-orm'
 import { db } from '@/db'
-import { photoRequest, requestAssignment, user } from '@/db/schema'
+import { photoRequest, requestPhotographer, user } from '@/db/schema'
 import type { Budget } from '@/lib/cron/budget'
 import { formatDate } from '@/lib/format'
 import { findUsersWithPermission } from '@/lib/roles/server'
 import { TelegramAPI } from '@/lib/telegram/api'
 import { escapeHtml } from '@/lib/telegram/log-format'
-import { formatPhotographerHandle } from './card-sync'
+import { logRequestActivity } from '@/lib/telegram/logging'
+import {
+  formatPhotographerHandle,
+  notifyCustomerMessage,
+  syncRequestGroupCard,
+  type RequestNotificationEnv,
+} from './card-sync'
+import { formatCustomerRejectedMessage } from './format'
 import { dueDeadlineReminders } from './reminders'
+import { hasRequestEventPassed } from './validation'
 
 const REMINDER_SUBREQUEST_CAP = 10
+const EXPIRED_CLOSE_SUBREQUEST_CAP = 10
+export const EXPIRED_UNTAKEN_REJECTION_REASON =
+  'No photographer was available before the event passed.'
 
-export interface RequestCronEnv {
+export interface RequestCronEnv extends RequestNotificationEnv {
   meriksirat_d1: D1Database
   TELEGRAM_MEMBER_BOT_TOKEN?: string
+  TELEGRAM_CUSTOMER_BOT_TOKEN?: string
+}
+
+export interface ExpiredUntakenRunSummary {
+  checked: number
+  closed: number
 }
 
 export interface DeadlineReminderRunSummary {
@@ -23,6 +40,14 @@ export interface DeadlineReminderRunSummary {
   sentOverdue: number
   sentOverdueStaff: number
 }
+
+const openParentRequest = sql`exists (
+  select 1 from photo_request pr
+  where pr.id = ${requestPhotographer.requestId}
+    and pr.cancelled_at is null
+    and pr.completed_at is null
+    and pr.rejected_at is null
+)`
 
 async function getOverdueNotificationRecipients(
   database: ReturnType<typeof db>
@@ -51,7 +76,7 @@ export async function sendRequestDeadlineReminders(
   const database = db(env.meriksirat_d1)
   const rows = await database
     .select({
-      assignment: requestAssignment,
+      slot: requestPhotographer,
       request: photoRequest,
       photographerChatId: user.telegramChatId,
       photographerName: user.name,
@@ -60,13 +85,15 @@ export async function sendRequestDeadlineReminders(
       photographerTelegramUsername: user.telegramUsername,
       photographerBannedAt: user.bannedAt,
     })
-    .from(requestAssignment)
-    .innerJoin(photoRequest, eq(requestAssignment.requestId, photoRequest.id))
-    .innerJoin(user, eq(requestAssignment.photographerUserId, user.id))
+    .from(requestPhotographer)
+    .innerJoin(photoRequest, eq(requestPhotographer.requestId, photoRequest.id))
+    .innerJoin(user, eq(requestPhotographer.photographerUserId, user.id))
     .where(
       and(
-        eq(requestAssignment.status, 'assigned'),
+        eq(requestPhotographer.status, 'assigned'),
         isNull(photoRequest.cancelledAt),
+        isNull(photoRequest.completedAt),
+        isNull(photoRequest.rejectedAt),
         isNull(user.bannedAt)
       )
     )
@@ -83,15 +110,14 @@ export async function sendRequestDeadlineReminders(
   for (const row of rows) {
     if (!subBudget.canAfford(1)) break
 
-    const effectiveDeadline =
-      row.assignment.deadline ?? row.request.defaultDeadline
+    const effectiveDeadline = row.slot.deadline ?? row.request.defaultDeadline
     const dueKinds = dueDeadlineReminders(
       {
         effectiveDeadline,
-        reminder3dSentAt: row.assignment.reminder3dSentAt,
-        reminderDueDaySentAt: row.assignment.reminderDueDaySentAt,
-        reminderOverdueSentAt: row.assignment.reminderOverdueSentAt,
-        overdueInternalNotifiedAt: row.assignment.overdueInternalNotifiedAt,
+        reminder3dSentAt: row.slot.reminder3dSentAt,
+        reminderDueDaySentAt: row.slot.reminderDueDaySentAt,
+        reminderOverdueSentAt: row.slot.reminderOverdueSentAt,
+        overdueInternalNotifiedAt: row.slot.overdueInternalNotifiedAt,
       },
       now
     )
@@ -111,15 +137,17 @@ export async function sendRequestDeadlineReminders(
         if (!row.photographerChatId) continue
         if (!subBudget.take(1)) break
         const claimed = await database
-          .update(requestAssignment)
+          .update(requestPhotographer)
           .set({ reminder3dSentAt: now })
           .where(
             and(
-              eq(requestAssignment.id, row.assignment.id),
-              isNull(requestAssignment.reminder3dSentAt)
+              eq(requestPhotographer.id, row.slot.id),
+              eq(requestPhotographer.status, 'assigned'),
+              isNull(requestPhotographer.reminder3dSentAt),
+              openParentRequest
             )
           )
-          .returning({ id: requestAssignment.id })
+          .returning({ id: requestPhotographer.id })
           .get()
         if (!claimed) continue
 
@@ -132,9 +160,9 @@ export async function sendRequestDeadlineReminders(
           summary.sent3d++
         } catch (error) {
           await database
-            .update(requestAssignment)
+            .update(requestPhotographer)
             .set({ reminder3dSentAt: null })
-            .where(eq(requestAssignment.id, row.assignment.id))
+            .where(eq(requestPhotographer.id, row.slot.id))
           console.error('Failed to send 3-day deadline reminder:', error)
         }
         continue
@@ -144,15 +172,17 @@ export async function sendRequestDeadlineReminders(
         if (!row.photographerChatId) continue
         if (!subBudget.take(1)) break
         const claimed = await database
-          .update(requestAssignment)
+          .update(requestPhotographer)
           .set({ reminderDueDaySentAt: now })
           .where(
             and(
-              eq(requestAssignment.id, row.assignment.id),
-              isNull(requestAssignment.reminderDueDaySentAt)
+              eq(requestPhotographer.id, row.slot.id),
+              eq(requestPhotographer.status, 'assigned'),
+              isNull(requestPhotographer.reminderDueDaySentAt),
+              openParentRequest
             )
           )
-          .returning({ id: requestAssignment.id })
+          .returning({ id: requestPhotographer.id })
           .get()
         if (!claimed) continue
 
@@ -165,9 +195,9 @@ export async function sendRequestDeadlineReminders(
           summary.sentDueDay++
         } catch (error) {
           await database
-            .update(requestAssignment)
+            .update(requestPhotographer)
             .set({ reminderDueDaySentAt: null })
-            .where(eq(requestAssignment.id, row.assignment.id))
+            .where(eq(requestPhotographer.id, row.slot.id))
           console.error('Failed to send due-day deadline reminder:', error)
         }
         continue
@@ -177,15 +207,17 @@ export async function sendRequestDeadlineReminders(
         if (!row.photographerChatId) continue
         if (!subBudget.take(1)) break
         const claimed = await database
-          .update(requestAssignment)
+          .update(requestPhotographer)
           .set({ reminderOverdueSentAt: now })
           .where(
             and(
-              eq(requestAssignment.id, row.assignment.id),
-              isNull(requestAssignment.reminderOverdueSentAt)
+              eq(requestPhotographer.id, row.slot.id),
+              eq(requestPhotographer.status, 'assigned'),
+              isNull(requestPhotographer.reminderOverdueSentAt),
+              openParentRequest
             )
           )
-          .returning({ id: requestAssignment.id })
+          .returning({ id: requestPhotographer.id })
           .get()
         if (!claimed) continue
 
@@ -198,9 +230,9 @@ export async function sendRequestDeadlineReminders(
           summary.sentOverdue++
         } catch (error) {
           await database
-            .update(requestAssignment)
+            .update(requestPhotographer)
             .set({ reminderOverdueSentAt: null })
-            .where(eq(requestAssignment.id, row.assignment.id))
+            .where(eq(requestPhotographer.id, row.slot.id))
           console.error('Failed to send overdue photographer reminder:', error)
         }
         continue
@@ -211,16 +243,18 @@ export async function sendRequestDeadlineReminders(
           staffRecipients = await getOverdueNotificationRecipients(database)
         }
         const targets = staffRecipients.filter(
-          (r) => r.telegramChatId && r.id !== row.assignment.photographerUserId
+          (r) => r.telegramChatId && r.id !== row.slot.photographerUserId
         )
         if (targets.length === 0) {
           await database
-            .update(requestAssignment)
+            .update(requestPhotographer)
             .set({ overdueInternalNotifiedAt: now })
             .where(
               and(
-                eq(requestAssignment.id, row.assignment.id),
-                isNull(requestAssignment.overdueInternalNotifiedAt)
+                eq(requestPhotographer.id, row.slot.id),
+                eq(requestPhotographer.status, 'assigned'),
+                isNull(requestPhotographer.overdueInternalNotifiedAt),
+                openParentRequest
               )
             )
           continue
@@ -229,15 +263,17 @@ export async function sendRequestDeadlineReminders(
         if (!subBudget.take(targets.length)) break
 
         const claimed = await database
-          .update(requestAssignment)
+          .update(requestPhotographer)
           .set({ overdueInternalNotifiedAt: now })
           .where(
             and(
-              eq(requestAssignment.id, row.assignment.id),
-              isNull(requestAssignment.overdueInternalNotifiedAt)
+              eq(requestPhotographer.id, row.slot.id),
+              eq(requestPhotographer.status, 'assigned'),
+              isNull(requestPhotographer.overdueInternalNotifiedAt),
+              openParentRequest
             )
           )
-          .returning({ id: requestAssignment.id })
+          .returning({ id: requestPhotographer.id })
           .get()
         if (!claimed) continue
 
@@ -247,7 +283,7 @@ export async function sendRequestDeadlineReminders(
           try {
             await telegram.sendMessage(
               recipient.telegramChatId,
-              `⚠️ <b>Overdue assignment — Request #${row.request.id}</b>\n\n<b>${eventTitle}</b>\nPhotographer: ${escapeHtml(handle)}\nDeadline was <b>${deadlineText}</b>.`,
+              `⚠️ <b>Overdue request — Request #${row.request.id}</b>\n\n<b>${eventTitle}</b>\nPhotographer: ${escapeHtml(handle)}\nDeadline was <b>${deadlineText}</b>.`,
               { parse_mode: 'HTML' }
             )
             deliveredAny = true
@@ -259,12 +295,102 @@ export async function sendRequestDeadlineReminders(
 
         if (!deliveredAny) {
           await database
-            .update(requestAssignment)
+            .update(requestPhotographer)
             .set({ overdueInternalNotifiedAt: null })
-            .where(eq(requestAssignment.id, row.assignment.id))
+            .where(eq(requestPhotographer.id, row.slot.id))
         }
       }
     }
+  }
+
+  return summary
+}
+
+export async function closeExpiredUntakenRequests(
+  env: RequestCronEnv,
+  budget: Budget,
+  now: Date = new Date()
+): Promise<ExpiredUntakenRunSummary> {
+  const summary: ExpiredUntakenRunSummary = {
+    checked: 0,
+    closed: 0,
+  }
+
+  const subBudget = budget.sub(EXPIRED_CLOSE_SUBREQUEST_CAP)
+  if (!subBudget.canAfford(1)) return summary
+
+  const database = db(env.meriksirat_d1)
+  const candidates = await database
+    .select({
+      id: photoRequest.id,
+      eventDate: photoRequest.eventDate,
+      eventStartMinutes: photoRequest.eventStartMinutes,
+      eventEndMinutes: photoRequest.eventEndMinutes,
+    })
+    .from(photoRequest)
+    .where(
+      and(
+        isNull(photoRequest.cancelledAt),
+        isNull(photoRequest.completedAt),
+        isNull(photoRequest.rejectedAt),
+        sql`not exists (
+          select 1 from request_photographer rp
+          where rp.request_id = ${photoRequest.id}
+            and rp.status = 'assigned'
+        )`
+      )
+    )
+
+  summary.checked = candidates.length
+  const expired = candidates.filter((req) => hasRequestEventPassed(req, now))
+  if (expired.length === 0) return summary
+
+  for (const candidate of expired) {
+    // Reserve up to 3 subrequests (group card sync + customer DM + audit log).
+    if (!subBudget.take(3)) break
+
+    const updated = await database
+      .update(photoRequest)
+      .set({
+        rejectedAt: now,
+        rejectedBy: null,
+        rejectionReason: EXPIRED_UNTAKEN_REJECTION_REASON,
+        updatedAt: now,
+      })
+      .where(
+        and(
+          eq(photoRequest.id, candidate.id),
+          isNull(photoRequest.cancelledAt),
+          isNull(photoRequest.completedAt),
+          isNull(photoRequest.rejectedAt),
+          sql`not exists (
+            select 1 from request_photographer rp
+            where rp.request_id = ${photoRequest.id}
+              and rp.status = 'assigned'
+          )`
+        )
+      )
+      .returning()
+      .get()
+
+    if (!updated) continue
+
+    await syncRequestGroupCard(env, updated.id)
+    await notifyCustomerMessage(
+      env,
+      updated.customerTelegramChatId,
+      formatCustomerRejectedMessage(updated, EXPIRED_UNTAKEN_REJECTION_REASON)
+    )
+    await logRequestActivity({
+      requestId: updated.id,
+      eventName: updated.eventName,
+      organization: updated.organization,
+      action: 'rejected',
+      actorName: 'system',
+      reason: EXPIRED_UNTAKEN_REJECTION_REASON,
+    })
+
+    summary.closed++
   }
 
   return summary

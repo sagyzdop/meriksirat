@@ -1,131 +1,104 @@
-export type AlbumReviewStatus =
-  'draft' | 'awaiting_review' | 'revision_required' | 'approved' | 'published'
-
-export type PhotoRequestStatus =
-  | 'pending'
-  | 'partially_taken'
-  | 'taken'
-  | 'submitted'
-  | 'revision_required'
-  | 'quality_approved'
-  | 'published'
-  | 'cancelled'
-
 export const PHOTO_REQUEST_STATUSES = [
   'pending',
-  'partially_taken',
   'taken',
-  'submitted',
-  'revision_required',
-  'quality_approved',
-  'published',
+  'completed',
+  'rejected',
   'cancelled',
-] as const satisfies readonly PhotoRequestStatus[]
+] as const
+
+export type PhotoRequestStatus = (typeof PHOTO_REQUEST_STATUSES)[number]
 
 export const DEFAULT_REQUEST_STATUS_FILTER = [
   'pending',
-  'partially_taken',
   'taken',
-  'submitted',
-  'revision_required',
-  'quality_approved',
 ] as const satisfies readonly PhotoRequestStatus[]
 
-export type AssignmentDisplayStatus =
-  Exclude<PhotoRequestStatus, 'pending'> | 'replaced'
+export type MyRequestDisplayStatus = PhotoRequestStatus | 'replaced'
 
-export const ASSIGNMENT_DISPLAY_STATUSES = [
-  'partially_taken',
+export const MY_REQUEST_DISPLAY_STATUSES = [
+  'pending',
   'taken',
-  'submitted',
-  'revision_required',
-  'quality_approved',
-  'published',
+  'completed',
+  'rejected',
   'replaced',
   'cancelled',
-] as const satisfies readonly AssignmentDisplayStatus[]
+] as const satisfies readonly MyRequestDisplayStatus[]
 
-export const DEFAULT_ASSIGNMENT_STATUS_FILTER = [
-  'partially_taken',
+export const DEFAULT_MY_REQUEST_STATUS_FILTER = [
+  'pending',
   'taken',
-  'submitted',
-  'revision_required',
-  'quality_approved',
-] as const satisfies readonly AssignmentDisplayStatus[]
+] as const satisfies readonly MyRequestDisplayStatus[]
 
 export const REQUEST_STATUS_TEXT_LABELS: Record<PhotoRequestStatus, string> = {
   pending: 'Pending',
-  partially_taken: 'Partially taken',
   taken: 'Taken',
-  submitted: 'Submitted',
-  revision_required: 'Revision required',
-  quality_approved: 'Quality approved',
-  published: 'Published',
+  completed: 'Completed',
+  rejected: 'Rejected',
   cancelled: 'Cancelled',
 }
 
-export const ASSIGNMENT_STATUS_TEXT_LABELS: Record<
-  AssignmentDisplayStatus,
+export const MY_REQUEST_STATUS_TEXT_LABELS: Record<
+  MyRequestDisplayStatus,
   string
 > = {
-  partially_taken: 'Partially taken',
-  taken: 'Taken',
-  submitted: 'Submitted',
-  revision_required: 'Revision required',
-  quality_approved: 'Quality approved',
-  published: 'Published',
+  ...REQUEST_STATUS_TEXT_LABELS,
   replaced: 'Replaced',
-  cancelled: 'Cancelled',
-}
-
-export function getAssignmentDisplayStatus(
-  assignmentStatus: 'assigned' | 'replaced' | 'cancelled',
-  requestStatus: PhotoRequestStatus
-): AssignmentDisplayStatus {
-  if (assignmentStatus === 'replaced') return 'replaced'
-  if (assignmentStatus === 'cancelled' || requestStatus === 'cancelled') {
-    return 'cancelled'
-  }
-  if (requestStatus === 'pending') return 'partially_taken'
-  return requestStatus
 }
 
 export const REQUEST_STATUS_LABELS: Record<PhotoRequestStatus, string> = {
   pending: '⚪ Pending',
-  partially_taken: '🟡 Partially assigned',
-  taken: '🟢 Assigned',
-  submitted: '🔵 Submitted',
-  revision_required: '🟠 Revision required',
-  quality_approved: '🟣 Quality approved',
-  published: '✅ Published',
+  taken: '🟢 Taken',
+  completed: '✅ Completed',
+  rejected: '⛔ Rejected',
   cancelled: '🔴 Cancelled',
 }
 
-export interface DerivePhotoRequestStatusInput {
-  cancelledAt: Date | null
+export interface RequestClosureTimestamps {
+  cancelledAt?: Date | null
+  completedAt?: Date | null
+  rejectedAt?: Date | null
+}
+
+export function isRequestOpen(request: RequestClosureTimestamps): boolean {
+  return !request.cancelledAt && !request.completedAt && !request.rejectedAt
+}
+
+export function isRequestClosed(request: RequestClosureTimestamps): boolean {
+  return !isRequestOpen(request)
+}
+
+export function getMyRequestDisplayStatus(
+  slotStatus: 'assigned' | 'replaced' | 'cancelled',
+  requestStatus: PhotoRequestStatus
+): MyRequestDisplayStatus {
+  if (slotStatus === 'replaced') return 'replaced'
+  if (requestStatus === 'rejected') return 'rejected'
+  if (slotStatus === 'cancelled' || requestStatus === 'cancelled') {
+    return 'cancelled'
+  }
+  return requestStatus
+}
+
+export interface DerivePhotoRequestStatusInput extends RequestClosureTimestamps {
   photographersNeeded: number
-  activeAssignmentCount?: number
-  albumReviewStatuses?: readonly AlbumReviewStatus[]
+  activePhotographerCount?: number
 }
 
 export function derivePhotoRequestStatus(
   input: DerivePhotoRequestStatusInput
 ): PhotoRequestStatus {
   if (input.cancelledAt) return 'cancelled'
+  if (input.rejectedAt) return 'rejected'
+  if (input.completedAt) return 'completed'
 
-  const reviews = input.albumReviewStatuses ?? []
-  if (reviews.includes('published')) return 'published'
-  if (reviews.includes('approved')) return 'quality_approved'
-  if (reviews.includes('revision_required')) return 'revision_required'
-  if (reviews.includes('awaiting_review')) return 'submitted'
-
-  const assigned = input.activeAssignmentCount ?? 0
-  if (assigned > 0 && assigned >= input.photographersNeeded) return 'taken'
-  if (assigned > 0) return 'partially_taken'
+  const active = input.activePhotographerCount ?? 0
+  if (input.photographersNeeded > 0 && active >= input.photographersNeeded) {
+    return 'taken'
+  }
 
   return 'pending'
 }
 
 export function canCancelPhotoRequest(status: PhotoRequestStatus): boolean {
-  return status !== 'published' && status !== 'cancelled'
+  return status === 'pending' || status === 'taken'
 }

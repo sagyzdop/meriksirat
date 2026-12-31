@@ -3,6 +3,7 @@ import {
   formatAlbumLog,
   formatBanLog,
   formatBookingLog,
+  formatRequestLog,
   visibleLength,
   type BookingLogData,
 } from '@/lib/telegram/log-format'
@@ -281,5 +282,53 @@ describe('formatBanLog', () => {
     })
     expect(text).toContain('✅ User unbanned by Admin')
     expect(text).not.toContain('Reason')
+  })
+})
+
+describe('formatRequestLog', () => {
+  it('formats request actions with details, reason, link, and hashtag', () => {
+    const text = formatRequestLog({
+      requestId: 42,
+      eventName: 'Winter <Gala>',
+      organization: 'Student Gov',
+      action: 'rejected',
+      actorName: 'Dana (@dana_s)',
+      reason: 'Outside campus',
+      url: 'https://example.com/requests?search=%2342',
+    })
+    expect(text).toBe(
+      [
+        '⛔ Request rejected by Dana (@dana_s)',
+        '',
+        '📸 Winter &lt;Gala&gt; (Student Gov)',
+        '',
+        'Reason: Outside campus',
+        '🔗 <a href="https://example.com/requests?search=%2342">Link</a>',
+        '#request42',
+      ].join('\n')
+    )
+  })
+
+  it('formats take and swap actions with details', () => {
+    const taken = formatRequestLog({
+      requestId: 11,
+      eventName: 'Hackathon',
+      action: 'taken',
+      actorName: 'Alikhan (@alikhan)',
+      details: ['Photographers: 1/2'],
+    })
+    expect(taken).toContain('📸 Request taken by Alikhan (@alikhan)')
+    expect(taken).toContain('Photographers: 1/2')
+    expect(taken).toContain('#request11')
+
+    const swapped = formatRequestLog({
+      requestId: 11,
+      eventName: 'Hackathon',
+      action: 'swap_accepted',
+      actorName: 'Bekzat (@bekzat)',
+      details: ['Swap: @alikhan → @bekzat'],
+    })
+    expect(swapped).toContain('✅ Swap accepted by Bekzat (@bekzat)')
+    expect(swapped).toContain('Swap: @alikhan → @bekzat')
   })
 })

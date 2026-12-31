@@ -128,6 +128,7 @@ export interface SessionData {
   startBookingId?: number
   cancelBookingId?: number
   pendingCancelItemIds?: number[]
+  swapSlotId?: number
   swapAssignmentId?: number
   createdAt?: number
 }

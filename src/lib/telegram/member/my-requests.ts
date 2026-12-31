@@ -1,9 +1,9 @@
 import { and, asc, desc, eq, isNull } from 'drizzle-orm'
 import { db } from '@/db'
-import { photoRequest, requestAssignment, user } from '@/db/schema'
+import { photoRequest, requestPhotographer, user } from '@/db/schema'
 import { formatDate } from '@/lib/format'
 import { formatPhotographerHandle } from '@/lib/requests/card-sync'
-import { proposeAssignmentSwap } from '@/lib/requests/swaps'
+import { proposePhotographerSwap } from '@/lib/requests/swaps'
 import type { BotContext } from '../context'
 import { escapeHtml } from '../log-format'
 import { backToMenuMarkup, mainMenuMarkup } from '../menu'
@@ -13,7 +13,7 @@ import type { InlineKeyboardButton, InlineKeyboardMarkup } from '../types'
 
 const PAGE_SIZE = 5
 
-export interface MemberAssignmentRow {
+export interface MemberRequestRow {
   id: number
   requestId: number
   status: 'assigned' | 'replaced' | 'cancelled'
@@ -31,19 +31,19 @@ export interface MemberAssignmentRow {
   cancelledAt: Date | null
 }
 
-export async function fetchMemberActiveAssignments(
+export async function fetchMemberActiveRequests(
   d1: D1Database,
   userId: string
-): Promise<MemberAssignmentRow[]> {
+): Promise<MemberRequestRow[]> {
   const database = db(d1)
   const rows = await database
     .select({
-      id: requestAssignment.id,
-      requestId: requestAssignment.requestId,
-      status: requestAssignment.status,
-      deadline: requestAssignment.deadline,
-      assignedAt: requestAssignment.assignedAt,
-      replacementToUserId: requestAssignment.replacementToUserId,
+      id: requestPhotographer.id,
+      requestId: requestPhotographer.requestId,
+      status: requestPhotographer.status,
+      deadline: requestPhotographer.deadline,
+      assignedAt: requestPhotographer.assignedAt,
+      replacementToUserId: requestPhotographer.replacementToUserId,
       eventName: photoRequest.eventName,
       organization: photoRequest.organization,
       eventDate: photoRequest.eventDate,
@@ -53,16 +53,18 @@ export async function fetchMemberActiveAssignments(
       defaultDeadline: photoRequest.defaultDeadline,
       cancelledAt: photoRequest.cancelledAt,
     })
-    .from(requestAssignment)
-    .innerJoin(photoRequest, eq(requestAssignment.requestId, photoRequest.id))
+    .from(requestPhotographer)
+    .innerJoin(photoRequest, eq(requestPhotographer.requestId, photoRequest.id))
     .where(
       and(
-        eq(requestAssignment.photographerUserId, userId),
-        eq(requestAssignment.status, 'assigned'),
-        isNull(photoRequest.cancelledAt)
+        eq(requestPhotographer.photographerUserId, userId),
+        eq(requestPhotographer.status, 'assigned'),
+        isNull(photoRequest.cancelledAt),
+        isNull(photoRequest.completedAt),
+        isNull(photoRequest.rejectedAt)
       )
     )
-    .orderBy(asc(photoRequest.eventDate), asc(requestAssignment.id))
+    .orderBy(asc(photoRequest.eventDate), asc(requestPhotographer.id))
 
   const replacementIds = [
     ...new Set(
@@ -98,7 +100,7 @@ export async function fetchMemberActiveAssignments(
 export async function fetchIncomingSwapOffers(d1: D1Database, userId: string) {
   return await db(d1)
     .select({
-      assignmentId: requestAssignment.id,
+      slotId: requestPhotographer.id,
       requestId: photoRequest.id,
       eventName: photoRequest.eventName,
       eventDate: photoRequest.eventDate,
@@ -108,21 +110,23 @@ export async function fetchIncomingSwapOffers(d1: D1Database, userId: string) {
       requesterLastName: user.lastName,
       requesterTelegramUsername: user.telegramUsername,
     })
-    .from(requestAssignment)
-    .innerJoin(photoRequest, eq(requestAssignment.requestId, photoRequest.id))
-    .innerJoin(user, eq(requestAssignment.photographerUserId, user.id))
+    .from(requestPhotographer)
+    .innerJoin(photoRequest, eq(requestPhotographer.requestId, photoRequest.id))
+    .innerJoin(user, eq(requestPhotographer.photographerUserId, user.id))
     .where(
       and(
-        eq(requestAssignment.replacementToUserId, userId),
-        eq(requestAssignment.status, 'assigned'),
-        isNull(photoRequest.cancelledAt)
+        eq(requestPhotographer.replacementToUserId, userId),
+        eq(requestPhotographer.status, 'assigned'),
+        isNull(photoRequest.cancelledAt),
+        isNull(photoRequest.completedAt),
+        isNull(photoRequest.rejectedAt)
       )
     )
-    .orderBy(desc(requestAssignment.replacementRequestedAt))
+    .orderBy(desc(requestPhotographer.replacementRequestedAt))
 }
 
-export function buildAssignmentsListMessage(
-  active: MemberAssignmentRow[],
+export function buildMyRequestsListMessage(
+  active: MemberRequestRow[],
   incoming: Awaited<ReturnType<typeof fetchIncomingSwapOffers>>,
   page: number
 ): { text: string; replyMarkup: InlineKeyboardMarkup } {
@@ -144,11 +148,11 @@ export function buildAssignmentsListMessage(
       keyboard.push([
         {
           text: `✅ Accept #${offer.requestId}`,
-          callback_data: `aswap:accept:${offer.assignmentId}`,
+          callback_data: `pswap:accept:${offer.slotId}`,
         },
         {
           text: `❌ Decline #${offer.requestId}`,
-          callback_data: `aswap:decline:${offer.assignmentId}`,
+          callback_data: `pswap:decline:${offer.slotId}`,
         },
       ])
     }
@@ -157,9 +161,9 @@ export function buildAssignmentsListMessage(
 
   if (active.length === 0) {
     lines.push(
-      '<b>📸 My Assignments</b>',
+      '<b>📸 My Requests</b>',
       '',
-      'You have no active photography assignments right now.'
+      'You have no active photography requests right now.'
     )
     return {
       text: lines.join('\n'),
@@ -172,7 +176,7 @@ export function buildAssignmentsListMessage(
   const slice = active.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE)
 
   lines.push(
-    `<b>📸 My Assignments</b> (${active.length} active, page ${safePage + 1}/${totalPages})`,
+    `<b>📸 My Requests</b> (${active.length} active, page ${safePage + 1}/${totalPages})`,
     ''
   )
 
@@ -187,7 +191,7 @@ export function buildAssignmentsListMessage(
     keyboard.push([
       {
         text: `#${item.requestId} — ${item.eventName.slice(0, 34)}`,
-        callback_data: `massign:view:${item.id}:${safePage}`,
+        callback_data: `myreq:view:${item.id}:${safePage}`,
       },
     ])
   }
@@ -197,32 +201,32 @@ export function buildAssignmentsListMessage(
     if (safePage > 0) {
       navRow.push({
         text: '⬅️ Previous',
-        callback_data: `massign:list:${safePage - 1}`,
+        callback_data: `myreq:list:${safePage - 1}`,
       })
     }
     if (safePage < totalPages - 1) {
       navRow.push({
         text: 'Next ➡️',
-        callback_data: `massign:list:${safePage + 1}`,
+        callback_data: `myreq:list:${safePage + 1}`,
       })
     }
     keyboard.push(navRow)
   }
 
-  lines.push('', 'Select an assignment to view details or swap photographer.')
+  lines.push('', 'Select a request to view details or swap photographer.')
   return {
     text: lines.join('\n'),
     replyMarkup: { inline_keyboard: keyboard },
   }
 }
 
-export function buildAssignmentDetailMessage(
-  item: MemberAssignmentRow,
+export function buildMyRequestDetailMessage(
+  item: MemberRequestRow,
   page: number
 ): { text: string; replyMarkup: InlineKeyboardMarkup } {
   const deadline = item.deadline ?? item.defaultDeadline
   const lines = [
-    `<b>📸 Assignment — Request #${item.requestId}</b>`,
+    `<b>📸 Request #${item.requestId}</b>`,
     '',
     escapeHtml(item.eventName),
     escapeHtml(item.organization),
@@ -241,19 +245,19 @@ export function buildAssignmentDetailMessage(
     rows.push([
       {
         text: '❌ Cancel Pending Swap',
-        callback_data: `aswap:cancel:${item.id}:${page}`,
+        callback_data: `pswap:cancel:${item.id}:${page}`,
       },
     ])
   } else {
     rows.push([
       {
         text: '🔄 Swap Photographer',
-        callback_data: `massign:swap:${item.id}`,
+        callback_data: `myreq:swap:${item.id}`,
       },
     ])
   }
   rows.push([
-    { text: '⬅️ Back to assignments', callback_data: `massign:list:${page}` },
+    { text: '⬅️ Back to requests', callback_data: `myreq:list:${page}` },
   ])
 
   return {
@@ -262,17 +266,17 @@ export function buildAssignmentDetailMessage(
   }
 }
 
-export async function renderMyAssignments(ctx: BotContext): Promise<void> {
+export async function renderMyRequests(ctx: BotContext): Promise<void> {
   const linked = await requireLinkedUser(ctx)
   if (!linked) return
 
   const d1 = ctx.env.meriksirat_d1 as D1Database
   const [active, incoming] = await Promise.all([
-    fetchMemberActiveAssignments(d1, linked.userId),
+    fetchMemberActiveRequests(d1, linked.userId),
     fetchIncomingSwapOffers(d1, linked.userId),
   ])
 
-  const view = buildAssignmentsListMessage(active, incoming, 0)
+  const view = buildMyRequestsListMessage(active, incoming, 0)
   await ctx.reply(view.text, {
     parse_mode: 'HTML',
     reply_markup:
@@ -286,11 +290,11 @@ export async function handleSwapUsernameInput(
   ctx: BotContext,
   chatId: string,
   userId: string,
-  assignmentId: number,
+  slotId: number,
   text: string
 ): Promise<void> {
-  const result = await proposeAssignmentSwap(ctx.env, {
-    assignmentId,
+  const result = await proposePhotographerSwap(ctx.env, {
+    slotId,
     requesterUserId: userId,
     targetUsername: text,
   })

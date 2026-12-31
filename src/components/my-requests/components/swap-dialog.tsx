@@ -21,7 +21,7 @@ import {
 } from '@/components/ui/select'
 import { filterAndSortSwapCandidates } from '@/lib/requests/list-filters'
 import type {
-  AssignmentSummary,
+  MyRequestSummary,
   SwapCandidate,
   SwapCandidateSort,
 } from '@/lib/requests/types'
@@ -44,7 +44,7 @@ function resolveAvatarSrc(image?: string | null): string | undefined {
 }
 
 interface SwapDialogProps {
-  assignment: AssignmentSummary | null
+  request: MyRequestSummary | null
   candidates: SwapCandidate[]
   selectedCandidateId: string
   onSelectCandidate: (value: string) => void
@@ -54,7 +54,7 @@ interface SwapDialogProps {
 }
 
 export function SwapDialog({
-  assignment,
+  request,
   candidates,
   selectedCandidateId,
   onSelectCandidate,
@@ -66,20 +66,20 @@ export function SwapDialog({
   const [sortBy, setSortBy] = React.useState<SwapCandidateSort>('name-asc')
 
   React.useEffect(() => {
-    if (assignment === null) {
+    if (request === null) {
       setSearch('')
       setSortBy('name-asc')
     }
-  }, [assignment])
+  }, [request])
 
   const filteredCandidates = React.useMemo(
     () =>
       filterAndSortSwapCandidates(candidates, {
         search,
         sortBy,
-        assignedUserIds: assignment?.assignedUserIds,
+        photographerUserIds: request?.photographerUserIds,
       }),
-    [candidates, search, sortBy, assignment?.assignedUserIds]
+    [candidates, search, sortBy, request?.photographerUserIds]
   )
 
   const selectedCandidate = React.useMemo(
@@ -88,21 +88,18 @@ export function SwapDialog({
   )
 
   const eligibleTotal = React.useMemo(() => {
-    const assignedSet = new Set(assignment?.assignedUserIds ?? [])
-    return candidates.filter((c) => !assignedSet.has(c.id)).length
-  }, [candidates, assignment?.assignedUserIds])
+    const existingSet = new Set(request?.photographerUserIds ?? [])
+    return candidates.filter((c) => !existingSet.has(c.id)).length
+  }, [candidates, request?.photographerUserIds])
 
   return (
-    <Dialog
-      open={assignment !== null}
-      onOpenChange={(open) => !open && onClose()}
-    >
+    <Dialog open={request !== null} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Swap photographer</DialogTitle>
           <DialogDescription>
-            {assignment
-              ? `Offer your assignment for ${assignment.eventName} to another active club member.`
+            {request
+              ? `Offer your photographer slot for ${request.eventName} to another active club member.`
               : ''}
           </DialogDescription>
         </DialogHeader>
@@ -184,11 +181,11 @@ export function SwapDialog({
                     type="button"
                     role="option"
                     aria-selected={isSelected}
-                    disabled={member.alreadyAssigned}
+                    disabled={member.alreadyOnRequest}
                     onClick={() => onSelectCandidate(member.id)}
                     className={cn(
                       'flex w-full items-center gap-3 px-3 py-2.5 text-left text-sm transition-colors',
-                      member.alreadyAssigned
+                      member.alreadyOnRequest
                         ? 'cursor-not-allowed opacity-50'
                         : 'cursor-pointer hover:bg-muted/60',
                       isSelected && 'bg-accent text-accent-foreground'
@@ -215,13 +212,13 @@ export function SwapDialog({
                       )}
                     </div>
 
-                    {member.alreadyAssigned ? (
+                    {member.alreadyOnRequest ? (
                       <Badge variant="secondary" className="shrink-0 text-xs">
-                        Assigned
+                        Photographer
                       </Badge>
                     ) : (
                       <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
-                        {member.activeAssignmentCount} active
+                        {member.activeRequestCount} active
                       </span>
                     )}
 

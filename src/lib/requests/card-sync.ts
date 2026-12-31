@@ -1,13 +1,13 @@
 import { and, asc, eq, inArray } from 'drizzle-orm'
 import { db } from '@/db'
-import { photoRequest, requestAssignment, user } from '@/db/schema'
+import { photoRequest, requestPhotographer, user } from '@/db/schema'
 import { TelegramAPI } from '@/lib/telegram/api'
 import { formatUserDisplayName } from '@/lib/utils'
 import { formatRequestCard, requestCardReplyMarkup } from './format'
 import { derivePhotoRequestStatus } from './status'
 
-export interface AssignedPhotographerInfo {
-  assignmentId: number
+export interface RequestPhotographerRow {
+  slotId: number
   userId: string
   handle: string
   displayName: string
@@ -18,9 +18,9 @@ export interface AssignedPhotographerInfo {
   replacementToUserId: string | null
 }
 
-export interface RequestWithAssignments {
+export interface RequestWithPhotographers {
   request: typeof photoRequest.$inferSelect
-  assigned: AssignedPhotographerInfo[]
+  photographers: RequestPhotographerRow[]
 }
 
 export function formatPhotographerHandle(u: {
@@ -34,10 +34,10 @@ export function formatPhotographerHandle(u: {
   return formatUserDisplayName(u)
 }
 
-export async function loadRequestWithAssignments(
+export async function loadRequestWithPhotographers(
   d1: D1Database,
   requestId: number
-): Promise<RequestWithAssignments | null> {
+): Promise<RequestWithPhotographers | null> {
   const database = db(d1)
   const req = await database
     .select()
@@ -50,31 +50,31 @@ export async function loadRequestWithAssignments(
 
   const rows = await database
     .select({
-      assignmentId: requestAssignment.id,
-      userId: requestAssignment.photographerUserId,
-      deadline: requestAssignment.deadline,
-      assignedAt: requestAssignment.assignedAt,
-      replacementToUserId: requestAssignment.replacementToUserId,
+      slotId: requestPhotographer.id,
+      userId: requestPhotographer.photographerUserId,
+      deadline: requestPhotographer.deadline,
+      assignedAt: requestPhotographer.assignedAt,
+      replacementToUserId: requestPhotographer.replacementToUserId,
       name: user.name,
       firstName: user.firstName,
       lastName: user.lastName,
       telegramUsername: user.telegramUsername,
       telegramChatId: user.telegramChatId,
     })
-    .from(requestAssignment)
-    .innerJoin(user, eq(requestAssignment.photographerUserId, user.id))
+    .from(requestPhotographer)
+    .innerJoin(user, eq(requestPhotographer.photographerUserId, user.id))
     .where(
       and(
-        eq(requestAssignment.requestId, requestId),
-        eq(requestAssignment.status, 'assigned')
+        eq(requestPhotographer.requestId, requestId),
+        eq(requestPhotographer.status, 'assigned')
       )
     )
-    .orderBy(asc(requestAssignment.assignedAt), asc(requestAssignment.id))
+    .orderBy(asc(requestPhotographer.assignedAt), asc(requestPhotographer.id))
 
   return {
     request: req,
-    assigned: rows.map((row) => ({
-      assignmentId: row.assignmentId,
+    photographers: rows.map((row) => ({
+      slotId: row.slotId,
       userId: row.userId,
       handle: formatPhotographerHandle(row),
       displayName: formatUserDisplayName(row),
@@ -87,7 +87,7 @@ export async function loadRequestWithAssignments(
   }
 }
 
-export async function loadAssignedHandlesByRequestIds(
+export async function loadPhotographerHandlesByRequestIds(
   d1: D1Database,
   requestIds: number[]
 ): Promise<Map<number, string[]>> {
@@ -96,21 +96,21 @@ export async function loadAssignedHandlesByRequestIds(
 
   const rows = await db(d1)
     .select({
-      requestId: requestAssignment.requestId,
+      requestId: requestPhotographer.requestId,
       name: user.name,
       firstName: user.firstName,
       lastName: user.lastName,
       telegramUsername: user.telegramUsername,
     })
-    .from(requestAssignment)
-    .innerJoin(user, eq(requestAssignment.photographerUserId, user.id))
+    .from(requestPhotographer)
+    .innerJoin(user, eq(requestPhotographer.photographerUserId, user.id))
     .where(
       and(
-        inArray(requestAssignment.requestId, requestIds),
-        eq(requestAssignment.status, 'assigned')
+        inArray(requestPhotographer.requestId, requestIds),
+        eq(requestPhotographer.status, 'assigned')
       )
     )
-    .orderBy(asc(requestAssignment.assignedAt), asc(requestAssignment.id))
+    .orderBy(asc(requestPhotographer.assignedAt), asc(requestPhotographer.id))
 
   for (const row of rows) {
     const list = map.get(row.requestId) ?? []
@@ -129,11 +129,14 @@ export interface RequestNotificationEnv {
 export async function syncRequestGroupCard(
   env: RequestNotificationEnv,
   requestId: number
-): Promise<RequestWithAssignments | null> {
-  const loaded = await loadRequestWithAssignments(env.meriksirat_d1, requestId)
+): Promise<RequestWithPhotographers | null> {
+  const loaded = await loadRequestWithPhotographers(
+    env.meriksirat_d1,
+    requestId
+  )
   if (!loaded) return null
 
-  const { request, assigned } = loaded
+  const { request, photographers } = loaded
   if (
     !request.groupChatId ||
     !request.groupMessageId ||
@@ -144,10 +147,12 @@ export async function syncRequestGroupCard(
 
   const status = derivePhotoRequestStatus({
     cancelledAt: request.cancelledAt,
+    completedAt: request.completedAt,
+    rejectedAt: request.rejectedAt,
     photographersNeeded: request.photographersNeeded,
-    activeAssignmentCount: assigned.length,
+    activePhotographerCount: photographers.length,
   })
-  const handles = assigned.map((a) => a.handle)
+  const handles = photographers.map((p) => p.handle)
   const memberApi = new TelegramAPI(env.TELEGRAM_MEMBER_BOT_TOKEN)
 
   await memberApi

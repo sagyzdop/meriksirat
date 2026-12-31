@@ -33,8 +33,8 @@ import {
 } from './cancel-booking'
 import {
   handleSwapUsernameInput,
-  renderMyAssignments,
-} from '../member/assignments'
+  renderMyRequests,
+} from '../member/my-requests'
 
 type Handler = (ctx: BotContext) => Promise<void>
 
@@ -60,14 +60,15 @@ const startBooking = guarded('Start booking', renderStartBookingList)
 const endBooking = guarded('Return equipment', renderEndBookingList)
 const listBookings = guarded('List bookings', renderMyBookings)
 const cancelBooking = guarded('Cancel booking', renderCancelBookingList)
-const listAssignments = guarded('List assignments', renderMyAssignments)
+const listMyRequests = guarded('List requests', renderMyRequests)
 
 const COMMANDS: Array<[string, Handler]> = [
   ['/start_booking', startBooking],
   ['/return_equipment', endBooking],
   ['/my_bookings', listBookings],
   ['/cancel_booking', cancelBooking],
-  ['/my_assignments', listAssignments],
+  ['/my_requests', listMyRequests],
+  ['/my_assignments', listMyRequests],
   ['/start', handleStart],
 ]
 
@@ -84,8 +85,10 @@ const BUTTONS = new Map<string, Handler>([
   ['End Booking', endBooking],
   ['❌ Cancel Booking', cancelBooking],
   ['Cancel Booking', cancelBooking],
-  ['📸 My Assignments', listAssignments],
-  ['My Assignments', listAssignments],
+  ['📸 My Requests', listMyRequests],
+  ['My Requests', listMyRequests],
+  ['📸 My Assignments', listMyRequests],
+  ['My Assignments', listMyRequests],
   [BACK_TO_MENU, showMainMenu],
 ])
 
@@ -344,17 +347,12 @@ export async function handleFlowText(ctx: BotContext): Promise<void> {
     }
 
     case 'awaiting_swap_username': {
-      if (!userId || !session.swapAssignmentId) {
+      const slotId = session.swapSlotId ?? session.swapAssignmentId
+      if (!userId || !slotId) {
         await showMainMenu(ctx)
         return
       }
-      await handleSwapUsernameInput(
-        ctx,
-        chatId,
-        userId,
-        session.swapAssignmentId,
-        text
-      )
+      await handleSwapUsernameInput(ctx, chatId, userId, slotId, text)
       return
     }
 

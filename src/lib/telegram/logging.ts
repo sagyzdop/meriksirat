@@ -16,11 +16,13 @@ import {
   formatAlbumLog,
   formatBanLog,
   formatBookingLog,
+  formatRequestLog,
   visibleLength,
   MAX_CAPTION_LENGTH,
   type AlbumLogAction,
   type BookingLogData,
   type BookingLogEvent,
+  type RequestLogAction,
 } from './log-format'
 import { formatUserDisplayName } from '@/lib/utils'
 import { siteOrigin } from '@/lib/format'
@@ -28,7 +30,7 @@ import { db } from '@/db'
 import { user } from '@/db/schema'
 import { eq } from 'drizzle-orm'
 
-export type { AlbumLogAction, BookingLogEvent }
+export type { AlbumLogAction, BookingLogEvent, RequestLogAction }
 
 export type BookingLogOptions = Pick<
   BookingLogData,
@@ -255,6 +257,32 @@ export async function logUserBanActivity(input: {
       actorName: input.actorName,
       reason: input.reason,
       url: origin ? `${origin}/admin/members/${input.userId}` : undefined,
+    })
+  )
+}
+
+export async function logRequestActivity(input: {
+  requestId: number
+  eventName: string
+  organization?: string | null
+  action: RequestLogAction
+  actorName: string
+  details?: string[]
+  reason?: string | null
+}): Promise<void> {
+  const origin = appOrigin()
+  await sendChannelText(
+    formatRequestLog({
+      requestId: input.requestId,
+      eventName: input.eventName,
+      organization: input.organization,
+      action: input.action,
+      actorName: input.actorName,
+      details: input.details,
+      reason: input.reason,
+      url: origin
+        ? `${origin}/requests?search=%23${input.requestId}`
+        : undefined,
     })
   )
 }

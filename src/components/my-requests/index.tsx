@@ -34,7 +34,7 @@ import {
   RequestCollapsibleDetails,
   RequestCollapsibleRow,
 } from '@/components/shared/request-collapsible'
-import { ASSIGNMENT_STATUS_FILTER_OPTIONS } from '@/components/shared/request-status-badge'
+import { MY_REQUEST_STATUS_FILTER_OPTIONS } from '@/components/shared/request-status-badge'
 import { formatDate } from '@/lib/format'
 import { buildPageInfo } from '@/lib/pagination'
 import {
@@ -43,14 +43,14 @@ import {
   respondSwapFn,
 } from '@/lib/requests/functions'
 import {
-  filterAndSortAssignments,
-  isAssignmentFilterActive,
+  filterAndSortMyRequests,
+  isMyRequestFilterActive,
 } from '@/lib/requests/list-filters'
 import type {
-  AssignmentFilters,
-  AssignmentSortField,
-  AssignmentSummary,
   IncomingSwapOffer,
+  MyRequestFilters,
+  MyRequestSortField,
+  MyRequestSummary,
   SwapCandidate,
 } from '@/lib/requests/types'
 import { cn, errorMessage } from '@/lib/utils'
@@ -59,11 +59,11 @@ import { SwapDialog } from './components/swap-dialog'
 const TOOLBAR_BUTTON_CLASS = 'h-8 w-full border-dashed sm:w-auto'
 
 interface PageProps {
-  active: AssignmentSummary[]
-  history: AssignmentSummary[]
+  active: MyRequestSummary[]
+  history: MyRequestSummary[]
   incomingSwaps: IncomingSwapOffer[]
   swapCandidates: SwapCandidate[]
-  filters: AssignmentFilters
+  filters: MyRequestFilters
   currentUserId: string
   isLoading?: boolean
   error?: unknown
@@ -74,8 +74,8 @@ function SortIcon({
   activeField,
   order,
 }: {
-  field: AssignmentSortField
-  activeField: AssignmentSortField
+  field: MyRequestSortField
+  activeField: MyRequestSortField
   order: 'asc' | 'desc'
 }) {
   if (activeField !== field) {
@@ -101,76 +101,72 @@ export function Page({
   const navigate = useNavigate()
   const queryClient = useQueryClient()
 
-  const [swapTargetAssignment, setSwapTargetAssignment] =
-    React.useState<AssignmentSummary | null>(null)
+  const [swapTarget, setSwapTarget] = React.useState<MyRequestSummary | null>(
+    null
+  )
   const [selectedCandidateId, setSelectedCandidateId] = React.useState('')
 
   const invalidate = () =>
-    Promise.all([
-      queryClient.invalidateQueries({ queryKey: ['assignments'] }),
-      queryClient.invalidateQueries({ queryKey: ['requests'] }),
-    ])
+    queryClient.invalidateQueries({ queryKey: ['requests'] })
 
   const proposeMutation = useMutation({
-    mutationFn: (input: { assignmentId: number; targetUserId: string }) =>
+    mutationFn: (input: { slotId: number; targetUserId: string }) =>
       proposeSwapFn({ data: input }),
     onSuccess: async (res) => {
       toast.success(res.message)
-      setSwapTargetAssignment(null)
+      setSwapTarget(null)
       setSelectedCandidateId('')
       await invalidate()
     },
     onError: (err) => {
-      toast.error(errorMessage(err, 'Could not send swap request.'))
+      toast.error(errorMessage(err, 'Could not send swap offer.'))
     },
   })
 
   const cancelSwapMutation = useMutation({
-    mutationFn: (assignmentId: number) =>
-      cancelSwapFn({ data: { assignmentId } }),
+    mutationFn: (slotId: number) => cancelSwapFn({ data: { slotId } }),
     onSuccess: async (res) => {
       toast.success(res.message)
       await invalidate()
     },
     onError: (err) => {
-      toast.error(errorMessage(err, 'Could not cancel swap request.'))
+      toast.error(errorMessage(err, 'Could not cancel swap offer.'))
     },
   })
 
   const respondSwapMutation = useMutation({
-    mutationFn: (input: { assignmentId: number; accept: boolean }) =>
+    mutationFn: (input: { slotId: number; accept: boolean }) =>
       respondSwapFn({ data: input }),
     onSuccess: async (res) => {
       toast.success(res.message)
       await invalidate()
     },
     onError: (err) => {
-      toast.error(errorMessage(err, 'Could not respond to swap request.'))
+      toast.error(errorMessage(err, 'Could not respond to swap offer.'))
     },
   })
 
-  const allAssignments = React.useMemo(
+  const allItems = React.useMemo(
     () => [...active, ...history],
     [active, history]
   )
 
-  const filteredAssignments = React.useMemo(
-    () => filterAndSortAssignments(allAssignments, filters),
-    [allAssignments, filters]
+  const filteredItems = React.useMemo(
+    () => filterAndSortMyRequests(allItems, filters),
+    [allItems, filters]
   )
 
   const pagination = React.useMemo(
-    () =>
-      buildPageInfo(filteredAssignments.length, filters.page, filters.limit),
-    [filteredAssignments.length, filters.page, filters.limit]
+    () => buildPageInfo(filteredItems.length, filters.page, filters.limit),
+    [filteredItems.length, filters.page, filters.limit]
   )
 
   const pageItems = React.useMemo(() => {
     const start = (filters.page - 1) * filters.limit
-    return filteredAssignments.slice(start, start + filters.limit)
-  }, [filteredAssignments, filters.page, filters.limit])
+    return filteredItems.slice(start, start + filters.limit)
+  }, [filteredItems, filters.page, filters.limit])
 
-  const updateSearch = (patch: Partial<AssignmentFilters>) =>
+  const updateSearch = (patch: Partial<MyRequestFilters>) =>
     navigate({
       to: '.',
       search: {
@@ -179,7 +175,7 @@ export function Page({
       },
     })
 
-  const toggleSort = (field: AssignmentSortField) => {
+  const toggleSort = (field: MyRequestSortField) => {
     const nextOrder =
       filters.sortBy === field
         ? filters.sortOrder === 'asc'
@@ -189,21 +185,21 @@ export function Page({
     updateSearch({ sortBy: field, sortOrder: nextOrder, page: 1 })
   }
 
-  const isFiltered = isAssignmentFilterActive(filters)
+  const isFiltered = isMyRequestFilterActive(filters)
 
   const description =
     pagination.total > 0
-      ? `Showing ${pagination.total} assignment${pagination.total === 1 ? '' : 's'}`
-      : 'No assignments found'
+      ? `Showing ${pagination.total} request${pagination.total === 1 ? '' : 's'}`
+      : 'No requests found'
 
   return (
     <PageContainer>
-      <PageHeader title="My Assignments" description={description} />
+      <PageHeader title="My Requests" description={description} />
 
       {error ? (
         <Card className="mb-6 border-destructive/50">
           <CardContent className="py-4 text-sm text-destructive">
-            {errorMessage(error, 'Failed to load assignments.')}
+            {errorMessage(error, 'Failed to load requests.')}
           </CardContent>
         </Card>
       ) : null}
@@ -219,18 +215,18 @@ export function Page({
           <div className="space-y-2">
             {incomingSwaps.map((offer) => (
               <IncomingSwapRow
-                key={offer.assignmentId}
+                key={offer.slotId}
                 offer={offer}
                 isPending={respondSwapMutation.isPending}
                 onAccept={() =>
                   respondSwapMutation.mutate({
-                    assignmentId: offer.assignmentId,
+                    slotId: offer.slotId,
                     accept: true,
                   })
                 }
                 onDecline={() =>
                   respondSwapMutation.mutate({
-                    assignmentId: offer.assignmentId,
+                    slotId: offer.slotId,
                     accept: false,
                   })
                 }
@@ -244,7 +240,7 @@ export function Page({
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:flex-wrap sm:items-center">
             <SearchInput
-              placeholder="Search assignments, org..."
+              placeholder="Search requests, org..."
               value={filters.search}
               onChange={(value) =>
                 updateSearch({ search: value || undefined, page: 1 })
@@ -279,11 +275,11 @@ export function Page({
             </Button>
             <DataTableFacetedFilter
               title="Status"
-              options={ASSIGNMENT_STATUS_FILTER_OPTIONS}
+              options={MY_REQUEST_STATUS_FILTER_OPTIONS}
               selectedValues={filters.status || []}
               onSelectionChange={(values) =>
                 updateSearch({
-                  status: values as AssignmentFilters['status'],
+                  status: values as MyRequestFilters['status'],
                   page: 1,
                 })
               }
@@ -329,9 +325,9 @@ export function Page({
 
           {!isLoading && pageItems.length === 0 ? (
             <div className="rounded-md border px-4 py-16 text-center text-sm text-muted-foreground">
-              {allAssignments.length === 0 ? (
+              {allItems.length === 0 ? (
                 <>
-                  You have no photography assignments yet. Browse{' '}
+                  You have no photography requests yet. Browse{' '}
                   <Link
                     to="/requests"
                     className="font-medium text-foreground underline underline-offset-4 hover:text-primary"
@@ -340,16 +336,18 @@ export function Page({
                   </Link>{' '}
                   or press{' '}
                   <span className="font-medium text-foreground">Take</span> on a
-                  request card in the Telegram requests group to claim one.
+                  request card in the Telegram requests group to take one.
                 </>
               ) : (
-                'No assignments match the current filters.'
+                'No requests match the current filters.'
               )}
             </div>
           ) : (
             pageItems.map((item) => {
               const isActive =
-                item.status === 'assigned' && item.requestStatus !== 'cancelled'
+                item.status === 'assigned' &&
+                (item.requestStatus === 'pending' ||
+                  item.requestStatus === 'taken')
               const isOverdue = isRequestDeadlineOverdue(
                 item.effectiveDeadline,
                 item.displayStatus
@@ -366,7 +364,7 @@ export function Page({
                   eventDate={item.eventDate}
                   eventTime={item.eventTime}
                   status={item.displayStatus}
-                  assignedCount={item.assignedPhotographers.length}
+                  photographerCount={item.photographerHandles.length}
                   photographersNeeded={item.photographersNeeded}
                   isOverdue={isOverdue}
                   quickAction={
@@ -388,9 +386,9 @@ export function Page({
                           size="sm"
                           variant="outline"
                           className="h-7 px-2.5 text-xs"
-                          title="Offer this assignment to another member"
+                          title="Offer this photographer slot to another member"
                           onClick={() => {
-                            setSwapTargetAssignment(item)
+                            setSwapTarget(item)
                             setSelectedCandidateId('')
                           }}
                         >
@@ -414,10 +412,11 @@ export function Page({
                     currentUserId={currentUserId}
                     customerName={item.customerName}
                     customerHandle={item.customerHandle}
+                    rejectionReason={item.rejectionReason}
                     metaLine={
                       item.pendingSwapTarget
-                        ? `Assigned on ${formatDate(item.assignedAt)} · Swap offer pending with ${item.pendingSwapTarget.displayName} (${item.pendingSwapTarget.handle})`
-                        : `Assigned on ${formatDate(item.assignedAt)}`
+                        ? `Taken on ${formatDate(item.assignedAt)} · Swap offer pending with ${item.pendingSwapTarget.displayName} (${item.pendingSwapTarget.handle})`
+                        : `Taken on ${formatDate(item.assignedAt)}`
                     }
                     footer={
                       isActive ? (
@@ -438,7 +437,7 @@ export function Page({
                             variant="outline"
                             className="w-full sm:w-auto"
                             onClick={() => {
-                              setSwapTargetAssignment(item)
+                              setSwapTarget(item)
                               setSelectedCandidateId('')
                             }}
                           >
@@ -467,18 +466,18 @@ export function Page({
       </div>
 
       <SwapDialog
-        assignment={swapTargetAssignment}
+        request={swapTarget}
         candidates={swapCandidates}
         selectedCandidateId={selectedCandidateId}
         onSelectCandidate={setSelectedCandidateId}
         onClose={() => {
-          setSwapTargetAssignment(null)
+          setSwapTarget(null)
           setSelectedCandidateId('')
         }}
         onConfirm={() => {
-          if (!swapTargetAssignment || !selectedCandidateId) return
+          if (!swapTarget || !selectedCandidateId) return
           proposeMutation.mutate({
-            assignmentId: swapTargetAssignment.id,
+            slotId: swapTarget.id,
             targetUserId: selectedCandidateId,
           })
         }}

@@ -2,16 +2,17 @@ import { createServerFn } from '@tanstack/react-start'
 import { UserError } from '@/lib/user-error'
 import { buildPageInfo } from '@/lib/pagination'
 import {
-  AssignmentIdSchema,
   ProposeSwapSchema,
+  RejectRequestSchema,
   RequestFiltersSchema,
   RequestIdSchema,
   RespondSwapSchema,
-  type AssignmentSummary,
+  SlotIdSchema,
   type IncomingSwapOffer,
-  type MyAssignmentsPayload,
+  type MyRequestsPayload,
+  type MyRequestSummary,
   type PaginatedRequestsResponse,
-  type RequestAssignedPhotographer,
+  type RequestPhotographerInfo,
   type RequestSummary,
   type SwapCandidate,
 } from './types'
@@ -24,6 +25,8 @@ async function requireMemberSession() {
     { db },
     { eq },
     schema,
+    { loadUserRolesAndPermissions },
+    { hasPermission },
   ] = await Promise.all([
     import('@tanstack/react-start/server'),
     import('cloudflare:workers'),
@@ -31,6 +34,8 @@ async function requireMemberSession() {
     import('@/db'),
     import('drizzle-orm'),
     import('@/db/schema'),
+    import('@/lib/roles/server'),
+    import('@/lib/roles/permissions'),
   ])
 
   const headers = getRequestHeaders()
@@ -48,6 +53,7 @@ async function requireMemberSession() {
       lastName: schema.user.lastName,
       telegramUsername: schema.user.telegramUsername,
       telegramChatId: schema.user.telegramChatId,
+      role: schema.user.role,
       isMember: schema.user.isMember,
       status: schema.user.status,
       bannedAt: schema.user.bannedAt,
@@ -57,11 +63,38 @@ async function requireMemberSession() {
     .limit(1)
     .then((rows) => rows[0])
 
-  if (!member || !member.isMember) {
+  if (!member) {
     throw new UserError('Only club members can access photography requests.')
   }
 
-  return { userId: member.id, member, env, database, schema }
+  const { permissions } = await loadUserRolesAndPermissions(database, member.id)
+  const canManageRequests = hasPermission(
+    { role: member.role, permissions },
+    'canManageRequests'
+  )
+
+  if (!member.isMember && !canManageRequests) {
+    throw new UserError('Only club members can access photography requests.')
+  }
+
+  return {
+    userId: member.id,
+    member,
+    env,
+    database,
+    schema,
+    canManageRequests,
+  }
+}
+
+async function requireRequestManagerSession() {
+  const session = await requireMemberSession()
+  if (!session.canManageRequests) {
+    throw new UserError(
+      'You do not have permission to manage photography requests.'
+    )
+  }
+  return session
 }
 
 function formatCustomerHandle(
@@ -72,8 +105,8 @@ function formatCustomerHandle(
   return clean ? `@${clean}` : customerName
 }
 
-export const getMyAssignmentsFn = createServerFn({ method: 'GET' }).handler(
-  async (): Promise<MyAssignmentsPayload> => {
+export const getMyRequestsFn = createServerFn({ method: 'GET' }).handler(
+  async (): Promise<MyRequestsPayload> => {
     const { userId, database, schema } = await requireMemberSession()
     const [
       { and, asc, desc, eq, inArray, isNull, ne, sql },
@@ -89,79 +122,79 @@ export const getMyAssignmentsFn = createServerFn({ method: 'GET' }).handler(
 
     const rows = await database
       .select({
-        assignment: schema.requestAssignment,
+        slot: schema.requestPhotographer,
         request: schema.photoRequest,
       })
-      .from(schema.requestAssignment)
+      .from(schema.requestPhotographer)
       .innerJoin(
         schema.photoRequest,
-        eq(schema.requestAssignment.requestId, schema.photoRequest.id)
+        eq(schema.requestPhotographer.requestId, schema.photoRequest.id)
       )
-      .where(eq(schema.requestAssignment.photographerUserId, userId))
+      .where(eq(schema.requestPhotographer.photographerUserId, userId))
       .orderBy(
         asc(schema.photoRequest.eventDate),
-        desc(schema.requestAssignment.assignedAt)
+        desc(schema.requestPhotographer.assignedAt)
       )
 
     const requestIds = [...new Set(rows.map((r) => r.request.id))]
-    const assignedByRequest = new Map<
+    const photographersByRequest = new Map<
       number,
       {
         handles: string[]
         userIds: string[]
-        photographers: RequestAssignedPhotographer[]
+        photographers: RequestPhotographerInfo[]
       }
     >()
     if (requestIds.length > 0) {
-      const assignedRows = await database
+      const photographerRows = await database
         .select({
-          requestId: schema.requestAssignment.requestId,
-          userId: schema.requestAssignment.photographerUserId,
+          requestId: schema.requestPhotographer.requestId,
+          userId: schema.requestPhotographer.photographerUserId,
           name: schema.user.name,
           firstName: schema.user.firstName,
           lastName: schema.user.lastName,
           telegramUsername: schema.user.telegramUsername,
           image: schema.user.image,
         })
-        .from(schema.requestAssignment)
+        .from(schema.requestPhotographer)
         .innerJoin(
           schema.user,
-          eq(schema.requestAssignment.photographerUserId, schema.user.id)
+          eq(schema.requestPhotographer.photographerUserId, schema.user.id)
         )
         .where(
           and(
-            inArray(schema.requestAssignment.requestId, requestIds),
-            eq(schema.requestAssignment.status, 'assigned')
+            inArray(schema.requestPhotographer.requestId, requestIds),
+            eq(schema.requestPhotographer.status, 'assigned')
           )
         )
         .orderBy(
-          asc(schema.requestAssignment.assignedAt),
-          asc(schema.requestAssignment.id)
+          asc(schema.requestPhotographer.assignedAt),
+          asc(schema.requestPhotographer.id)
         )
 
-      for (const assignedRow of assignedRows) {
-        const entry = assignedByRequest.get(assignedRow.requestId) ?? {
+      for (const photographerRow of photographerRows) {
+        const entry = photographersByRequest.get(photographerRow.requestId) ?? {
           handles: [],
           userIds: [],
           photographers: [],
         }
-        const handle = cardSync.formatPhotographerHandle(assignedRow)
+        const handle = cardSync.formatPhotographerHandle(photographerRow)
         entry.handles.push(handle)
-        entry.userIds.push(assignedRow.userId)
+        entry.userIds.push(photographerRow.userId)
         entry.photographers.push({
-          userId: assignedRow.userId,
-          displayName: formatUserDisplayName(assignedRow),
+          userId: photographerRow.userId,
+          displayName: formatUserDisplayName(photographerRow),
           handle,
-          image: assignedRow.image,
+          image: photographerRow.image,
         })
-        assignedByRequest.set(assignedRow.requestId, entry)
+        photographersByRequest.set(photographerRow.requestId, entry)
       }
     }
 
     const swapTargetIds = [
       ...new Set(
         rows
-          .map((r) => r.assignment.replacementToUserId)
+          .map((r) => r.slot.replacementToUserId)
           .filter((id): id is string => id !== null)
       ),
     ]
@@ -186,33 +219,35 @@ export const getMyAssignmentsFn = createServerFn({ method: 'GET' }).handler(
       }
     }
 
-    const active: AssignmentSummary[] = []
-    const history: AssignmentSummary[] = []
+    const active: MyRequestSummary[] = []
+    const history: MyRequestSummary[] = []
 
-    for (const { assignment, request } of rows) {
-      const assignedEntry = assignedByRequest.get(request.id) ?? {
+    for (const { slot, request } of rows) {
+      const entry = photographersByRequest.get(request.id) ?? {
         handles: [],
         userIds: [],
         photographers: [],
       }
       const requestStatus = statusMod.derivePhotoRequestStatus({
         cancelledAt: request.cancelledAt,
+        completedAt: request.completedAt,
+        rejectedAt: request.rejectedAt,
         photographersNeeded: request.photographersNeeded,
-        activeAssignmentCount: assignedEntry.handles.length,
+        activePhotographerCount: entry.handles.length,
       })
-      const displayStatus = statusMod.getAssignmentDisplayStatus(
-        assignment.status,
+      const displayStatus = statusMod.getMyRequestDisplayStatus(
+        slot.status,
         requestStatus
       )
-      const effectiveDeadline = assignment.deadline ?? request.defaultDeadline
-      const targetInfo = assignment.replacementToUserId
-        ? targetMap.get(assignment.replacementToUserId)
+      const effectiveDeadline = slot.deadline ?? request.defaultDeadline
+      const targetInfo = slot.replacementToUserId
+        ? targetMap.get(slot.replacementToUserId)
         : undefined
 
-      const summary: AssignmentSummary = {
-        id: assignment.id,
+      const summary: MyRequestSummary = {
+        id: slot.id,
         requestId: request.id,
-        status: assignment.status,
+        status: slot.status,
         requestStatus,
         displayStatus,
         eventName: request.eventName,
@@ -222,30 +257,33 @@ export const getMyAssignmentsFn = createServerFn({ method: 'GET' }).handler(
         location: request.location,
         reward: request.reward,
         effectiveDeadline: effectiveDeadline.toISOString(),
-        assignedAt: assignment.assignedAt.toISOString(),
+        assignedAt: slot.assignedAt.toISOString(),
         photographersNeeded: request.photographersNeeded,
-        assignedPhotographers: assignedEntry.handles,
-        assignedUserIds: assignedEntry.userIds,
-        photographers: assignedEntry.photographers,
+        photographerHandles: entry.handles,
+        photographerUserIds: entry.userIds,
+        photographers: entry.photographers,
         customerName: request.customerName,
         customerHandle: formatCustomerHandle(
           request.customerName,
           request.customerTelegramUsername
         ),
+        rejectionReason: request.rejectionReason,
         pendingSwapTarget:
-          assignment.replacementToUserId && targetInfo
+          slot.replacementToUserId &&
+          targetInfo &&
+          statusMod.isRequestOpen(request)
             ? {
-                userId: assignment.replacementToUserId,
+                userId: slot.replacementToUserId,
                 displayName: targetInfo.displayName,
                 handle: targetInfo.handle,
-                requestedAt: assignment.replacementRequestedAt
-                  ? assignment.replacementRequestedAt.toISOString()
+                requestedAt: slot.replacementRequestedAt
+                  ? slot.replacementRequestedAt.toISOString()
                   : null,
               }
             : null,
       }
 
-      if (assignment.status === 'assigned' && !request.cancelledAt) {
+      if (slot.status === 'assigned' && statusMod.isRequestOpen(request)) {
         active.push(summary)
       } else {
         history.push(summary)
@@ -254,30 +292,32 @@ export const getMyAssignmentsFn = createServerFn({ method: 'GET' }).handler(
 
     const incomingRows = await database
       .select({
-        assignment: schema.requestAssignment,
+        slot: schema.requestPhotographer,
         request: schema.photoRequest,
         requesterName: schema.user.name,
         requesterFirstName: schema.user.firstName,
         requesterLastName: schema.user.lastName,
         requesterTelegramUsername: schema.user.telegramUsername,
       })
-      .from(schema.requestAssignment)
+      .from(schema.requestPhotographer)
       .innerJoin(
         schema.photoRequest,
-        eq(schema.requestAssignment.requestId, schema.photoRequest.id)
+        eq(schema.requestPhotographer.requestId, schema.photoRequest.id)
       )
       .innerJoin(
         schema.user,
-        eq(schema.requestAssignment.photographerUserId, schema.user.id)
+        eq(schema.requestPhotographer.photographerUserId, schema.user.id)
       )
       .where(
         and(
-          eq(schema.requestAssignment.replacementToUserId, userId),
-          eq(schema.requestAssignment.status, 'assigned'),
-          isNull(schema.photoRequest.cancelledAt)
+          eq(schema.requestPhotographer.replacementToUserId, userId),
+          eq(schema.requestPhotographer.status, 'assigned'),
+          isNull(schema.photoRequest.cancelledAt),
+          isNull(schema.photoRequest.completedAt),
+          isNull(schema.photoRequest.rejectedAt)
         )
       )
-      .orderBy(desc(schema.requestAssignment.replacementRequestedAt))
+      .orderBy(desc(schema.requestPhotographer.replacementRequestedAt))
 
     const incomingSwaps: IncomingSwapOffer[] = incomingRows.map((row) => {
       const requesterObj = {
@@ -286,10 +326,9 @@ export const getMyAssignmentsFn = createServerFn({ method: 'GET' }).handler(
         lastName: row.requesterLastName,
         telegramUsername: row.requesterTelegramUsername,
       }
-      const effectiveDeadline =
-        row.assignment.deadline ?? row.request.defaultDeadline
+      const effectiveDeadline = row.slot.deadline ?? row.request.defaultDeadline
       return {
-        assignmentId: row.assignment.id,
+        slotId: row.slot.id,
         requestId: row.request.id,
         eventName: row.request.eventName,
         organization: row.request.organization,
@@ -299,8 +338,8 @@ export const getMyAssignmentsFn = createServerFn({ method: 'GET' }).handler(
         effectiveDeadline: effectiveDeadline.toISOString(),
         requesterName: formatUserDisplayName(requesterObj),
         requesterHandle: cardSync.formatPhotographerHandle(requesterObj),
-        requestedAt: row.assignment.replacementRequestedAt
-          ? row.assignment.replacementRequestedAt.toISOString()
+        requestedAt: row.slot.replacementRequestedAt
+          ? row.slot.replacementRequestedAt.toISOString()
           : null,
       }
     })
@@ -327,21 +366,23 @@ export const getMyAssignmentsFn = createServerFn({ method: 'GET' }).handler(
         .orderBy(asc(schema.user.firstName), asc(schema.user.name)),
       database
         .select({
-          userId: schema.requestAssignment.photographerUserId,
+          userId: schema.requestPhotographer.photographerUserId,
           count: sql<number>`count(*)`,
         })
-        .from(schema.requestAssignment)
+        .from(schema.requestPhotographer)
         .innerJoin(
           schema.photoRequest,
-          eq(schema.requestAssignment.requestId, schema.photoRequest.id)
+          eq(schema.requestPhotographer.requestId, schema.photoRequest.id)
         )
         .where(
           and(
-            eq(schema.requestAssignment.status, 'assigned'),
-            isNull(schema.photoRequest.cancelledAt)
+            eq(schema.requestPhotographer.status, 'assigned'),
+            isNull(schema.photoRequest.cancelledAt),
+            isNull(schema.photoRequest.completedAt),
+            isNull(schema.photoRequest.rejectedAt)
           )
         )
-        .groupBy(schema.requestAssignment.photographerUserId),
+        .groupBy(schema.requestPhotographer.photographerUserId),
     ])
 
     const activeCountByUser = new Map<string, number>()
@@ -354,7 +395,7 @@ export const getMyAssignmentsFn = createServerFn({ method: 'GET' }).handler(
       displayName: formatUserDisplayName(c),
       handle: cardSync.formatPhotographerHandle(c),
       image: c.image,
-      activeAssignmentCount: activeCountByUser.get(c.id) ?? 0,
+      activeRequestCount: activeCountByUser.get(c.id) ?? 0,
     }))
 
     return {
@@ -369,7 +410,8 @@ export const getMyAssignmentsFn = createServerFn({ method: 'GET' }).handler(
 export const getAllRequestsFn = createServerFn({ method: 'GET' })
   .inputValidator(RequestFiltersSchema)
   .handler(async ({ data }): Promise<PaginatedRequestsResponse> => {
-    const { userId, member, database, schema } = await requireMemberSession()
+    const { userId, member, database, schema, canManageRequests } =
+      await requireMemberSession()
     const [
       { and, asc, eq, gte, inArray, lte },
       { formatUserDisplayName },
@@ -409,44 +451,49 @@ export const getAllRequestsFn = createServerFn({ method: 'GET' })
       .where(conditions.length > 0 ? and(...conditions) : undefined)
       .orderBy(asc(schema.photoRequest.eventDate), asc(schema.photoRequest.id))
 
-    const assignedByRequest = new Map<
+    const photographersByRequest = new Map<
       number,
       {
-        photographers: RequestAssignedPhotographer[]
-        myAssignmentId: number | null
+        photographers: RequestPhotographerInfo[]
+        mySlotId: number | null
         myReplacementToUserId: string | null
       }
     >()
 
-    const mySwapTargetIds = new Set<string>()
+    const relatedUserIds = new Set<string>()
+    for (const req of requestRows) {
+      if (req.completedBy) relatedUserIds.add(req.completedBy)
+      if (req.rejectedBy) relatedUserIds.add(req.rejectedBy)
+    }
+
     if (requestRows.length > 0) {
-      const assignmentRows = await database
+      const slotRows = await database
         .select({
-          assignmentId: schema.requestAssignment.id,
-          requestId: schema.requestAssignment.requestId,
-          userId: schema.requestAssignment.photographerUserId,
-          replacementToUserId: schema.requestAssignment.replacementToUserId,
+          slotId: schema.requestPhotographer.id,
+          requestId: schema.requestPhotographer.requestId,
+          userId: schema.requestPhotographer.photographerUserId,
+          replacementToUserId: schema.requestPhotographer.replacementToUserId,
           name: schema.user.name,
           firstName: schema.user.firstName,
           lastName: schema.user.lastName,
           telegramUsername: schema.user.telegramUsername,
           image: schema.user.image,
         })
-        .from(schema.requestAssignment)
+        .from(schema.requestPhotographer)
         .innerJoin(
           schema.user,
-          eq(schema.requestAssignment.photographerUserId, schema.user.id)
+          eq(schema.requestPhotographer.photographerUserId, schema.user.id)
         )
-        .where(eq(schema.requestAssignment.status, 'assigned'))
+        .where(eq(schema.requestPhotographer.status, 'assigned'))
         .orderBy(
-          asc(schema.requestAssignment.assignedAt),
-          asc(schema.requestAssignment.id)
+          asc(schema.requestPhotographer.assignedAt),
+          asc(schema.requestPhotographer.id)
         )
 
-      for (const row of assignmentRows) {
-        const entry = assignedByRequest.get(row.requestId) ?? {
+      for (const row of slotRows) {
+        const entry = photographersByRequest.get(row.requestId) ?? {
           photographers: [],
-          myAssignmentId: null,
+          mySlotId: null,
           myReplacementToUserId: null,
         }
         entry.photographers.push({
@@ -456,22 +503,22 @@ export const getAllRequestsFn = createServerFn({ method: 'GET' })
           image: row.image,
         })
         if (row.userId === userId) {
-          entry.myAssignmentId = row.assignmentId
+          entry.mySlotId = row.slotId
           entry.myReplacementToUserId = row.replacementToUserId
           if (row.replacementToUserId) {
-            mySwapTargetIds.add(row.replacementToUserId)
+            relatedUserIds.add(row.replacementToUserId)
           }
         }
-        assignedByRequest.set(row.requestId, entry)
+        photographersByRequest.set(row.requestId, entry)
       }
     }
 
-    const swapTargetMap = new Map<
+    const userLookup = new Map<
       string,
       { displayName: string; handle: string }
     >()
-    if (mySwapTargetIds.size > 0) {
-      const targetUsers = await database
+    if (relatedUserIds.size > 0) {
+      const users = await database
         .select({
           id: schema.user.id,
           name: schema.user.name,
@@ -480,10 +527,10 @@ export const getAllRequestsFn = createServerFn({ method: 'GET' })
           telegramUsername: schema.user.telegramUsername,
         })
         .from(schema.user)
-        .where(inArray(schema.user.id, [...mySwapTargetIds]))
+        .where(inArray(schema.user.id, [...relatedUserIds]))
 
-      for (const u of targetUsers) {
-        swapTargetMap.set(u.id, {
+      for (const u of users) {
+        userLookup.set(u.id, {
           displayName: formatUserDisplayName(u),
           handle: cardSync.formatPhotographerHandle(u),
         })
@@ -491,18 +538,26 @@ export const getAllRequestsFn = createServerFn({ method: 'GET' })
     }
 
     const allSummaries: RequestSummary[] = requestRows.map((req) => {
-      const assigned = assignedByRequest.get(req.id) ?? {
+      const entry = photographersByRequest.get(req.id) ?? {
         photographers: [],
-        myAssignmentId: null,
+        mySlotId: null,
         myReplacementToUserId: null,
       }
       const status = statusMod.derivePhotoRequestStatus({
         cancelledAt: req.cancelledAt,
+        completedAt: req.completedAt,
+        rejectedAt: req.rejectedAt,
         photographersNeeded: req.photographersNeeded,
-        activeAssignmentCount: assigned.photographers.length,
+        activePhotographerCount: entry.photographers.length,
       })
-      const targetInfo = assigned.myReplacementToUserId
-        ? swapTargetMap.get(assigned.myReplacementToUserId)
+      const targetInfo = entry.myReplacementToUserId
+        ? userLookup.get(entry.myReplacementToUserId)
+        : undefined
+      const completedByInfo = req.completedBy
+        ? userLookup.get(req.completedBy)
+        : undefined
+      const rejectedByInfo = req.rejectedBy
+        ? userLookup.get(req.rejectedBy)
         : undefined
 
       return {
@@ -517,18 +572,25 @@ export const getAllRequestsFn = createServerFn({ method: 'GET' })
         photographersNeeded: req.photographersNeeded,
         defaultDeadline: req.defaultDeadline.toISOString(),
         createdAt: req.createdAt.toISOString(),
+        completedAt: req.completedAt ? req.completedAt.toISOString() : null,
+        completedByName: completedByInfo?.displayName ?? null,
+        rejectedAt: req.rejectedAt ? req.rejectedAt.toISOString() : null,
+        rejectedByName: rejectedByInfo?.displayName ?? null,
+        rejectionReason: req.rejectionReason,
         cancelledAt: req.cancelledAt ? req.cancelledAt.toISOString() : null,
         customerName: req.customerName,
         customerHandle: formatCustomerHandle(
           req.customerName,
           req.customerTelegramUsername
         ),
-        assignedPhotographers: assigned.photographers,
-        myAssignmentId: assigned.myAssignmentId,
+        photographers: entry.photographers,
+        mySlotId: entry.mySlotId,
         myPendingSwapTarget:
-          assigned.myReplacementToUserId && targetInfo
+          entry.myReplacementToUserId &&
+          targetInfo &&
+          statusMod.isRequestOpen(req)
             ? {
-                userId: assigned.myReplacementToUserId,
+                userId: entry.myReplacementToUserId,
                 displayName: targetInfo.displayName,
                 handle: targetInfo.handle,
               }
@@ -544,6 +606,7 @@ export const getAllRequestsFn = createServerFn({ method: 'GET' })
       data: pageSlice,
       pagination: buildPageInfo(filtered.length, data.page, data.limit),
       canTakeRequests: eligibilityMod.isEligiblePhotographer(member),
+      canManageRequests,
     }
   })
 
@@ -561,7 +624,7 @@ export const takeRequestFn = createServerFn({ method: 'POST' })
     }
     return {
       ...result,
-      message: `You took Request #${result.requestId} (${result.assignedCount}/${result.photographersNeeded}).`,
+      message: `You took Request #${result.requestId} (${result.photographerCount}/${result.photographersNeeded}).`,
     }
   })
 
@@ -569,9 +632,9 @@ export const proposeSwapFn = createServerFn({ method: 'POST' })
   .inputValidator(ProposeSwapSchema)
   .handler(async ({ data }) => {
     const { userId, env } = await requireMemberSession()
-    const { proposeAssignmentSwap } = await import('./swaps')
-    const result = await proposeAssignmentSwap(env, {
-      assignmentId: data.assignmentId,
+    const { proposePhotographerSwap } = await import('./swaps')
+    const result = await proposePhotographerSwap(env, {
+      slotId: data.slotId,
       requesterUserId: userId,
       targetUserId: data.targetUserId,
     })
@@ -582,12 +645,12 @@ export const proposeSwapFn = createServerFn({ method: 'POST' })
   })
 
 export const cancelSwapFn = createServerFn({ method: 'POST' })
-  .inputValidator(AssignmentIdSchema)
+  .inputValidator(SlotIdSchema)
   .handler(async ({ data }) => {
     const { userId, env } = await requireMemberSession()
-    const { cancelAssignmentSwap } = await import('./swaps')
-    const result = await cancelAssignmentSwap(env, {
-      assignmentId: data.assignmentId,
+    const { cancelPhotographerSwap } = await import('./swaps')
+    const result = await cancelPhotographerSwap(env, {
+      slotId: data.slotId,
       requesterUserId: userId,
     })
     if (!result.ok) {
@@ -600,9 +663,9 @@ export const respondSwapFn = createServerFn({ method: 'POST' })
   .inputValidator(RespondSwapSchema)
   .handler(async ({ data }) => {
     const { userId, env } = await requireMemberSession()
-    const { respondToAssignmentSwap } = await import('./swaps')
-    const result = await respondToAssignmentSwap(env, {
-      assignmentId: data.assignmentId,
+    const { respondToPhotographerSwap } = await import('./swaps')
+    const result = await respondToPhotographerSwap(env, {
+      slotId: data.slotId,
       targetUserId: userId,
       accept: data.accept,
     })
@@ -610,4 +673,38 @@ export const respondSwapFn = createServerFn({ method: 'POST' })
       throw new UserError(result.message)
     }
     return result
+  })
+
+export const completeRequestFn = createServerFn({ method: 'POST' })
+  .inputValidator(RequestIdSchema)
+  .handler(async ({ data }) => {
+    const { member, env } = await requireRequestManagerSession()
+    const { completePhotoRequest } = await import('./manage')
+    return await completePhotoRequest(env, {
+      requestId: data.requestId,
+      actor: member,
+    })
+  })
+
+export const rejectRequestFn = createServerFn({ method: 'POST' })
+  .inputValidator(RejectRequestSchema)
+  .handler(async ({ data }) => {
+    const { member, env } = await requireRequestManagerSession()
+    const { rejectPhotoRequest } = await import('./manage')
+    return await rejectPhotoRequest(env, {
+      requestId: data.requestId,
+      actor: member,
+      reason: data.reason,
+    })
+  })
+
+export const reopenRequestFn = createServerFn({ method: 'POST' })
+  .inputValidator(RequestIdSchema)
+  .handler(async ({ data }) => {
+    const { member, env } = await requireRequestManagerSession()
+    const { reopenPhotoRequest } = await import('./manage')
+    return await reopenPhotoRequest(env, {
+      requestId: data.requestId,
+      actor: member,
+    })
   })

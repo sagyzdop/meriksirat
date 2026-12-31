@@ -1,13 +1,13 @@
 import {
-  DEFAULT_ASSIGNMENT_STATUS_FILTER,
+  DEFAULT_MY_REQUEST_STATUS_FILTER,
   DEFAULT_REQUEST_STATUS_FILTER,
   PHOTO_REQUEST_STATUSES,
-  type AssignmentDisplayStatus,
+  type MyRequestDisplayStatus,
   type PhotoRequestStatus,
 } from './status'
 import type {
-  AssignmentFilters,
-  AssignmentSummary,
+  MyRequestFilters,
+  MyRequestSummary,
   RequestFilters,
   RequestSummary,
   SwapCandidate,
@@ -23,11 +23,11 @@ export function normalizeRequestFilters<
   return { ...filters, status: [...DEFAULT_REQUEST_STATUS_FILTER] }
 }
 
-export function normalizeAssignmentFilters<
-  T extends { status?: readonly AssignmentDisplayStatus[] },
+export function normalizeMyRequestFilters<
+  T extends { status?: readonly MyRequestDisplayStatus[] },
 >(filters: T): T {
   if (filters.status && filters.status.length > 0) return filters
-  return { ...filters, status: [...DEFAULT_ASSIGNMENT_STATUS_FILTER] }
+  return { ...filters, status: [...DEFAULT_MY_REQUEST_STATUS_FILTER] }
 }
 
 function statusesDifferFromDefault(
@@ -51,12 +51,12 @@ export function isRequestFilterActive(filters: RequestFilters): boolean {
   )
 }
 
-export function isAssignmentFilterActive(filters: AssignmentFilters): boolean {
+export function isMyRequestFilterActive(filters: MyRequestFilters): boolean {
   return (
     !!filters.search?.trim() ||
     statusesDifferFromDefault(
       filters.status,
-      DEFAULT_ASSIGNMENT_STATUS_FILTER
+      DEFAULT_MY_REQUEST_STATUS_FILTER
     ) ||
     !!filters.startDate ||
     !!filters.endDate
@@ -98,7 +98,7 @@ function matchesRequestSearch(item: RequestSummary, query: string): boolean {
     item.reward,
     item.customerName,
     item.customerHandle,
-    ...item.assignedPhotographers.flatMap((p) => [p.displayName, p.handle]),
+    ...item.photographers.flatMap((p) => [p.displayName, p.handle]),
   ]
     .join(' ')
     .toLowerCase()
@@ -106,8 +106,8 @@ function matchesRequestSearch(item: RequestSummary, query: string): boolean {
   return haystack.includes(query)
 }
 
-function matchesAssignmentSearch(
-  item: AssignmentSummary,
+function matchesMyRequestSearch(
+  item: MyRequestSummary,
   query: string
 ): boolean {
   if (!query) return true
@@ -122,7 +122,7 @@ function matchesAssignmentSearch(
     item.reward,
     item.customerName,
     item.customerHandle,
-    ...item.assignedPhotographers,
+    ...item.photographerHandles,
   ]
     .join(' ')
     .toLowerCase()
@@ -178,11 +178,11 @@ export function filterAndSortRequests(
   })
 }
 
-export function filterAndSortAssignments(
-  items: readonly AssignmentSummary[],
-  filters: AssignmentFilters
-): AssignmentSummary[] {
-  const normalized = normalizeAssignmentFilters(filters)
+export function filterAndSortMyRequests(
+  items: readonly MyRequestSummary[],
+  filters: MyRequestFilters
+): MyRequestSummary[] {
+  const normalized = normalizeMyRequestFilters(filters)
   const allowedStatuses = new Set(normalized.status ?? [])
   const query = normalizeQuery(normalized.search)
 
@@ -199,7 +199,7 @@ export function filterAndSortAssignments(
     ) {
       return false
     }
-    return matchesAssignmentSearch(item, query)
+    return matchesMyRequestSearch(item, query)
   })
 
   const dir = normalized.sortOrder === 'desc' ? -1 : 1
@@ -222,7 +222,7 @@ export function filterAndSortAssignments(
 }
 
 export interface FilteredSwapCandidate extends SwapCandidate {
-  alreadyAssigned: boolean
+  alreadyOnRequest: boolean
 }
 
 export function filterAndSortSwapCandidates(
@@ -230,12 +230,12 @@ export function filterAndSortSwapCandidates(
   options: {
     search: string
     sortBy: SwapCandidateSort
-    assignedUserIds?: readonly string[]
+    photographerUserIds?: readonly string[]
   }
 ): FilteredSwapCandidate[] {
   const query = options.search.trim().toLowerCase()
   const queryNoAt = query.replace(/^@+/, '')
-  const assignedSet = new Set(options.assignedUserIds ?? [])
+  const photographerSet = new Set(options.photographerUserIds ?? [])
 
   const matched = candidates
     .filter((candidate) => {
@@ -251,12 +251,12 @@ export function filterAndSortSwapCandidates(
     })
     .map((candidate) => ({
       ...candidate,
-      alreadyAssigned: assignedSet.has(candidate.id),
+      alreadyOnRequest: photographerSet.has(candidate.id),
     }))
 
   return matched.sort((a, b) => {
-    if (a.alreadyAssigned !== b.alreadyAssigned) {
-      return a.alreadyAssigned ? 1 : -1
+    if (a.alreadyOnRequest !== b.alreadyOnRequest) {
+      return a.alreadyOnRequest ? 1 : -1
     }
 
     switch (options.sortBy) {
@@ -271,7 +271,7 @@ export function filterAndSortSwapCandidates(
             sensitivity: 'base',
           })
       case 'fewest-active': {
-        const diff = a.activeAssignmentCount - b.activeAssignmentCount
+        const diff = a.activeRequestCount - b.activeRequestCount
         if (diff !== 0) return diff
         return a.displayName.localeCompare(b.displayName, undefined, {
           sensitivity: 'base',

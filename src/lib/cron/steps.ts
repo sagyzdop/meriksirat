@@ -40,6 +40,8 @@ export const CRON_STEPS: Record<CronStepName, () => Promise<CronStepFn>> = {
     import('@/lib/buffer/usage-server').then((m) => m.runBufferUsageCheck),
   switchBuffer: () =>
     import('@/lib/buffer/switch-server').then((m) => m.runBufferSwitchStep),
+  closeExpiredUntakenRequests: () =>
+    import('@/lib/requests/cron').then((m) => m.closeExpiredUntakenRequests),
   sendRequestDeadlineReminders: () =>
     import('@/lib/requests/cron').then((m) => m.sendRequestDeadlineReminders),
   reconcileAlbums: () =>

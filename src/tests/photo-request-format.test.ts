@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import {
+  formatCustomerCompletedMessage,
+  formatCustomerRejectedMessage,
+  formatCustomerReopenedMessage,
   formatCustomerRequestDetail,
+  formatCustomerTakenMessage,
   formatRequestCard,
   formatRequestPreview,
   formatTelegramHandle,
@@ -28,9 +32,7 @@ describe('request formatters', () => {
   })
 
   it('formats requests group card matching the club template', () => {
-    const html = formatRequestCard(sampleRequest, 'partially_taken', [
-      '@delayrium',
-    ])
+    const html = formatRequestCard(sampleRequest, 'pending', ['@delayrium'])
     expect(html).toBe(
       [
         '<b>📸 New Request #42</b>',
@@ -44,9 +46,9 @@ describe('request formatters', () => {
         'Dinner &amp; certificates',
         '',
         '<b>👥 Photographers: 1/2</b>',
-        'Status: 🟡 Partially assigned',
+        'Status: ⚪ Pending',
         '',
-        'Assigned photographers:',
+        'Photographers:',
         '• <i>@delayrium</i>',
         '',
         '<i>Reply to this card to message the client.</i>',
@@ -54,26 +56,36 @@ describe('request formatters', () => {
     )
   })
 
-  it('includes Take button only while slots are open', () => {
+  it('includes rejection reason on rejected cards and details', () => {
+    const rejected = {
+      ...sampleRequest,
+      rejectionReason: 'Outside NU campus <policy>',
+    }
+    expect(formatRequestCard(rejected, 'rejected')).toContain(
+      'Reason: Outside NU campus &lt;policy&gt;'
+    )
+    expect(formatCustomerRequestDetail(rejected, 'rejected')).toContain(
+      'Reason: Outside NU campus &lt;policy&gt;'
+    )
+  })
+
+  it('includes Take button only when status is pending', () => {
     expect(requestCardReplyMarkup(42, 'pending').inline_keyboard).toEqual([
       [{ text: '📸 Take', callback_data: 'take:42' }],
     ])
-    expect(
-      requestCardReplyMarkup(42, 'partially_taken').inline_keyboard
-    ).toEqual([[{ text: '📸 Take', callback_data: 'take:42' }]])
     expect(requestCardReplyMarkup(42, 'taken').inline_keyboard).toEqual([])
+    expect(requestCardReplyMarkup(42, 'completed').inline_keyboard).toEqual([])
+    expect(requestCardReplyMarkup(42, 'rejected').inline_keyboard).toEqual([])
     expect(requestCardReplyMarkup(42, 'cancelled').inline_keyboard).toEqual([])
   })
 
   it('formats customer request detail matching the club template', () => {
-    const detail = formatCustomerRequestDetail(
-      sampleRequest,
-      'partially_taken',
-      ['@delayrium']
-    )
+    const detail = formatCustomerRequestDetail(sampleRequest, 'pending', [
+      '@delayrium',
+    ])
     expect(detail).toBe(
       [
-        '<b>📸 Request #42</b> — 🟡 Partially assigned',
+        '<b>📸 Request #42</b> — ⚪ Pending',
         '',
         'Winter &lt;Gala&gt; &amp; Awards',
         'Student Gov',
@@ -101,5 +113,33 @@ describe('request formatters', () => {
     })
     expect(preview).toContain('25 Dec 2026 | 10:00')
     expect(preview).toContain('⏳ Default deadline: 8 Jan 2027')
+  })
+
+  it('formats customer status notification messages with escaped HTML', () => {
+    const taken = formatCustomerTakenMessage(sampleRequest, [
+      '@delayrium',
+      '@alikhan',
+    ])
+    expect(taken).toContain('Request #42 is Taken')
+    expect(taken).toContain('Winter &lt;Gala&gt; &amp; Awards')
+    expect(taken).toContain('@delayrium')
+    expect(taken).toContain('@alikhan')
+
+    const completed = formatCustomerCompletedMessage(sampleRequest)
+    expect(completed).toContain('Request #42 is Completed')
+    expect(completed).toContain('Winter &lt;Gala&gt; &amp; Awards')
+
+    const rejected = formatCustomerRejectedMessage(
+      sampleRequest,
+      'No photographers available <weekend>'
+    )
+    expect(rejected).toContain('Request #42 was Rejected')
+    expect(rejected).toContain(
+      'Reason: No photographers available &lt;weekend&gt;'
+    )
+
+    const reopened = formatCustomerReopenedMessage(sampleRequest)
+    expect(reopened).toContain('Request #42 was Reopened')
+    expect(reopened).toContain('Winter &lt;Gala&gt; &amp; Awards')
   })
 })

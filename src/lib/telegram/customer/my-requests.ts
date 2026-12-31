@@ -1,8 +1,8 @@
 import { and, desc, eq, isNull } from 'drizzle-orm'
 import { db } from '@/db'
-import { photoRequest, requestAssignment, user } from '@/db/schema'
+import { photoRequest, requestPhotographer, user } from '@/db/schema'
 import {
-  loadAssignedHandlesByRequestIds,
+  loadPhotographerHandlesByRequestIds,
   notifyMemberMessage,
 } from '@/lib/requests/card-sync'
 import {
@@ -17,6 +17,7 @@ import {
 } from '@/lib/requests/status'
 import { TelegramAPI } from '../api'
 import { escapeHtml } from '../log-format'
+import { logRequestActivity } from '../logging'
 import type { InlineKeyboardButton, InlineKeyboardMarkup } from '../types'
 import type { CustomerBotContext } from './context'
 import { customerBackToMenuMarkup, customerMainMenuMarkup } from './menu'
@@ -26,17 +27,24 @@ const PAGE_SIZE = 5
 
 type PhotoRequestRow = typeof photoRequest.$inferSelect
 
-function statusForRow(row: PhotoRequestRow, activeAssignmentCount = 0) {
+function statusForRow(row: PhotoRequestRow, activePhotographerCount = 0) {
   return derivePhotoRequestStatus({
     cancelledAt: row.cancelledAt,
+    completedAt: row.completedAt,
+    rejectedAt: row.rejectedAt,
     photographersNeeded: row.photographersNeeded,
-    activeAssignmentCount,
+    activePhotographerCount,
   })
+}
+
+function formatCustomerActorLabel(row: PhotoRequestRow): string {
+  const clean = row.customerTelegramUsername?.replace(/^@/, '').trim()
+  return clean ? `${row.customerName} (@${clean})` : row.customerName
 }
 
 function buildListView(
   rows: PhotoRequestRow[],
-  assignedByRequest: Map<number, string[]>,
+  photographersByRequest: Map<number, string[]>,
   page: number
 ): {
   text: string
@@ -59,7 +67,7 @@ function buildListView(
     ...slice.map((row) =>
       formatCustomerRequestListLine(
         row,
-        statusForRow(row, assignedByRequest.get(row.id)?.length ?? 0)
+        statusForRow(row, photographersByRequest.get(row.id)?.length ?? 0)
       )
     ),
     '',
@@ -99,9 +107,9 @@ function buildListView(
 function buildDetailMarkup(
   row: PhotoRequestRow,
   page: number,
-  activeAssignmentCount = 0
+  activePhotographerCount = 0
 ): InlineKeyboardMarkup {
-  const status = statusForRow(row, activeAssignmentCount)
+  const status = statusForRow(row, activePhotographerCount)
   const rows: InlineKeyboardButton[][] = []
   const actions: InlineKeyboardButton[] = []
 
@@ -158,11 +166,11 @@ export async function showMyRequests(
   const chatId = String(ctx.chat.id)
   const d1 = ctx.env.meriksirat_d1 as D1Database
   const rows = await fetchCustomerRequests(d1, chatId)
-  const assignedByRequest = await loadAssignedHandlesByRequestIds(
+  const photographersByRequest = await loadPhotographerHandlesByRequestIds(
     d1,
     rows.map((r) => r.id)
   )
-  const view = buildListView(rows, assignedByRequest, page)
+  const view = buildListView(rows, photographersByRequest, page)
 
   if (rows.length === 0) {
     await ctx.reply(view.text, {
@@ -201,7 +209,9 @@ async function cancelOwnedRequest(
       reason:
         status === 'cancelled'
           ? 'This request is already cancelled.'
-          : 'Published requests can no longer be cancelled.',
+          : status === 'completed'
+            ? 'Completed requests can no longer be cancelled.'
+            : 'Rejected requests can no longer be cancelled.',
       row: existing,
     }
   }
@@ -216,17 +226,20 @@ async function cancelOwnedRequest(
       and(
         eq(photoRequest.id, requestId),
         eq(photoRequest.customerTelegramChatId, chatId),
-        isNull(photoRequest.cancelledAt)
+        isNull(photoRequest.cancelledAt),
+        isNull(photoRequest.completedAt),
+        isNull(photoRequest.rejectedAt)
       )
     )
     .returning()
     .get()
 
   if (!updated) {
+    const latest = await fetchOwnedRequest(d1, chatId, requestId)
     return {
       ok: false,
-      reason: 'This request is already cancelled.',
-      row: existing,
+      reason: 'This request can no longer be cancelled.',
+      row: latest ?? existing,
     }
   }
 
@@ -234,17 +247,17 @@ async function cancelOwnedRequest(
     .select({
       telegramChatId: user.telegramChatId,
     })
-    .from(requestAssignment)
-    .innerJoin(user, eq(requestAssignment.photographerUserId, user.id))
+    .from(requestPhotographer)
+    .innerJoin(user, eq(requestPhotographer.photographerUserId, user.id))
     .where(
       and(
-        eq(requestAssignment.requestId, requestId),
-        eq(requestAssignment.status, 'assigned')
+        eq(requestPhotographer.requestId, requestId),
+        eq(requestPhotographer.status, 'assigned')
       )
     )
 
   await database
-    .update(requestAssignment)
+    .update(requestPhotographer)
     .set({
       status: 'cancelled',
       replacementToUserId: null,
@@ -252,8 +265,8 @@ async function cancelOwnedRequest(
     })
     .where(
       and(
-        eq(requestAssignment.requestId, requestId),
-        eq(requestAssignment.status, 'assigned')
+        eq(requestPhotographer.requestId, requestId),
+        eq(requestPhotographer.status, 'assigned')
       )
     )
 
@@ -261,7 +274,7 @@ async function cancelOwnedRequest(
     await notifyMemberMessage(
       ctx.env,
       photographer.telegramChatId,
-      `❌ <b>Request #${updated.id} was cancelled by the client</b>\n\n${escapeHtml(updated.eventName)}\nYour assignment has been cancelled.`
+      `❌ <b>Request #${updated.id} was cancelled by the client</b>\n\n${escapeHtml(updated.eventName)}\nYour photographer slot has been cancelled.`
     )
   }
 
@@ -303,6 +316,14 @@ async function cancelOwnedRequest(
       })
   }
 
+  await logRequestActivity({
+    requestId: updated.id,
+    eventName: updated.eventName,
+    organization: updated.organization,
+    action: 'cancelled',
+    actorName: formatCustomerActorLabel(updated),
+  })
+
   return { ok: true, row: updated }
 }
 
@@ -322,11 +343,11 @@ export async function handleMyRequestsCallback(
   if (action === 'list') {
     const page = Number.parseInt(parts[2] ?? '0', 10) || 0
     const rows = await fetchCustomerRequests(d1, chatId)
-    const assignedByRequest = await loadAssignedHandlesByRequestIds(
+    const photographersByRequest = await loadPhotographerHandlesByRequestIds(
       d1,
       rows.map((r) => r.id)
     )
-    const view = buildListView(rows, assignedByRequest, page)
+    const view = buildListView(rows, photographersByRequest, page)
     await ctx.telegram.editMessageText(chatId, msg.message_id, view.text, {
       parse_mode: 'HTML',
       reply_markup: view.replyMarkup,
@@ -348,16 +369,17 @@ export async function handleMyRequestsCallback(
       })
       return true
     }
-    const assignedHandles =
-      (await loadAssignedHandlesByRequestIds(d1, [row.id])).get(row.id) ?? []
-    const status = statusForRow(row, assignedHandles.length)
+    const photographerHandles =
+      (await loadPhotographerHandlesByRequestIds(d1, [row.id])).get(row.id) ??
+      []
+    const status = statusForRow(row, photographerHandles.length)
     await ctx.telegram.editMessageText(
       chatId,
       msg.message_id,
-      formatCustomerRequestDetail(row, status, assignedHandles),
+      formatCustomerRequestDetail(row, status, photographerHandles),
       {
         parse_mode: 'HTML',
-        reply_markup: buildDetailMarkup(row, page, assignedHandles.length),
+        reply_markup: buildDetailMarkup(row, page, photographerHandles.length),
       }
     )
     await ctx.telegram.answerCallbackQuery(cb.id)
@@ -435,13 +457,25 @@ export async function handleMyRequestsCallback(
         show_alert: true,
       })
       if (result.row) {
+        const photographerHandles =
+          (await loadPhotographerHandlesByRequestIds(d1, [result.row.id])).get(
+            result.row.id
+          ) ?? []
         await ctx.telegram.editMessageText(
           chatId,
           msg.message_id,
-          formatCustomerRequestDetail(result.row, statusForRow(result.row)),
+          formatCustomerRequestDetail(
+            result.row,
+            statusForRow(result.row, photographerHandles.length),
+            photographerHandles
+          ),
           {
             parse_mode: 'HTML',
-            reply_markup: buildDetailMarkup(result.row, page),
+            reply_markup: buildDetailMarkup(
+              result.row,
+              page,
+              photographerHandles.length
+            ),
           }
         )
       }

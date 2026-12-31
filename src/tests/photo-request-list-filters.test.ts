@@ -1,22 +1,22 @@
 import { describe, expect, it } from 'vitest'
 import {
-  filterAndSortAssignments,
+  filterAndSortMyRequests,
   filterAndSortRequests,
   filterAndSortSwapCandidates,
-  isAssignmentFilterActive,
+  isMyRequestFilterActive,
   isRequestFilterActive,
-  normalizeAssignmentFilters,
+  normalizeMyRequestFilters,
   normalizeRequestFilters,
 } from '@/lib/requests/list-filters'
 import {
-  DEFAULT_ASSIGNMENT_STATUS_FILTER,
+  DEFAULT_MY_REQUEST_STATUS_FILTER,
   DEFAULT_REQUEST_STATUS_FILTER,
-  getAssignmentDisplayStatus,
+  getMyRequestDisplayStatus,
 } from '@/lib/requests/status'
 import { formatRequestStatusBadgeLabel } from '@/components/shared/request-status-badge'
 import type {
-  AssignmentFilters,
-  AssignmentSummary,
+  MyRequestFilters,
+  MyRequestSummary,
   RequestFilters,
   RequestSummary,
   SwapCandidate,
@@ -35,16 +35,21 @@ const sampleRequests: RequestSummary[] = [
     photographersNeeded: 2,
     defaultDeadline: '2026-05-04T00:00:00.000Z',
     createdAt: '2026-04-01T10:00:00.000Z',
+    completedAt: null,
+    completedByName: null,
+    rejectedAt: null,
+    rejectedByName: null,
+    rejectionReason: null,
     cancelledAt: null,
     customerName: 'Aida',
     customerHandle: '@aida_nu',
-    assignedPhotographers: [],
-    myAssignmentId: null,
+    photographers: [],
+    mySlotId: null,
     myPendingSwapTarget: null,
   },
   {
     id: 11,
-    status: 'partially_taken',
+    status: 'pending',
     eventName: 'Tech Hackathon',
     organization: 'ACM',
     eventDate: '2026-04-15T00:00:00.000Z',
@@ -54,13 +59,18 @@ const sampleRequests: RequestSummary[] = [
     photographersNeeded: 2,
     defaultDeadline: '2026-04-29T00:00:00.000Z',
     createdAt: '2026-04-02T10:00:00.000Z',
+    completedAt: null,
+    completedByName: null,
+    rejectedAt: null,
+    rejectedByName: null,
+    rejectionReason: null,
     cancelledAt: null,
     customerName: 'Timur',
     customerHandle: '@timur_acm',
-    assignedPhotographers: [
+    photographers: [
       { userId: 'u1', displayName: 'Alikhan', handle: '@alikhan', image: null },
     ],
-    myAssignmentId: 5,
+    mySlotId: 5,
     myPendingSwapTarget: null,
   },
   {
@@ -75,22 +85,53 @@ const sampleRequests: RequestSummary[] = [
     photographersNeeded: 1,
     defaultDeadline: '2026-04-24T00:00:00.000Z',
     createdAt: '2026-03-28T10:00:00.000Z',
+    completedAt: null,
+    completedByName: null,
+    rejectedAt: null,
+    rejectedByName: null,
+    rejectionReason: null,
     cancelledAt: '2026-04-05T10:00:00.000Z',
     customerName: 'Dana',
     customerHandle: '@dana',
-    assignedPhotographers: [],
-    myAssignmentId: null,
+    photographers: [],
+    mySlotId: null,
+    myPendingSwapTarget: null,
+  },
+  {
+    id: 13,
+    status: 'completed',
+    eventName: 'Completed Showcase',
+    organization: 'Art Club',
+    eventDate: '2026-04-08T00:00:00.000Z',
+    eventTime: '16:00',
+    location: 'Atrium',
+    reward: 'None',
+    photographersNeeded: 1,
+    defaultDeadline: '2026-04-22T00:00:00.000Z',
+    createdAt: '2026-03-25T10:00:00.000Z',
+    completedAt: '2026-04-12T10:00:00.000Z',
+    completedByName: 'Admin',
+    rejectedAt: null,
+    rejectedByName: null,
+    rejectionReason: null,
+    cancelledAt: null,
+    customerName: 'Nurlan',
+    customerHandle: '@nurlan',
+    photographers: [
+      { userId: 'u1', displayName: 'Alikhan', handle: '@alikhan', image: null },
+    ],
+    mySlotId: 6,
     myPendingSwapTarget: null,
   },
 ]
 
-const sampleAssignments: AssignmentSummary[] = [
+const sampleMyRequests: MyRequestSummary[] = [
   {
     id: 1,
     requestId: 11,
     status: 'assigned',
-    requestStatus: 'partially_taken',
-    displayStatus: 'partially_taken',
+    requestStatus: 'pending',
+    displayStatus: 'pending',
     eventName: 'Tech Hackathon',
     organization: 'ACM',
     eventDate: '2026-04-15T00:00:00.000Z',
@@ -100,13 +141,14 @@ const sampleAssignments: AssignmentSummary[] = [
     effectiveDeadline: '2026-04-29T00:00:00.000Z',
     assignedAt: '2026-04-02T12:00:00.000Z',
     photographersNeeded: 2,
-    assignedPhotographers: ['@alikhan'],
-    assignedUserIds: ['u1'],
+    photographerHandles: ['@alikhan'],
+    photographerUserIds: ['u1'],
     photographers: [
       { userId: 'u1', displayName: 'Alikhan', handle: '@alikhan', image: null },
     ],
     customerName: 'Timur',
     customerHandle: '@timur_acm',
+    rejectionReason: null,
     pendingSwapTarget: null,
   },
   {
@@ -124,13 +166,14 @@ const sampleAssignments: AssignmentSummary[] = [
     effectiveDeadline: '2026-04-19T00:00:00.000Z',
     assignedAt: '2026-03-20T12:00:00.000Z',
     photographersNeeded: 1,
-    assignedPhotographers: ['@bekzat'],
-    assignedUserIds: ['u2'],
+    photographerHandles: ['@bekzat'],
+    photographerUserIds: ['u2'],
     photographers: [
       { userId: 'u2', displayName: 'Bekzat', handle: '@bekzat', image: null },
     ],
     customerName: 'Madina',
     customerHandle: '@madina',
+    rejectionReason: null,
     pendingSwapTarget: null,
   },
 ]
@@ -141,26 +184,26 @@ const sampleCandidates: SwapCandidate[] = [
     displayName: 'Zarina Kim',
     handle: '@zarina_k',
     image: null,
-    activeAssignmentCount: 3,
+    activeRequestCount: 3,
   },
   {
     id: 'u3',
     displayName: 'Bekzat Ali',
     handle: '@bekzat',
     image: null,
-    activeAssignmentCount: 0,
+    activeRequestCount: 0,
   },
   {
     id: 'u1',
     displayName: 'Alikhan Nur',
     handle: '@alikhan',
     image: null,
-    activeAssignmentCount: 1,
+    activeRequestCount: 1,
   },
 ]
 
-describe('request and assignment filters', () => {
-  it('hides cancelled and published requests by default and sorts by eventDate asc', () => {
+describe('request and my-requests filters', () => {
+  it('hides closed requests by default and sorts by eventDate asc', () => {
     const result = filterAndSortRequests(sampleRequests, {
       page: 1,
       limit: 20,
@@ -175,11 +218,10 @@ describe('request and assignment filters', () => {
       sortOrder: 'asc',
     }
     expect(isRequestFilterActive(normalizeRequestFilters(defaults))).toBe(false)
-    expect(DEFAULT_REQUEST_STATUS_FILTER).not.toContain('cancelled')
-    expect(DEFAULT_REQUEST_STATUS_FILTER).not.toContain('published')
+    expect(DEFAULT_REQUEST_STATUS_FILTER).toEqual(['pending', 'taken'])
   })
 
-  it('includes cancelled requests when selected and matches search by #id or photographer handle', () => {
+  it('includes closed requests when selected and matches search by #id or photographer handle', () => {
     const byId = filterAndSortRequests(sampleRequests, {
       search: '#12',
       status: ['cancelled'],
@@ -200,15 +242,14 @@ describe('request and assignment filters', () => {
     expect(byPhotographer.map((r) => r.id)).toEqual([11])
   })
 
-  it('derives assignment display status and filters replaced assignments out by default', () => {
-    expect(getAssignmentDisplayStatus('replaced', 'taken')).toBe('replaced')
-    expect(getAssignmentDisplayStatus('assigned', 'cancelled')).toBe(
-      'cancelled'
-    )
-    expect(getAssignmentDisplayStatus('assigned', 'taken')).toBe('taken')
-    expect(DEFAULT_ASSIGNMENT_STATUS_FILTER).not.toContain('replaced')
+  it('derives my-request display status and filters replaced slots out by default', () => {
+    expect(getMyRequestDisplayStatus('replaced', 'taken')).toBe('replaced')
+    expect(getMyRequestDisplayStatus('assigned', 'cancelled')).toBe('cancelled')
+    expect(getMyRequestDisplayStatus('cancelled', 'rejected')).toBe('rejected')
+    expect(getMyRequestDisplayStatus('assigned', 'taken')).toBe('taken')
+    expect(DEFAULT_MY_REQUEST_STATUS_FILTER).toEqual(['pending', 'taken'])
 
-    const activeOnly = filterAndSortAssignments(sampleAssignments, {
+    const activeOnly = filterAndSortMyRequests(sampleMyRequests, {
       page: 1,
       limit: 20,
       sortBy: 'eventDate',
@@ -216,48 +257,44 @@ describe('request and assignment filters', () => {
     })
     expect(activeOnly.map((a) => a.id)).toEqual([1])
 
-    const withReplaced = filterAndSortAssignments(sampleAssignments, {
-      status: ['partially_taken', 'replaced'],
+    const withReplaced = filterAndSortMyRequests(sampleMyRequests, {
+      status: ['pending', 'replaced'],
       page: 1,
       limit: 20,
       sortBy: 'eventDate',
       sortOrder: 'desc',
     })
     expect(withReplaced.map((a) => a.id)).toEqual([1, 2])
-    const defaultAssignmentFilters: AssignmentFilters = {
+    const defaultMyFilters: MyRequestFilters = {
       page: 1,
       limit: 20,
       sortBy: 'eventDate',
       sortOrder: 'asc',
     }
     expect(
-      isAssignmentFilterActive(
-        normalizeAssignmentFilters(defaultAssignmentFilters)
-      )
+      isMyRequestFilterActive(normalizeMyRequestFilters(defaultMyFilters))
     ).toBe(false)
   })
-  it('formats merged slot counts for pending, partially_taken, and taken statuses', () => {
+
+  it('formats merged slot counts for pending and taken statuses', () => {
     expect(formatRequestStatusBadgeLabel('pending', 0, 2)).toBe('0/2 pending')
-    expect(formatRequestStatusBadgeLabel('partially_taken', 1, 2)).toBe(
-      '1/2 taken'
-    )
+    expect(formatRequestStatusBadgeLabel('pending', 1, 2)).toBe('1/2 pending')
     expect(formatRequestStatusBadgeLabel('taken', 2, 2)).toBe('2/2 taken')
-    expect(formatRequestStatusBadgeLabel('submitted', 1, 1)).toBe('Submitted')
+    expect(formatRequestStatusBadgeLabel('completed', 2, 2)).toBe('Completed')
+    expect(formatRequestStatusBadgeLabel('rejected', 0, 2)).toBe('Rejected')
     expect(formatRequestStatusBadgeLabel('taken')).toBe('Taken')
-    expect(formatRequestStatusBadgeLabel('partially_taken')).toBe(
-      'Partially taken'
-    )
+    expect(formatRequestStatusBadgeLabel('pending')).toBe('Pending')
   })
 })
 
 describe('swap candidate search and sorting', () => {
-  it('places already-assigned members at the bottom and supports sorting modes', () => {
+  it('places members already on the request at the bottom and supports sorting modes', () => {
     const byNameAsc = filterAndSortSwapCandidates(sampleCandidates, {
       search: '',
       sortBy: 'name-asc',
-      assignedUserIds: ['u1'],
+      photographerUserIds: ['u1'],
     })
-    expect(byNameAsc.map((c) => [c.id, c.alreadyAssigned])).toEqual([
+    expect(byNameAsc.map((c) => [c.id, c.alreadyOnRequest])).toEqual([
       ['u3', false],
       ['u2', false],
       ['u1', true],

@@ -1,7 +1,13 @@
-import { CLUB_TIMEZONE } from '@/lib/club-time'
+import { CLUB_TIMEZONE, toCalendarDateTime } from '@/lib/club-time'
 
 export type ValidationResult<T> =
   { ok: true; value: T } | { ok: false; error: string }
+
+export interface ParsedEventTime {
+  formatted: string
+  startMinutes: number
+  endMinutes: number | null
+}
 
 const DEFAULT_DEADLINE_DAYS = 14
 const MS_PER_DAY = 24 * 60 * 60 * 1000
@@ -18,6 +24,62 @@ export function todayInClubTimezone(now: Date = new Date()): string {
     month: '2-digit',
     day: '2-digit',
   }).format(now)
+}
+
+export function formatMinutesAsTime(minutes: number): string {
+  const clamped = ((minutes % 1440) + 1440) % 1440
+  const hours = Math.floor(clamped / 60)
+  const mins = clamped % 60
+  return `${String(hours).padStart(2, '0')}:${String(mins).padStart(2, '0')}`
+}
+
+function parseClockMinutes(hourStr: string, minuteStr: string): number | null {
+  const hour = Number(hourStr)
+  const minute = Number(minuteStr)
+  if (!Number.isInteger(hour) || !Number.isInteger(minute)) return null
+  if (hour < 0 || hour > 23 || minute < 0 || minute > 59) return null
+  return hour * 60 + minute
+}
+
+function addDaysIso(isoDate: string, days: number): string {
+  const [y, m, d] = isoDate.split('-').map(Number)
+  const next = new Date(Date.UTC(y, m - 1, d + days))
+  return next.toISOString().slice(0, 10)
+}
+
+export function hasRequestEventPassed(
+  request: {
+    eventDate: Date
+    eventStartMinutes?: number | null
+    eventEndMinutes?: number | null
+  },
+  now: Date = new Date()
+): boolean {
+  const localNow = toCalendarDateTime(now)
+  if (!localNow) return false
+
+  const nowDateIso = localNow.slice(0, 10)
+  const nowMinutes =
+    Number(localNow.slice(11, 13)) * 60 + Number(localNow.slice(14, 16))
+  const eventDateIso = request.eventDate.toISOString().slice(0, 10)
+
+  let endDateIso: string
+  let endMinutes: number
+
+  if (request.eventEndMinutes != null) {
+    const isOvernight =
+      request.eventStartMinutes != null &&
+      request.eventEndMinutes <= request.eventStartMinutes
+    endDateIso = isOvernight ? addDaysIso(eventDateIso, 1) : eventDateIso
+    endMinutes = request.eventEndMinutes
+  } else {
+    endDateIso = addDaysIso(eventDateIso, 1)
+    endMinutes = 0
+  }
+
+  if (nowDateIso > endDateIso) return true
+  if (nowDateIso < endDateIso) return false
+  return nowMinutes >= endMinutes
 }
 
 function validateTextLength(
@@ -117,8 +179,65 @@ export function parseEventDate(
   }
 }
 
-export function parseEventTime(input: string): ValidationResult<string> {
-  return validateTextLength(input, 'Event time', 1, 60)
+export function parseEventTime(
+  input: string
+): ValidationResult<ParsedEventTime> {
+  const trimmed = input.replace(/\s+/g, ' ').trim()
+
+  const singleMatch = trimmed.match(/^(\d{1,2}):(\d{2})$/)
+  if (singleMatch) {
+    const startMinutes = parseClockMinutes(singleMatch[1], singleMatch[2])
+    if (startMinutes === null) {
+      return {
+        ok: false,
+        error:
+          'Please enter a valid 24-hour time (00:00–23:59), e.g. 14:00 or 14:00–17:00.',
+      }
+    }
+    return {
+      ok: true,
+      value: {
+        formatted: formatMinutesAsTime(startMinutes),
+        startMinutes,
+        endMinutes: null,
+      },
+    }
+  }
+
+  const rangeMatch = trimmed.match(
+    /^(\d{1,2}):(\d{2})\s*(?:[-–—]|to)\s*(\d{1,2}):(\d{2})$/i
+  )
+  if (rangeMatch) {
+    const startMinutes = parseClockMinutes(rangeMatch[1], rangeMatch[2])
+    const endMinutes = parseClockMinutes(rangeMatch[3], rangeMatch[4])
+    if (startMinutes === null || endMinutes === null) {
+      return {
+        ok: false,
+        error:
+          'Please enter a valid 24-hour time range (00:00–23:59), e.g. 14:00–17:00.',
+      }
+    }
+    if (startMinutes === endMinutes) {
+      return {
+        ok: false,
+        error: 'End time must be different from start time.',
+      }
+    }
+    return {
+      ok: true,
+      value: {
+        formatted: `${formatMinutesAsTime(startMinutes)}–${formatMinutesAsTime(endMinutes)}`,
+        startMinutes,
+        endMinutes,
+      },
+    }
+  }
+
+  return {
+    ok: false,
+    error:
+      'Please enter a valid 24-hour time (e.g. 14:00) or time range (e.g. 14:00–17:00).',
+  }
 }
 
 export function parseLocation(input: string): ValidationResult<string> {

@@ -1,5 +1,5 @@
 import { queryOptions } from '@tanstack/react-query'
-import { getAllRequestsFn, getMyAssignmentsFn } from './functions'
+import { getAllRequestsFn, getMyRequestsFn } from './functions'
 import type { PaginatedRequestsResponse, RequestFilters } from './types'
 
 export function emptyRequestsResponse(filters: {
@@ -17,20 +17,17 @@ export function emptyRequestsResponse(filters: {
       hasPrev: false,
     },
     canTakeRequests: false,
+    canManageRequests: false,
   }
-}
-
-export const assignmentQueries = {
-  all: ['assignments'] as const,
-  mine: () =>
-    queryOptions({
-      queryKey: ['assignments', 'mine'] as const,
-      queryFn: () => getMyAssignmentsFn(),
-    }),
 }
 
 export const requestQueries = {
   all: ['requests'] as const,
+  mine: () =>
+    queryOptions({
+      queryKey: ['requests', 'mine'] as const,
+      queryFn: () => getMyRequestsFn(),
+    }),
   lists: () => ['requests', 'list'] as const,
   list: (filters: RequestFilters) =>
     queryOptions({

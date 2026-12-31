@@ -32,6 +32,7 @@ describe('planScheduledRun', () => {
       'deleteScheduledAlbums',
       'checkBufferUsage',
       'switchBuffer',
+      'closeExpiredUntakenRequests',
       'sendRequestDeadlineReminders',
       'reconcileAlbums',
     ])
@@ -102,6 +103,7 @@ describe('dev cron trigger route guard', () => {
   })
 
   it('recognizes all scheduled cron step names and rejects unknown ones', () => {
+    expect(isCronStepName('closeExpiredUntakenRequests')).toBe(true)
     expect(isCronStepName('sendRequestDeadlineReminders')).toBe(true)
     expect(isCronStepName('reconcileAlbums')).toBe(true)
     expect(isCronStepName('unknownStep')).toBe(false)

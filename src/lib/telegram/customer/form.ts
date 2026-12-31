@@ -18,6 +18,7 @@ import {
   parseReward,
 } from '@/lib/requests/validation'
 import { TelegramAPI } from '../api'
+import { logRequestActivity } from '../logging'
 import { saveMemberRoute } from '../relay'
 import type { CustomerBotContext } from './context'
 import {
@@ -75,7 +76,7 @@ async function promptStep(
       return
     case 'form_event_time':
       await ctx.reply(
-        '<b>Step 4 of 7 — Event time</b>\n\nPlease enter the start time or time range (for example, <code>18:00</code> or <code>14:00–17:00</code>).',
+        '<b>Step 4 of 7 — Event time</b>\n\nPlease enter the start time or time range in 24-hour format (for example, <code>18:00</code> or <code>14:00–17:00</code>).',
         { parse_mode: 'HTML', ...customerFormStepMarkup() }
       )
       return
@@ -184,6 +185,8 @@ async function submitRequest(
       organization: draft.organization,
       eventDate,
       eventTime: draft.eventTime,
+      eventStartMinutes: draft.eventStartMinutes ?? null,
+      eventEndMinutes: draft.eventEndMinutes ?? null,
       location: draft.location,
       photographersNeeded: draft.photographersNeeded,
       reward: draft.reward,
@@ -230,6 +233,18 @@ async function submitRequest(
       'Skipping requests group card post: TELEGRAM_APPLICATIONS_CHAT_ID or TELEGRAM_MEMBER_BOT_TOKEN is not configured'
     )
   }
+
+  const cleanUsername = customerTelegramUsername?.replace(/^@/, '').trim()
+  await logRequestActivity({
+    requestId: inserted.id,
+    eventName: inserted.eventName,
+    organization: inserted.organization,
+    action: 'created',
+    actorName: cleanUsername
+      ? `${customerName} (@${cleanUsername})`
+      : customerName,
+    details: [`Photographers needed: ${inserted.photographersNeeded}`],
+  })
 
   await clearCustomerSession(chatId)
   await ctx.reply(
@@ -322,7 +337,9 @@ export async function handleFormStep(
         await ctx.reply(parsed.error)
         return
       }
-      draft.eventTime = parsed.value
+      draft.eventTime = parsed.value.formatted
+      draft.eventStartMinutes = parsed.value.startMinutes
+      draft.eventEndMinutes = parsed.value.endMinutes
       await setCustomerSession(chatId, { step: 'form_location', draft })
       await promptStep(ctx, 'form_location', draft)
       return
