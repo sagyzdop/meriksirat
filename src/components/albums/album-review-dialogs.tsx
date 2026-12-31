@@ -17,6 +17,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
+import { TelegramPostPreview } from '@/components/shared/telegram-post-preview'
 import { useAsyncAction } from '@/hooks/use-async-action'
 import {
   albumTelegramPostHtml,
@@ -488,6 +489,7 @@ export function PublishAlbumDialog({
                 Sent with Telegram HTML formatting ({'<b>bold</b>'},{' '}
                 {'<i>italic</i>'}, {'<tg-spoiler>spoiler</tg-spoiler>'}).
               </p>
+              <TelegramPostPreview text={telegramText} />
             </div>
           )}
         </div>
